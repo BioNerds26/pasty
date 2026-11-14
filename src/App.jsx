@@ -2,6 +2,10 @@ import { ArrowRight } from "lucide-react";
 import { Link, Route, Routes } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
+import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
+import Dashboard from "./pages/Dashboard";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
 
 function Home() {
   return (
@@ -42,10 +46,22 @@ export default function App() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/dashboard" element={<Placeholder title="Dashboard" />} />
-          <Route path="/practice" element={<Placeholder title="Practice" />} />
-          <Route path="/revision" element={<Placeholder title="Revision" />} />
-          <Route path="/login" element={<Placeholder title="Log in" />} />
+
+          {/* Only for logged-out visitors */}
+          <Route element={<GuestRoute />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+          </Route>
+
+          {/* Only for logged-in users; others are sent to /login */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/practice" element={<Placeholder title="Practice" />} />
+            <Route path="/revision" element={<Placeholder title="Revision" />} />
+            <Route path="/settings" element={<Placeholder title="Profile" />} />
+            <Route path="/settings/billing" element={<Placeholder title="Billing" />} />
+          </Route>
+
           <Route path="*" element={<Placeholder title="Page not found" />} />
         </Routes>
       </main>

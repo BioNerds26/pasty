@@ -4,14 +4,19 @@ import { supabase } from "./supabase";
 const AuthContext = createContext({
   session: null,
   user: null,
-  loading: true,
+  profile: null, // { id, full_name, role, parent_code, ... }
+  loading: true, // true until we know whether someone is logged in
+  profileLoading: false,
   signOut: async () => {},
 });
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState(null);
+  const [profileError, setProfileError] = useState(false);
 
+  // 1. Who is logged in?
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
@@ -27,10 +32,37 @@ export function AuthProvider({ children }) {
     return () => subscription.unsubscribe();
   }, []);
 
+  // 2. Load their profile (role, parent code...) whenever the user changes
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!userId) {
+      setProfile(null);
+      setProfileError(false);
+      return;
+    }
+    let cancelled = false;
+    setProfileError(false);
+    supabase
+      .from("profiles")
+      .select("id, full_name, role, parent_code, curriculum, target_grade")
+      .eq("id", userId)
+      .single()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) setProfileError(true);
+        else setProfile(data);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
   const value = {
     session,
     user: session?.user ?? null,
+    profile,
     loading,
+    profileLoading: Boolean(userId) && !profile && !profileError,
     signOut: () => supabase.auth.signOut(),
   };
 
@@ -38,9 +70,3 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthContext);
-
-/* Phase 2 will use these standard calls in the login/signup forms:
-   supabase.auth.signUp({ email, password, options: { data: { full_name, role } } })
-   supabase.auth.signInWithPassword({ email, password })
-   supabase.auth.signOut()
-*/
