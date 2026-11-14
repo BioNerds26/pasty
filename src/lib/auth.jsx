@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 const AuthContext = createContext({
   session: null,
   user: null,
-  profile: null, // { id, full_name, role, parent_code, ... }
+  profile: null, // { id, full_name, username, school, school_year, ... }
   loading: true, // true until we know whether someone is logged in
   profileLoading: false,
   signOut: async () => {},
@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. Load their profile (role, parent code...) whenever the user changes
+  // 2. Load their profile whenever the user changes
   const userId = session?.user?.id;
   useEffect(() => {
     if (!userId) {
@@ -44,7 +44,9 @@ export function AuthProvider({ children }) {
     setProfileError(false);
     supabase
       .from("profiles")
-      .select("id, full_name, role, parent_code, curriculum, target_grade")
+      .select(
+        "id, full_name, role, username, school, school_year, phone, parent_phone, curriculum, target_grade"
+      )
       .eq("id", userId)
       .single()
       .then(({ data, error }) => {

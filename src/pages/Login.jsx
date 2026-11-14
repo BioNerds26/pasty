@@ -4,11 +4,10 @@ import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 
 import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayout";
 import { supabase } from "../lib/supabase";
+import { normalizeUsername, usernameToEmail } from "../lib/username";
 
 function friendlyError(message = "") {
-  if (/invalid login credentials/i.test(message)) return "Incorrect email or password.";
-  if (/email not confirmed/i.test(message))
-    return "Please confirm your email first. Check your inbox for the link.";
+  if (/invalid login credentials/i.test(message)) return "Incorrect username or password.";
   return message || "Something went wrong. Please try again.";
 }
 
@@ -17,7 +16,7 @@ export default function Login() {
   const location = useLocation();
   const from = location.state?.from?.pathname || "/dashboard";
 
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -28,7 +27,7 @@ export default function Login() {
     setError("");
     setSubmitting(true);
     const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
+      email: usernameToEmail(username),
       password,
     });
     setSubmitting(false);
@@ -53,15 +52,17 @@ export default function Login() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <Field label="Email" id="email">
+        <Field label="Username" id="username">
           <input
-            id="email"
-            type="email"
-            autoComplete="email"
+            id="username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            value={username}
+            onChange={(e) => setUsername(normalizeUsername(e.target.value))}
+            placeholder="your.username"
             className={inputClass}
           />
         </Field>

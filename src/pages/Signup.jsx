@@ -1,98 +1,113 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Eye, EyeOff, GraduationCap, LoaderCircle, MailCheck, Users } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, TriangleAlert } from "lucide-react";
 
 import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayout";
 import { supabase } from "../lib/supabase";
-import { cx } from "../lib/utils";
+import {
+  isValidPhone,
+  isValidUsername,
+  normalizePhone,
+  normalizeUsername,
+  usernameToEmail,
+} from "../lib/username";
 
-const ROLES = [
-  { value: "student", label: "Student", hint: "I'm studying Biology", icon: GraduationCap },
-  { value: "parent", label: "Parent", hint: "I'm following my child", icon: Users },
-];
+const YEARS = ["Year 9", "Year 10", "Year 11", "Year 12", "Other"];
 
 export default function Signup() {
-  const [role, setRole] = useState("student");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [childCode, setChildCode] = useState("");
+  const [form, setForm] = useState({
+    fullName: "",
+    schoolYear: "",
+    school: "",
+    phone: "",
+    parentPhone: "",
+    username: "",
+    password: "",
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [checkEmail, setCheckEmail] = useState(false);
+  const [needsActivation, setNeedsActivation] = useState(false);
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   async function onSubmit(e) {
     e.preventDefault();
     setError("");
 
-    if (password.length < 8) {
-      setError("Your password needs at least 8 characters.");
+    const username = normalizeUsername(form.username);
+
+    if (!isValidUsername(username)) {
+      setError("Username must be 3 to 20 characters: letters, numbers, dot or underscore.");
       return;
     }
-    if (role === "parent" && !childCode.trim()) {
-      setError("Enter the parent code from your child's dashboard.");
+    if (!isValidPhone(form.phone)) {
+      setError("Enter a valid WhatsApp number with country code, e.g. +201001234567.");
+      return;
+    }
+    if (!isValidPhone(form.parentPhone)) {
+      setError("Enter a valid parent WhatsApp number with country code, e.g. +201001234567.");
+      return;
+    }
+    if (form.password.length < 8) {
+      setError("Your password needs at least 8 characters.");
       return;
     }
 
     setSubmitting(true);
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
+      email: usernameToEmail(username),
+      password: form.password,
       options: {
         data: {
-          full_name: fullName.trim(),
-          role,
-          child_code: role === "parent" ? childCode.trim().toUpperCase() : "",
+          full_name: form.fullName.trim(),
+          username,
+          phone: normalizePhone(form.phone),
+          parent_phone: normalizePhone(form.parentPhone),
+          school: form.school.trim(),
+          school_year: form.schoolYear,
         },
-        emailRedirectTo: `${window.location.origin}/dashboard`,
       },
     });
     setSubmitting(false);
 
     if (error) {
-      // A bad parent code makes the database reject the signup
-      if (role === "parent" && /database error/i.test(error.message)) {
-        setError(
-          "We couldn't find a student with that code. Check it with your child and try again."
-        );
-      } else if (/already registered/i.test(error.message)) {
-        setError("An account with this email already exists. Try logging in.");
+      if (/already registered|already been registered/i.test(error.message)) {
+        setError("That username is already taken. Try another one.");
       } else {
         setError(error.message);
       }
       return;
     }
 
-    // Supabase returns a user with no identities when the email is already taken
+    // Supabase returns a user with no identities when the email already exists
     if (data.user && data.user.identities?.length === 0) {
-      setError("An account with this email already exists. Try logging in.");
+      setError("That username is already taken. Try another one.");
       return;
     }
 
-    // If email confirmation is ON there is no session yet
-    if (!data.session) setCheckEmail(true);
-    // If it is OFF, the session starts and GuestRoute sends them to /dashboard
+    // No session means "Confirm email" is still ON in Supabase
+    if (!data.session) setNeedsActivation(true);
+    // Otherwise the session starts and GuestRoute sends them to /dashboard
   }
 
-  if (checkEmail) {
+  if (needsActivation) {
     return (
       <AuthLayout
-        title="Check your email"
-        subtitle={`We sent a confirmation link to ${email.trim()}.`}
+        title="Almost there"
+        subtitle="Your account was created but can't sign in yet."
         footer={
-          <>
-            Already confirmed?{" "}
-            <Link to="/login" className="font-medium text-primary hover:underline">
-              Log in
-            </Link>
-          </>
+          <Link to="/login" className="font-medium text-primary hover:underline">
+            Go to log in
+          </Link>
         }
       >
-        <div className="flex flex-col items-center gap-3 rounded-xl bg-accent p-6 text-center text-accent-foreground">
-          <MailCheck className="size-8" />
-          <p className="text-sm">
-            Open the link in that email to activate your account, then log in.
+        <div className="flex gap-3 rounded-xl bg-accent p-4 text-sm text-accent-foreground">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+          <p>
+            Site owner: in Supabase, open Authentication, then Providers, then Email, and
+            turn off <strong>Confirm email</strong>. Since students sign up with a
+            username, no confirmation email can be sent.
           </p>
         </div>
       </AuthLayout>
@@ -113,54 +128,90 @@ export default function Signup() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        {/* Role selector */}
-        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="I am a">
-          {ROLES.map(({ value, label, hint, icon: Icon }) => {
-            const selected = role === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => setRole(value)}
-                className={cx(
-                  "flex flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition",
-                  selected
-                    ? "border-primary bg-accent text-accent-foreground ring-2 ring-primary/25"
-                    : "border-border bg-background hover:bg-muted"
-                )}
-              >
-                <Icon className="size-5" />
-                <span className="text-sm font-semibold">{label}</span>
-                <span className="text-xs text-muted-foreground">{hint}</span>
-              </button>
-            );
-          })}
-        </div>
-
         <Field label="Full name" id="fullName">
           <input
             id="fullName"
             type="text"
             autoComplete="name"
             required
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="Your name"
+            value={form.fullName}
+            onChange={set("fullName")}
+            placeholder="Your full name"
             className={inputClass}
           />
         </Field>
 
-        <Field label="Email" id="email">
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
+        <Field label="Year" id="schoolYear">
+          <select
+            id="schoolYear"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            value={form.schoolYear}
+            onChange={set("schoolYear")}
+            className={inputClass}
+          >
+            <option value="" disabled>
+              Select your year
+            </option>
+            {YEARS.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="School" id="school">
+          <input
+            id="school"
+            type="text"
+            required
+            value={form.school}
+            onChange={set("school")}
+            placeholder="Your school name"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Your WhatsApp number" id="phone" hint="Include the country code, e.g. +201001234567">
+          <input
+            id="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            required
+            value={form.phone}
+            onChange={set("phone")}
+            placeholder="+20 100 123 4567"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Parent's WhatsApp number" id="parentPhone">
+          <input
+            id="parentPhone"
+            type="tel"
+            inputMode="tel"
+            required
+            value={form.parentPhone}
+            onChange={set("parentPhone")}
+            placeholder="+20 100 123 4567"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Username" id="username" hint="3 to 20 characters: letters, numbers, dot or underscore.">
+          <input
+            id="username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            required
+            value={form.username}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, username: normalizeUsername(e.target.value) }))
+            }
+            placeholder="your.username"
             className={inputClass}
           />
         </Field>
@@ -172,8 +223,8 @@ export default function Signup() {
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              value={form.password}
+              onChange={set("password")}
               placeholder="Create a password"
               className={`${inputClass} pr-11`}
             />
@@ -187,29 +238,6 @@ export default function Signup() {
             </button>
           </div>
         </Field>
-
-        {role === "parent" ? (
-          <Field
-            label="Your child's parent code"
-            id="childCode"
-            hint="Your child can find this code on their Pasty dashboard."
-          >
-            <input
-              id="childCode"
-              type="text"
-              required
-              value={childCode}
-              onChange={(e) => setChildCode(e.target.value)}
-              placeholder="e.g. 3F9A1C7B"
-              className={`${inputClass} font-mono uppercase tracking-widest`}
-            />
-          </Field>
-        ) : (
-          <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-            You'll get a personal <strong>parent code</strong> on your dashboard. Share it
-            with your parent so they can follow your progress.
-          </p>
-        )}
 
         <FormError message={error} />
 

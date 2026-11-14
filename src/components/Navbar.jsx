@@ -32,11 +32,12 @@ function getInitials(name) {
     .join("");
 }
 
-function UserMenu({ user, onSignOut }) {
+function UserMenu({ user, profile, onSignOut }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
-  const name = user.user_metadata?.full_name || user.email || "Student";
+  const name = profile?.full_name || user.user_metadata?.full_name || "Student";
+  const handle = profile?.username || user.user_metadata?.username;
   const avatarUrl = user.user_metadata?.avatar_url;
 
   useEffect(() => {
@@ -75,7 +76,9 @@ function UserMenu({ user, onSignOut }) {
         <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
           <div className="px-3 py-2">
             <p className="text-sm font-medium">{name}</p>
-            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+            {handle && (
+              <p className="truncate text-xs text-muted-foreground">@{handle}</p>
+            )}
           </div>
           <div className="my-1 h-px bg-border" />
           <Link to="/settings" className={itemClass}>
@@ -99,7 +102,7 @@ function UserMenu({ user, onSignOut }) {
 }
 
 export default function Navbar() {
-  const { user, loading, signOut } = useAuth();
+  const { user, profile, loading, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
 
@@ -144,7 +147,7 @@ export default function Navbar() {
 
           {!loading &&
             (user ? (
-              <UserMenu user={user} onSignOut={signOut} />
+              <UserMenu user={user} profile={profile} onSignOut={signOut} />
             ) : (
               <Link
                 to="/login"
