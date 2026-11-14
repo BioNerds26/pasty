@@ -5,6 +5,8 @@ import Navbar from "./components/Navbar";
 import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
+import PracticeSession from "./pages/PracticeSession";
+import PracticeSetup from "./pages/PracticeSetup";
 import Signup from "./pages/Signup";
 
 function Home() {
@@ -56,7 +58,8 @@ export default function App() {
           {/* Only for logged-in users; others are sent to /login */}
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/practice" element={<Placeholder title="Practice" />} />
+            <Route path="/practice" element={<PracticeSetup />} />
+            <Route path="/practice/session" element={<PracticeSession />} />
             <Route path="/revision" element={<Placeholder title="Revision" />} />
             <Route path="/settings" element={<Placeholder title="Profile" />} />
             <Route path="/settings/billing" element={<Placeholder title="Billing" />} />
