@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronLeft, ChevronRight, Flag as FinishIcon } from "lucide-react";
 
 import QuestionCard from "../components/QuestionCard";
+import { latestMissedIds } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
 import { paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
@@ -62,6 +63,25 @@ export default function PracticeSession() {
         if (cancelled) return;
         if (error) return setError(true);
         return setQuestions(data.map((b) => b.question).filter(Boolean));
+      }
+
+      // Questions whose latest attempt was not full marks
+      if (mode === "wrong") {
+        const { data: attempts, error: attemptsError } = await supabase
+          .from("user_answers")
+          .select("question_id, is_correct, marks_awarded, attempted_at")
+          .order("attempted_at", { ascending: false })
+          .limit(2000);
+        if (cancelled) return;
+        if (attemptsError) return setError(true);
+
+        const ids = latestMissedIds(attempts).slice(0, 200);
+        if (ids.length === 0) return setQuestions([]);
+
+        const { data, error } = await supabase.from("questions").select("*").in("id", ids);
+        if (cancelled) return;
+        if (error) return setError(true);
+        return setQuestions(data);
       }
 
       let q = supabase
@@ -142,9 +162,11 @@ export default function PracticeSession() {
   const title =
     mode === "bookmarks"
       ? "My bookmarks"
-      : mode === "past"
-        ? `${paperShort(paper)} · ${sessionLabel(sessionParam)} ${year}${variant ? ` · Variant ${variant}` : ""}`
-        : topicTitle || "Classified practice";
+      : mode === "wrong"
+        ? "My wrong answers"
+        : mode === "past"
+          ? `${paperShort(paper)} · ${sessionLabel(sessionParam)} ${year}${variant ? ` · Variant ${variant}` : ""}`
+          : topicTitle || "Classified practice";
 
   const header = (
     <div className="mb-6">
@@ -181,7 +203,9 @@ export default function PracticeSession() {
         <Message>
           {mode === "bookmarks"
             ? "You haven't bookmarked any questions yet. Tap Save on a question to keep it here."
-            : "No questions found for these filters. Try another topic, paper or year."}
+            : mode === "wrong"
+              ? "You have no wrong answers to redo right now. Nice work!"
+              : "No questions found for these filters. Try another topic, paper or year."}
         </Message>
       </>
     );

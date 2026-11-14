@@ -3,10 +3,14 @@ import { Link, Route, Routes } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
 import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
+import Bookmarks from "./pages/Bookmarks";
 import Dashboard from "./pages/Dashboard";
+import History from "./pages/History";
 import Login from "./pages/Login";
+import ParentReport from "./pages/ParentReport";
 import PracticeSession from "./pages/PracticeSession";
 import PracticeSetup from "./pages/PracticeSetup";
+import Revision from "./pages/Revision";
 import Signup from "./pages/Signup";
 
 function Home() {
@@ -45,7 +49,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8 print:max-w-none print:p-0">
         <Routes>
           <Route path="/" element={<Home />} />
 
@@ -60,7 +64,10 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/practice" element={<PracticeSetup />} />
             <Route path="/practice/session" element={<PracticeSession />} />
-            <Route path="/revision" element={<Placeholder title="Revision" />} />
+            <Route path="/revision" element={<Revision />} />
+            <Route path="/bookmarks" element={<Bookmarks />} />
+            <Route path="/history" element={<History />} />
+            <Route path="/report" element={<ParentReport />} />
             <Route path="/settings" element={<Placeholder title="Profile" />} />
             <Route path="/settings/billing" element={<Placeholder title="Billing" />} />
           </Route>

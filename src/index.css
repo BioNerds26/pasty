@@ -102,3 +102,31 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+/* ---------- Printing (parent report) ---------- */
+.print-exact {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+@media print {
+  /* Always print in the light theme, even if the student uses dark mode */
+  :root,
+  :root.dark {
+    --background: #ffffff;
+    --foreground: #0a1633;
+    --card: #ffffff;
+    --card-foreground: #0a1633;
+    --muted: #f1f5f9;
+    --muted-foreground: #475569;
+    --accent: #eaf1ff;
+    --accent-foreground: #1d4ed8;
+    --border: #cbd5e1;
+  }
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import {
+  Bookmark,
   BookOpenCheck,
+  History as HistoryIcon,
   CalendarCheck,
   CreditCard,
   Dna,
@@ -81,6 +83,12 @@ function UserMenu({ user, profile, onSignOut }) {
             )}
           </div>
           <div className="my-1 h-px bg-border" />
+          <Link to="/bookmarks" className={itemClass}>
+            <Bookmark className="size-4" /> Bookmarks
+          </Link>
+          <Link to="/history" className={itemClass}>
+            <HistoryIcon className="size-4" /> History
+          </Link>
           <Link to="/settings" className={itemClass}>
             <User className="size-4" /> Profile
           </Link>
@@ -110,7 +118,7 @@ export default function Navbar() {
   useEffect(() => setMobileOpen(false), [pathname]);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl print:hidden">
       <div className="mx-auto grid h-16 max-w-7xl grid-cols-2 items-center px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] lg:px-8">
         {/* Left: logo */}
         <Link to="/" className="flex items-center gap-2.5 justify-self-start">

@@ -1,59 +1,122 @@
+import { Link } from "react-router-dom";
+import { Bookmark, FileText, Flame, ListChecks, Rocket, Target } from "lucide-react";
+
+import Card from "../components/Card";
+import ChapterMastery from "../components/dashboard/ChapterMastery";
+import KpiCard from "../components/dashboard/KpiCard";
+import QuickActions from "../components/dashboard/QuickActions";
+import WeekActivity from "../components/dashboard/WeekActivity";
+import EmptyState from "../components/EmptyState";
+import { toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
+import { useStudentStats } from "../lib/useStudentStats";
 
-function Card({ children, className = "" }) {
+function Message({ children }) {
   return (
-    <div className={`rounded-2xl border border-border bg-card p-6 shadow-sm ${className}`}>
-      {children}
-    </div>
-  );
-}
-
-function Row({ label, value }) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-2.5 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-medium">{value || "—"}</dd>
-    </div>
+    <Card className="mx-auto max-w-md text-center text-sm text-muted-foreground">{children}</Card>
   );
 }
 
 export default function Dashboard() {
   const { profile, profileLoading } = useAuth();
+  const { loading, error, data } = useStudentStats();
 
-  if (profileLoading) {
-    return <p className="py-24 text-center text-sm text-muted-foreground">Loading…</p>;
+  if (profileLoading || loading) {
+    return <p className="py-24 text-center text-sm text-muted-foreground">Loading your dashboard…</p>;
   }
   if (!profile) {
     return (
-      <Card className="mx-auto max-w-md text-center">
-        <p className="text-sm text-muted-foreground">
-          We couldn't load your profile. Try refreshing the page, or log out and back in.
-        </p>
-      </Card>
+      <Message>
+        We couldn't load your profile. Try refreshing the page, or log out and back in.
+      </Message>
     );
   }
+  if (error || !data) {
+    return <Message>We couldn't load your progress. Please refresh the page.</Message>;
+  }
+
+  const { stats, bookmarkCount } = data;
+  const empty = stats.attempts === 0;
+  const firstName = profile.full_name.split(" ")[0];
+  const accuracyTone = stats.accuracy == null ? null : toneFor(stats.accuracy);
+
+  const streakSub = stats.practisedToday
+    ? "You've practised today. Great!"
+    : stats.streak > 0
+      ? "Practise today to keep it going"
+      : "Answer a question to start a streak";
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Welcome, {profile.full_name}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Your analytics dashboard is coming in a later phase.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Welcome back, {firstName}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {[profile.school_year, profile.school].filter(Boolean).join(" · ") ||
+              "Here's how your Biology revision is going."}
+          </p>
+        </div>
+        <Link
+          to="/report"
+          className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition hover:bg-muted"
+        >
+          <FileText className="size-4 text-primary" />
+          Parent report
+        </Link>
       </div>
 
-      <Card className="max-w-xl">
-        <h2 className="text-sm font-medium text-muted-foreground">Your details</h2>
-        <dl className="mt-2 divide-y divide-border">
-          <Row label="Username" value={profile.username && `@${profile.username}`} />
-          <Row label="Year" value={profile.school_year} />
-          <Row label="School" value={profile.school} />
-          <Row label="WhatsApp" value={profile.phone} />
-          <Row label="Parent's WhatsApp" value={profile.parent_phone} />
-        </dl>
-      </Card>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <KpiCard
+          icon={ListChecks}
+          label="Questions solved"
+          value={stats.attempts}
+          sub={empty ? "Your first one is waiting" : `${stats.unique} different questions`}
+        />
+        <KpiCard
+          icon={Target}
+          label="Overall accuracy"
+          value={stats.accuracy == null ? "—" : `${stats.accuracy}%`}
+          sub={accuracyTone ? accuracyTone.label : "Answer questions to see this"}
+          tone={accuracyTone?.text}
+        />
+        <KpiCard
+          icon={Flame}
+          label="Daily streak"
+          value={`${stats.streak} ${stats.streak === 1 ? "day" : "days"}`}
+          sub={streakSub}
+          tone={stats.streak > 0 ? "text-amber-500" : "text-muted-foreground"}
+        />
+        <KpiCard
+          icon={Bookmark}
+          label="Bookmarked"
+          value={bookmarkCount}
+          sub={bookmarkCount === 0 ? "Save tricky questions to revisit" : "Questions saved"}
+        />
+
+        {empty ? (
+          <EmptyState
+            className="md:col-span-2 lg:col-span-4"
+            icon={Rocket}
+            title="Start your first practice session"
+            action={{ to: "/practice", label: "Start practicing" }}
+          >
+            Answer a few questions and this page will fill with your accuracy, chapter mastery,
+            weekly activity and a revision plan built around your weak spots.
+          </EmptyState>
+        ) : (
+          <>
+            <div className="md:col-span-2 lg:row-span-2">
+              <ChapterMastery chapters={stats.byTopic} />
+            </div>
+            <div className="md:col-span-1 lg:col-span-2">
+              <QuickActions missedCount={stats.missedCount} bookmarkCount={bookmarkCount} />
+            </div>
+            <div className="md:col-span-1 lg:col-span-2">
+              <WeekActivity week={stats.week} total={stats.weekCount} />
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
