@@ -1,0 +1,192 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import {
+  BookOpenCheck,
+  CalendarCheck,
+  CreditCard,
+  Dna,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  User,
+  X,
+} from "lucide-react";
+
+import { useAuth } from "../lib/auth";
+import { cx } from "../lib/utils";
+import ThemeToggle from "./ThemeToggle";
+
+const NAV_LINKS = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/practice", label: "Practice", icon: BookOpenCheck },
+  { to: "/revision", label: "Revision", icon: CalendarCheck },
+];
+
+function getInitials(name) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+}
+
+function UserMenu({ user, onSignOut }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  const name = user.user_metadata?.full_name || user.email || "Student";
+  const avatarUrl = user.user_metadata?.avatar_url;
+
+  useEffect(() => {
+    const onClick = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  const itemClass =
+    "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-muted";
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Open user menu"
+        aria-expanded={open}
+        className="flex size-9 items-center justify-center overflow-hidden rounded-full border border-border bg-accent text-xs font-semibold text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        {avatarUrl ? (
+          <img src={avatarUrl} alt={name} className="size-full object-cover" />
+        ) : (
+          getInitials(name)
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
+          <div className="px-3 py-2">
+            <p className="text-sm font-medium">{name}</p>
+            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+          </div>
+          <div className="my-1 h-px bg-border" />
+          <Link to="/settings" className={itemClass}>
+            <User className="size-4" /> Profile
+          </Link>
+          <Link to="/settings/billing" className={itemClass}>
+            <CreditCard className="size-4" /> Billing
+          </Link>
+          <div className="my-1 h-px bg-border" />
+          <button
+            type="button"
+            onClick={onSignOut}
+            className={cx(itemClass, "text-destructive")}
+          >
+            <LogOut className="size-4" /> Log out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Navbar() {
+  const { user, loading, signOut } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  // Close the mobile menu whenever the page changes
+  useEffect(() => setMobileOpen(false), [pathname]);
+
+  return (
+    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl">
+      <div className="mx-auto grid h-16 max-w-7xl grid-cols-2 items-center px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] lg:px-8">
+        {/* Left: logo */}
+        <Link to="/" className="flex items-center gap-2.5 justify-self-start">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/30">
+            <Dna className="size-[18px]" strokeWidth={2.25} />
+          </span>
+          <span className="text-lg font-semibold tracking-tight">Pasty</span>
+        </Link>
+
+        {/* Center: primary links (desktop) */}
+        <nav className="hidden items-center gap-1 rounded-full border border-border/60 bg-card/60 p-1 md:flex">
+          {NAV_LINKS.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                cx(
+                  "flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+                  isActive
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )
+              }
+            >
+              <Icon className="size-4" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* Right: theme, auth, mobile menu button */}
+        <div className="flex items-center gap-1.5 justify-self-end">
+          <ThemeToggle />
+
+          {!loading &&
+            (user ? (
+              <UserMenu user={user} onSignOut={signOut} />
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+              >
+                <LogIn className="size-4" /> Log in
+              </Link>
+            ))}
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen((o) => !o)}
+            aria-label="Toggle navigation menu"
+            className="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+          >
+            {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile navigation panel */}
+      {mobileOpen && (
+        <nav className="mx-auto flex max-w-7xl flex-col gap-1 border-t border-border/60 px-4 py-3 md:hidden">
+          {NAV_LINKS.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                cx(
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium",
+                  isActive
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )
+              }
+            >
+              <Icon className="size-4" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
+    </header>
+  );
+}
