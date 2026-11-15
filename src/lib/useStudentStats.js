@@ -3,18 +3,19 @@ import { useEffect, useState } from "react";
 import { computeStats, fetchAnswers, fetchBookmarkCount, fetchTopics } from "./analytics";
 import { useAuth } from "./auth";
 
-// Loads everything the dashboard, revision planner and parent report need.
+// Loads everything the dashboard, revision planner and parent report need,
+// for the student's own exam board only.
 export function useStudentStats() {
-  const { user } = useAuth();
+  const { user, board } = useAuth();
   const userId = user?.id;
   const [state, setState] = useState({ loading: true, error: false, data: null });
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !board) return;
     let cancelled = false;
     setState({ loading: true, error: false, data: null });
 
-    Promise.all([fetchAnswers(), fetchTopics(), fetchBookmarkCount()])
+    Promise.all([fetchAnswers(board), fetchTopics(board), fetchBookmarkCount(board)])
       .then(([answers, topics, bookmarkCount]) => {
         if (cancelled) return;
         setState({
@@ -30,7 +31,7 @@ export function useStudentStats() {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, board]);
 
   return state;
 }

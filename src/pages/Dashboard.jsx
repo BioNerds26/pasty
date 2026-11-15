@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Bookmark, FileText, Flame, ListChecks, Rocket, Target } from "lucide-react";
+import { Bookmark, FileText, Flame, ListChecks, Lock, Rocket, Target } from "lucide-react";
 
 import Card from "../components/Card";
 import ChapterMastery from "../components/dashboard/ChapterMastery";
@@ -9,6 +9,7 @@ import WeekActivity from "../components/dashboard/WeekActivity";
 import EmptyState from "../components/EmptyState";
 import { toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
+import { boardLabel } from "../lib/practice";
 import { useStudentStats } from "../lib/useStudentStats";
 
 function Message({ children }) {
@@ -56,6 +57,11 @@ export default function Dashboard() {
               "Here's how your Biology revision is going."}
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium">
+          <Lock className="size-3.5 text-muted-foreground" />
+          {boardLabel(profile.board)}
+        </span>
         <Link
           to="/report"
           className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition hover:bg-muted"
@@ -63,6 +69,7 @@ export default function Dashboard() {
           <FileText className="size-4 text-primary" />
           Parent report
         </Link>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

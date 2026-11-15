@@ -4,7 +4,8 @@ import { supabase } from "./supabase";
 const AuthContext = createContext({
   session: null,
   user: null,
-  profile: null, // { id, full_name, username, school, school_year, ... }
+  profile: null, // { id, full_name, username, school, school_year, board, ... }
+  board: null, // "cambridge_0610" or "edexcel_4bi1": the student's locked exam board
   loading: true, // true until we know whether someone is logged in
   profileLoading: false,
   signOut: async () => {},
@@ -45,7 +46,7 @@ export function AuthProvider({ children }) {
     supabase
       .from("profiles")
       .select(
-        "id, full_name, role, username, school, school_year, phone, parent_phone, curriculum, target_grade"
+        "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board"
       )
       .eq("id", userId)
       .single()
@@ -63,6 +64,7 @@ export function AuthProvider({ children }) {
     session,
     user: session?.user ?? null,
     profile,
+    board: profile?.board ?? null,
     loading,
     profileLoading: Boolean(userId) && !profile && !profileError,
     signOut: () => supabase.auth.signOut(),

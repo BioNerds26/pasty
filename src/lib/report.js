@@ -1,4 +1,5 @@
 import { chapterLabel } from "./analytics";
+import { boardLabel } from "./practice";
 
 // Chapters with fewer answers than this are ignored when naming strengths and weaknesses
 const MIN_FOR_RANKING = 2;
@@ -37,7 +38,7 @@ const line = (c) => `${chapterLabel(c.topic)} (${c.accuracy}%)`;
 export function buildSummaryText(profile, stats, report) {
   const rows = [
     `Pasty progress report for ${profile.full_name}`,
-    [profile.school, profile.school_year].filter(Boolean).join(" | "),
+    [profile.school, profile.school_year, boardLabel(profile.board)].filter(Boolean).join(" | "),
     "",
     `Overall accuracy: ${stats.accuracy == null ? "no answers yet" : `${stats.accuracy}%`}`,
     `Questions solved in the last 7 days: ${stats.weekCount}`,

@@ -4,6 +4,7 @@ import { ArrowLeft, MessageCircle, Printer } from "lucide-react";
 import Card from "../components/Card";
 import { chapterLabel, toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
+import { boardLabel } from "../lib/practice";
 import { buildReport, buildSummaryText, whatsAppUrl } from "../lib/report";
 import { useStudentStats } from "../lib/useStudentStats";
 
@@ -108,18 +109,19 @@ export default function ParentReport() {
       <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm print:rounded-none print:border-0 print:shadow-none">
         <header className="print-exact bg-brand-navy px-6 py-6 text-white sm:px-8">
           <p className="text-xs font-medium uppercase tracking-widest text-white/70">
-            Pasty · IGCSE and O-Level Biology
+            Pasty · {boardLabel(profile.board)} Biology
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">Student progress report</h1>
           <p className="mt-1 text-sm text-white/70">Prepared on {today}</p>
         </header>
 
         <div className="space-y-8 px-6 py-7 sm:px-8">
-          <dl className="grid gap-4 sm:grid-cols-3">
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["Student", profile.full_name],
               ["School", profile.school || "—"],
               ["Year", profile.school_year || "—"],
+              ["Exam board", boardLabel(profile.board) || "—"],
             ].map(([label, value]) => (
               <div key={label}>
                 <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>

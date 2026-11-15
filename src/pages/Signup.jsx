@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Eye, EyeOff, LoaderCircle, TriangleAlert } from "lucide-react";
+import { Check, Eye, EyeOff, LoaderCircle, Lock, TriangleAlert } from "lucide-react";
 
 import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayout";
+import { BOARDS } from "../lib/practice";
 import { supabase } from "../lib/supabase";
+import { cx } from "../lib/utils";
 import {
   isValidPhone,
   isValidUsername,
@@ -16,6 +18,7 @@ const YEARS = ["Year 9", "Year 10", "Year 11", "Year 12", "Other"];
 
 export default function Signup() {
   const [form, setForm] = useState({
+    board: "",
     fullName: "",
     schoolYear: "",
     school: "",
@@ -37,6 +40,10 @@ export default function Signup() {
 
     const username = normalizeUsername(form.username);
 
+    if (!BOARDS.some((b) => b.value === form.board)) {
+      setError("Choose your exam board: Cambridge IGCSE 0610 or Edexcel IGCSE 4BI1.");
+      return;
+    }
     if (!isValidUsername(username)) {
       setError("Username must be 3 to 20 characters: letters, numbers, dot or underscore.");
       return;
@@ -60,6 +67,7 @@ export default function Signup() {
       password: form.password,
       options: {
         data: {
+          board: form.board,
           full_name: form.fullName.trim(),
           username,
           phone: normalizePhone(form.phone),
@@ -128,6 +136,50 @@ export default function Signup() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Exam board</legend>
+          <div role="radiogroup" aria-label="Exam board" className="grid gap-3">
+            {BOARDS.map((b) => {
+              const selected = form.board === b.value;
+              return (
+                <button
+                  key={b.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setForm((f) => ({ ...f, board: b.value }))}
+                  className={cx(
+                    "flex items-center gap-3 rounded-xl border p-4 text-left transition",
+                    selected
+                      ? "border-primary bg-accent ring-2 ring-primary/25"
+                      : "border-border bg-background hover:border-primary/60"
+                  )}
+                >
+                  <span
+                    className={cx(
+                      "flex size-6 shrink-0 items-center justify-center rounded-full border",
+                      selected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border text-transparent"
+                    )}
+                  >
+                    <Check className="size-3.5" strokeWidth={3} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{b.label}</span>
+                    <span className="block text-xs text-muted-foreground">{b.blurb}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <Lock className="mt-0.5 size-3.5 shrink-0" />
+            Pick the board you sit. You will only see this board's content, and it can't be changed
+            later.
+          </p>
+        </fieldset>
+
         <Field label="Full name" id="fullName">
           <input
             id="fullName"

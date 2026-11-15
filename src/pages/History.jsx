@@ -6,6 +6,7 @@ import EmptyState from "../components/EmptyState";
 import ResultBadge from "../components/ResultBadge";
 import { chapterLabel, fetchTopics, resultOf } from "../lib/analytics";
 import { paperShort } from "../lib/practice";
+import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 
 const PAGE = 30;
@@ -23,17 +24,22 @@ function answerText(a) {
 }
 
 export default function History() {
+  const { board } = useAuth();
   const [rows, setRows] = useState(null);
   const [topics, setTopics] = useState(new Map());
   const [done, setDone] = useState(false);
   const [error, setError] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [fetched, setFetched] = useState(0); // rows read from the database so far
+
+  // Only this board's attempts are shown
+  const ownBoard = (list) => list.filter((a) => a.question?.board === board);
 
   async function fetchPage(from) {
     const { data, error } = await supabase
       .from("user_answers")
       .select(
-        "id, selected_option, is_correct, marks_awarded, attempted_at, question:questions(stem, paper, topic_id, max_marks, correct_option)"
+        "id, selected_option, is_correct, marks_awarded, attempted_at, question:questions(board, stem, paper, topic_id, max_marks, correct_option)"
       )
       .order("attempted_at", { ascending: false })
       .range(from, from + PAGE - 1);
@@ -42,25 +48,29 @@ export default function History() {
   }
 
   useEffect(() => {
+    if (!board) return;
     let cancelled = false;
-    Promise.all([fetchPage(0), fetchTopics()])
+    Promise.all([fetchPage(0), fetchTopics(board)])
       .then(([data, topicList]) => {
         if (cancelled) return;
         setTopics(new Map(topicList.map((t) => [t.id, t])));
-        setRows(data);
+        setRows(ownBoard(data));
+        setFetched(data.length);
         setDone(data.length < PAGE);
       })
       .catch(() => !cancelled && setError(true));
     return () => {
       cancelled = true;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board]);
 
   async function loadMore() {
     setLoadingMore(true);
     try {
-      const data = await fetchPage(rows.length);
-      setRows((r) => [...r, ...data]);
+      const data = await fetchPage(fetched);
+      setFetched((n) => n + data.length);
+      setRows((r) => [...r, ...ownBoard(data)]);
       setDone(data.length < PAGE);
     } catch {
       setError(true);
@@ -75,7 +85,7 @@ export default function History() {
       </Card>
     );
   }
-  if (rows === null) {
+  if (rows === null || !board) {
     return <p className="py-24 text-center text-sm text-muted-foreground">Loading history…</p>;
   }
 

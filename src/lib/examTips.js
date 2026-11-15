@@ -69,10 +69,10 @@ export const EXAM_TIPS = {
 
   edexcel_4bi1: {
     name: "Edexcel IGCSE 4BI1",
-    note: "Edexcel papers are laid out differently from Cambridge. Use these tips on whichever question types appear, and check the time and marks on your own paper.",
+    note: "These tips apply to Paper 1B and Paper 2B. Always check the time and marks printed on your own paper.",
     papers: [
       {
-        key: "paper_2",
+        key: "mcq",
         icon: "timer",
         title: "Multiple-choice questions",
         summary: "A good pace is about one minute per question.",
@@ -86,9 +86,9 @@ export const EXAM_TIPS = {
         ],
       },
       {
-        key: "paper_4",
+        key: "written",
         icon: "pen",
-        title: "Written questions (structured and extended)",
+        title: "Written questions (short and extended)",
         summary: "A good rule of thumb is about one minute per mark.",
         commandWords: true,
         tips: [
@@ -101,10 +101,10 @@ export const EXAM_TIPS = {
         ],
       },
       {
-        key: "paper_6",
+        key: "skills",
         icon: "flask",
-        title: "Practical and experiment questions",
-        summary: "These test planning, recording and analysing results.",
+        title: "Practical and data skills",
+        summary: "Planning experiments, recording results and analysing data.",
         tips: [
           "Drawings: sharp pencil, large, single clear lines, no shading, and ruled label lines that touch the part.",
           "Graphs: independent variable on the x-axis, dependent on the y-axis, labelled axes with units, and a scale that fills more than half the grid.",

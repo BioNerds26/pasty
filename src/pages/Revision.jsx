@@ -1,24 +1,23 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarCheck, Clock, FlaskConical, Pencil, Play, Sparkles, Timer } from "lucide-react";
+import { CalendarCheck, Clock, FlaskConical, Lock, Pencil, Play, Sparkles, Timer } from "lucide-react";
 
 import Card from "../components/Card";
 import EmptyState from "../components/EmptyState";
-import Segmented from "../components/Segmented";
 import { chapterLabel, toneFor } from "../lib/analytics";
 import { COMMAND_WORDS, EXAM_TIPS } from "../lib/examTips";
 import { MIN_ATTEMPTS, TARGET, bandOf, buildPlan, pickFocus, rankChapters } from "../lib/planner";
-import { BOARDS } from "../lib/practice";
+import { useAuth } from "../lib/auth";
+import { boardLabel } from "../lib/practice";
 import { useStudentStats } from "../lib/useStudentStats";
 import { cx } from "../lib/utils";
 
 const TIP_ICONS = { timer: Timer, pen: Pencil, flask: FlaskConical };
 
-function chapterLink(board, topicId) {
-  return `/practice/session?mode=classified&board=${board}&topic=${topicId}`;
+function chapterLink(topicId) {
+  return `/practice/session?mode=classified&topic=${topicId}`;
 }
 
-function WeakestChapters({ attempted, board }) {
+function WeakestChapters({ attempted }) {
   const shown = attempted.slice(0, 8);
   return (
     <Card>
@@ -51,7 +50,7 @@ function WeakestChapters({ attempted, board }) {
                 </p>
               </div>
               <Link
-                to={chapterLink(board, c.topic.id)}
+                to={chapterLink(c.topic.id)}
                 className="hidden h-9 shrink-0 items-center rounded-full border border-border px-3.5 text-sm font-medium transition hover:bg-muted sm:inline-flex"
               >
                 Practise
@@ -116,6 +115,7 @@ function PlanDay({ day }) {
 
 function Tips({ board }) {
   const set = EXAM_TIPS[board];
+  if (!set) return null;
   return (
     <section className="space-y-4">
       <div>
@@ -163,10 +163,10 @@ function Tips({ board }) {
 }
 
 export default function Revision() {
+  const { board } = useAuth(); // the student's locked exam board
   const { loading, error, data } = useStudentStats();
-  const [boardChoice, setBoardChoice] = useState(null);
 
-  if (loading) {
+  if (loading || !board) {
     return <p className="py-24 text-center text-sm text-muted-foreground">Building your plan…</p>;
   }
   if (error || !data) {
@@ -178,8 +178,7 @@ export default function Revision() {
   }
 
   const { stats, topics } = data;
-  const board = boardChoice ?? stats.dominantBoard;
-  const boardAttempts = stats.boardCounts[board] || 0;
+  const boardAttempts = stats.attempts; // already only this board's answers
   const ready = boardAttempts >= MIN_ATTEMPTS;
 
   const ranked = rankChapters(stats, topics, board);
@@ -196,7 +195,10 @@ export default function Revision() {
             A weekly plan built from your own results.
           </p>
         </div>
-        <Segmented label="Syllabus" options={BOARDS} value={board} onChange={setBoardChoice} />
+        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium">
+          <Lock className="size-3.5 text-muted-foreground" />
+          {boardLabel(board)}
+        </span>
       </div>
 
       {!ready ? (
@@ -212,7 +214,7 @@ export default function Revision() {
       ) : (
         <>
           {ranked.attempted.length > 0 && (
-            <WeakestChapters attempted={ranked.attempted} board={board} />
+            <WeakestChapters attempted={ranked.attempted} />
           )}
 
           <section className="space-y-4">

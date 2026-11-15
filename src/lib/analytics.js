@@ -10,8 +10,8 @@ const PRIOR_WEIGHT = 2;
 
 /* ---------------------------- fetching ---------------------------- */
 
-// Every answer the student has given, newest first.
-export async function fetchAnswers() {
+// Every answer the student has given on THEIR board, newest first.
+export async function fetchAnswers(board) {
   const rows = [];
   for (let from = 0; from < MAX_ROWS; from += PAGE) {
     const { data, error } = await supabase
@@ -25,24 +25,28 @@ export async function fetchAnswers() {
     rows.push(...data);
     if (data.length < PAGE) break;
   }
-  return rows;
+  // Board filter on top of the database rule, so another board can never leak into the numbers
+  return rows.filter((a) => a.question?.board === board);
 }
 
-export async function fetchTopics() {
+// Only the chapters of the student's own syllabus
+export async function fetchTopics(board) {
   const { data, error } = await supabase
     .from("topics")
     .select("id, board, code, chapter_number, title")
+    .eq("board", board)
     .order("chapter_number");
   if (error) throw error;
   return data;
 }
 
-export async function fetchBookmarkCount() {
-  const { count, error } = await supabase
+export async function fetchBookmarkCount(board) {
+  const { data, error } = await supabase
     .from("bookmarks")
-    .select("question_id", { count: "exact", head: true });
+    .select("question_id, question:questions(board)")
+    .limit(1000);
   if (error) throw error;
-  return count ?? 0;
+  return data.filter((b) => b.question?.board === board).length;
 }
 
 /* ---------------------------- scoring ---------------------------- */
@@ -105,7 +109,6 @@ export function computeStats(answers, topics, now = new Date()) {
   const topicById = new Map(topics.map((t) => [t.id, t]));
   const byTopic = new Map();
   const latestByQuestion = new Map();
-  const boardCounts = {};
   const perDay = {};
   const dayKeys = new Set();
   const weekAgo = now.getTime() - 7 * 86400000;
@@ -123,9 +126,6 @@ export function computeStats(answers, topics, now = new Date()) {
     if (when.getTime() >= weekAgo) weekCount += 1;
 
     if (!latestByQuestion.has(a.question_id)) latestByQuestion.set(a.question_id, a);
-
-    const board = a.question?.board;
-    if (board) boardCounts[board] = (boardCounts[board] || 0) + 1;
 
     const topic = topicById.get(a.question?.topic_id);
     if (topic) {
@@ -157,9 +157,6 @@ export function computeStats(answers, topics, now = new Date()) {
     });
   }
 
-  const dominantBoard =
-    Object.entries(boardCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "cambridge_0610";
-
   return {
     attempts: answers.length,
     unique: latestByQuestion.size,
@@ -170,8 +167,6 @@ export function computeStats(answers, topics, now = new Date()) {
     missedCount: latestMissedIds(answers).length,
     week,
     byTopic: chapters,
-    boardCounts,
-    dominantBoard,
   };
 }
 

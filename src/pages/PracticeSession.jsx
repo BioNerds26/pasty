@@ -25,10 +25,9 @@ function Message({ children }) {
 
 export default function PracticeSession() {
   const [params] = useSearchParams();
-  const { user } = useAuth();
+  const { user, board } = useAuth(); // board = the student's locked exam board
 
   const mode = params.get("mode") || "classified";
-  const board = params.get("board") || "cambridge_0610";
   const topic = params.get("topic");
   const paper = params.get("paper");
   const year = params.get("year");
@@ -46,6 +45,7 @@ export default function PracticeSession() {
   // Load the questions for the chosen filters
   const paramKey = params.toString();
   useEffect(() => {
+    if (!board) return; // wait until the profile (and so the board) has loaded
     let cancelled = false;
     setQuestions(null);
     setError(false);
@@ -62,7 +62,7 @@ export default function PracticeSession() {
           .limit(200);
         if (cancelled) return;
         if (error) return setError(true);
-        return setQuestions(data.map((b) => b.question).filter(Boolean));
+        return setQuestions(data.map((b) => b.question).filter((q) => q && q.board === board));
       }
 
       // Questions whose latest attempt was not full marks
@@ -78,7 +78,11 @@ export default function PracticeSession() {
         const ids = latestMissedIds(attempts).slice(0, 200);
         if (ids.length === 0) return setQuestions([]);
 
-        const { data, error } = await supabase.from("questions").select("*").in("id", ids);
+        const { data, error } = await supabase
+          .from("questions")
+          .select("*")
+          .eq("board", board)
+          .in("id", ids);
         if (cancelled) return;
         if (error) return setError(true);
         return setQuestions(data);
@@ -115,18 +119,19 @@ export default function PracticeSession() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramKey]);
+  }, [paramKey, board]);
 
   // Topic name for the page title
   useEffect(() => {
-    if (mode !== "classified" || !topic) return;
+    if (mode !== "classified" || !topic || !board) return;
     supabase
       .from("topics")
       .select("title")
       .eq("id", Number(topic))
-      .single()
+      .eq("board", board)
+      .maybeSingle()
       .then(({ data }) => setTopicTitle(data?.title ?? ""));
-  }, [mode, topic]);
+  }, [mode, topic, board]);
 
   // Which questions this student has bookmarked
   const userId = user?.id;
@@ -180,6 +185,14 @@ export default function PracticeSession() {
     </div>
   );
 
+  if (!board) {
+    return (
+      <>
+        {header}
+        <p className="py-16 text-center text-sm text-muted-foreground">Loading questions…</p>
+      </>
+    );
+  }
   if (error) {
     return (
       <>

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../lib/auth";
+import { boardLabel } from "../lib/practice";
 import { cx } from "../lib/utils";
 import ThemeToggle from "./ThemeToggle";
 
@@ -80,6 +81,11 @@ function UserMenu({ user, profile, onSignOut }) {
             <p className="text-sm font-medium">{name}</p>
             {handle && (
               <p className="truncate text-xs text-muted-foreground">@{handle}</p>
+            )}
+            {profile?.board && (
+              <p className="mt-1.5 inline-block rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground">
+                {boardLabel(profile.board)}
+              </p>
             )}
           </div>
           <div className="my-1 h-px bg-border" />

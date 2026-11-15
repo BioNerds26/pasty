@@ -8,7 +8,7 @@ import EmptyState from "../components/EmptyState";
 import VideoModal from "../components/VideoModal";
 import { chapterLabel, fetchTopics } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
-import { PAPERS, paperShort, sessionLabel } from "../lib/practice";
+import { papersFor, paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 
@@ -18,7 +18,7 @@ function sourceOf(q) {
 }
 
 export default function Bookmarks() {
-  const { user } = useAuth();
+  const { user, board } = useAuth();
   const [rows, setRows] = useState(null);
   const [topics, setTopics] = useState([]);
   const [error, setError] = useState(false);
@@ -27,6 +27,7 @@ export default function Bookmarks() {
   const [videoFor, setVideoFor] = useState(null);
 
   useEffect(() => {
+    if (!board) return;
     let cancelled = false;
     Promise.all([
       supabase
@@ -36,19 +37,20 @@ export default function Bookmarks() {
         )
         .order("created_at", { ascending: false })
         .limit(500),
-      fetchTopics(),
+      fetchTopics(board),
     ])
       .then(([bookmarks, topicList]) => {
         if (cancelled) return;
         if (bookmarks.error) throw bookmarks.error;
         setTopics(topicList);
-        setRows(bookmarks.data.filter((b) => b.question));
+        // only this board's questions
+        setRows(bookmarks.data.filter((b) => b.question && b.question.board === board));
       })
       .catch(() => !cancelled && setError(true));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [board]);
 
   const topicById = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics]);
 
@@ -82,7 +84,7 @@ export default function Bookmarks() {
       </Card>
     );
   }
-  if (rows === null) {
+  if (rows === null || !board) {
     return <p className="py-24 text-center text-sm text-muted-foreground">Loading bookmarks…</p>;
   }
 
@@ -117,7 +119,7 @@ export default function Bookmarks() {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex flex-wrap gap-2">
-              {[{ value: "", short: "All papers" }, ...PAPERS].map((p) => (
+              {[{ value: "", short: "All papers" }, ...papersFor(board)].map((p) => (
                 <button
                   key={p.value}
                   type="button"
