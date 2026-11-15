@@ -2,12 +2,17 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { planOf } from "./plan";
 import { supabase } from "./supabase";
 
+const PROFILE_COLUMNS =
+  "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board, is_admin, subscription_tier, subscription_expires_at";
+
 const AuthContext = createContext({
   session: null,
   user: null,
   profile: null, // { id, full_name, username, school, school_year, board, ... }
   isAdmin: false, // true only when profiles.is_admin is set
   isPro: false, // Pro (or admin): everything unlocked
+  plan: { state: "free", active: false, expires: null }, // "pro" | "expired" | "free"
+  isExpired: false, // was Pro, the end date has passed: treated as free, asked to renew
   board: null, // "cambridge_0610" or "edexcel_4bi1": the student's locked exam board
   loading: true, // true until we know whether someone is logged in
   profileLoading: false,
@@ -19,6 +24,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [profileError, setProfileError] = useState(false);
+  const [, tick] = useState(0); // bumped to re-check the plan when it runs out, or when the tab comes back
 
   // 1. Who is logged in?
   useEffect(() => {
@@ -48,9 +54,7 @@ export function AuthProvider({ children }) {
     setProfileError(false);
     supabase
       .from("profiles")
-      .select(
-        "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board, is_admin, subscription_tier, subscription_expires_at"
-      )
+      .select(PROFILE_COLUMNS)
       .eq("id", userId)
       .single()
       .then(({ data, error }) => {
@@ -63,13 +67,46 @@ export function AuthProvider({ children }) {
     };
   }, [userId]);
 
+  // Reload the profile when the student returns to the tab, so a plan the admin just activated
+  // shows up without logging out. Quiet: the page does not flash.
+  useEffect(() => {
+    if (!userId) return;
+    let last = 0;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 30000) return;
+      last = Date.now();
+      supabase
+        .from("profiles")
+        .select(PROFILE_COLUMNS)
+        .eq("id", userId)
+        .single()
+        .then(({ data }) => data && setProfile(data));
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [userId]);
+
+  // The plan can end while the app is open: re-check at the exact moment it expires
+  const expiresAt = profile?.subscription_expires_at;
+  useEffect(() => {
+    if (!expiresAt) return;
+    const wait = new Date(expiresAt).getTime() - Date.now();
+    if (wait <= 0) return;
+    // setTimeout cannot wait longer than about 24 days, so long waits are checked in steps
+    const t = setTimeout(() => tick((n) => n + 1), Math.min(wait + 500, 2147483000));
+    return () => clearTimeout(t);
+  }, [expiresAt]);
+
+  const plan = planOf(profile);
   const value = {
     session,
     user: session?.user ?? null,
     profile,
     board: profile?.board ?? null,
     isAdmin: Boolean(profile?.is_admin),
-    isPro: Boolean(profile?.is_admin) || planOf(profile).active,
+    isPro: Boolean(profile?.is_admin) || plan.active,
+    plan,
+    isExpired: !profile?.is_admin && plan.state === "expired",
     loading,
     profileLoading: Boolean(userId) && !profile && !profileError,
     signOut: () => supabase.auth.signOut(),

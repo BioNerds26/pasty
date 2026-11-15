@@ -3,7 +3,8 @@ import { LoaderCircle, MessageCircle, Search } from "lucide-react";
 
 import { inputClass } from "../AuthLayout";
 import Card from "../Card";
-import { formatDate, planOf, waDigits } from "../../lib/plan";
+import Toast, { useToast } from "../Toast";
+import { PLANS, formatDate, planOf, waDigits } from "../../lib/plan";
 import { BOARDS, boardLabel } from "../../lib/practice";
 import { supabase } from "../../lib/supabase";
 import { cx } from "../../lib/utils";
@@ -12,11 +13,25 @@ const LIMIT = 1000;
 const COLUMNS =
   "id, full_name, username, board, school_year, school, phone, parent_phone, is_admin, subscription_tier, subscription_expires_at, created_at";
 
+// The three "add time" buttons. The days come from PLANS, so they always match the prices shown to students.
+const ADD_BUTTONS = [
+  { label: "+1 Month", plan: "monthly" },
+  { label: "+3 Months", plan: "quarter" },
+  { label: "+Full Session", plan: "session" },
+].map((b) => ({ ...b, days: PLANS.find((p) => p.id === b.plan).days }));
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 const STATUS_STYLE = {
   pro: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   expired: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
   free: "bg-muted text-muted-foreground",
 };
+
+function daysLeft(date) {
+  const days = Math.ceil((new Date(date).getTime() - Date.now()) / DAY_MS);
+  return days <= 1 ? "1 day left" : `${days} days left`;
+}
 
 function Phone({ value }) {
   const digits = waDigits(value);
@@ -39,7 +54,8 @@ export default function StudentsManager() {
   const [search, setSearch] = useState("");
   const [board, setBoard] = useState("");
   const [status, setStatus] = useState("");
-  const [busyId, setBusyId] = useState(null);
+  const [busy, setBusy] = useState(null); // { id, action } while a button is working
+  const { toast, show, dismiss } = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -59,17 +75,28 @@ export default function StudentsManager() {
     };
   }, []);
 
-  async function setPro(student, activate) {
-    if (!activate && !window.confirm(`Switch ${student.full_name} back to the Free plan?`)) return;
-    setBusyId(student.id);
+  // Runs one of the four buttons: add days, or set Free
+  async function change(student, action) {
+    if (busy) return;
+    const free = action === "free";
+    if (free && !window.confirm(`Switch ${student.full_name} back to the Free plan?`)) return;
+    setBusy({ id: student.id, action });
     setError("");
-    const { data, error: dbError } = await supabase.rpc("admin_set_subscription", {
-      p_student: student.id,
-      p_activate: activate,
-    });
-    setBusyId(null);
-    if (dbError) return setError(dbError.message);
+    const { data, error: dbError } = free
+      ? await supabase.rpc("admin_set_subscription", { p_student: student.id, p_activate: false })
+      : await supabase.rpc("admin_extend_subscription", { p_student: student.id, p_days: action });
+    setBusy(null);
+    if (dbError) {
+      setError(`${student.full_name}: ${dbError.message}`);
+      show("The plan was not changed. See the message above the table.", "error");
+      return;
+    }
     setRows((list) => list.map((r) => (r.id === student.id ? { ...r, ...data } : r)));
+    show(
+      free
+        ? `${student.full_name} is now on the Free plan`
+        : `${student.full_name} is Pro until ${formatDate(data.subscription_expires_at)}`
+    );
   }
 
   const shown = useMemo(() => {
@@ -138,10 +165,10 @@ export default function StudentsManager() {
 
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[60rem] text-left text-sm">
+          <table className="w-full min-w-[64rem] text-left text-sm">
             <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
-                {["Student", "Board", "Year", "School", "WhatsApp", "Parent WhatsApp", "Plan", ""].map((h) => (
+                {["Student", "Board", "Year", "School", "WhatsApp", "Parent WhatsApp", "Current plan", "Change plan"].map((h) => (
                   <th key={h || "actions"} className="px-4 py-3 font-medium">
                     {h}
                   </th>
@@ -158,7 +185,7 @@ export default function StudentsManager() {
               )}
               {shown.map((s) => {
                 const plan = planOf(s);
-                const busy = busyId === s.id;
+                const working = busy?.id === s.id;
                 return (
                   <tr key={s.id} className="align-middle">
                     <td className="px-4 py-3">
@@ -181,38 +208,40 @@ export default function StudentsManager() {
                       <span className={cx("rounded-full px-2.5 py-1 text-xs font-semibold", STATUS_STYLE[plan.state])}>
                         {plan.state === "pro" ? "Pro" : plan.state === "expired" ? "Expired" : "Free"}
                       </span>
-                      {plan.expires && (
+                      {plan.expires ? (
                         <div className="mt-1 text-xs text-muted-foreground">
-                          {plan.state === "expired" ? "Ended" : "Until"} {formatDate(plan.expires)}
+                          {plan.state === "expired" ? "Ended" : "Expires"} {formatDate(plan.expires)}
+                          {plan.state === "pro" && ` (${daysLeft(plan.expires)})`}
                         </div>
+                      ) : (
+                        plan.state === "pro" && <div className="mt-1 text-xs text-muted-foreground">No end date</div>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex justify-end gap-2">
+                    <td className="px-4 py-3">
+                      <div className="grid w-60 grid-cols-2 gap-1.5">
+                        {ADD_BUTTONS.map((b) => (
+                          <button
+                            key={b.label}
+                            type="button"
+                            onClick={() => change(s, b.days)}
+                            disabled={Boolean(busy)}
+                            title={`Adds ${b.days} days of Pro`}
+                            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-2 text-xs font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
+                          >
+                            {working && busy.action === b.days && <LoaderCircle className="size-3.5 animate-spin" />}
+                            {b.label}
+                          </button>
+                        ))}
                         <button
                           type="button"
-                          onClick={() => setPro(s, true)}
-                          disabled={busy}
-                          className={cx(
-                            "inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition disabled:opacity-60",
-                            plan.active
-                              ? "border border-border hover:bg-muted"
-                              : "bg-primary text-primary-foreground shadow-sm shadow-primary/30 hover:opacity-90"
-                          )}
+                          onClick={() => change(s, "free")}
+                          disabled={Boolean(busy) || s.subscription_tier !== "pro"}
+                          title={s.subscription_tier === "pro" ? "Back to the Free plan" : "Already on the Free plan"}
+                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold text-muted-foreground transition hover:border-red-500/50 hover:text-red-600 disabled:opacity-50 disabled:hover:border-border disabled:hover:text-muted-foreground"
                         >
-                          {busy && <LoaderCircle className="size-3.5 animate-spin" />}
-                          {plan.active ? "Extend 1 year" : "Activate Pro (1 Year)"}
+                          {working && busy.action === "free" && <LoaderCircle className="size-3.5 animate-spin" />}
+                          Set Free
                         </button>
-                        {s.subscription_tier === "pro" && (
-                          <button
-                            type="button"
-                            onClick={() => setPro(s, false)}
-                            disabled={busy}
-                            className="inline-flex h-9 items-center rounded-lg border border-border px-3.5 text-xs font-semibold text-muted-foreground transition hover:border-red-500/50 hover:text-red-600 disabled:opacity-60"
-                          >
-                            Deactivate
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -222,6 +251,7 @@ export default function StudentsManager() {
           </table>
         </div>
       </Card>
+      <Toast toast={toast} onClose={dismiss} />
     </section>
   );
 }

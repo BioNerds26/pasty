@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Link, Route, Routes } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
+import PlanBanner from "./components/PlanBanner";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
 import Admin from "./pages/admin/Admin";
 import Billing from "./pages/Billing";
@@ -51,6 +52,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
+      <PlanBanner />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8 print:max-w-none print:p-0">
         <Routes>
           <Route path="/" element={<Home />} />

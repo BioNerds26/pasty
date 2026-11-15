@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  Sparkles,
   User,
   X,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import {
 import { useAuth } from "../lib/auth";
 import { planOf } from "../lib/plan";
 import { boardLabel } from "../lib/practice";
+import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
 import ThemeToggle from "./ThemeToggle";
 
@@ -130,7 +132,8 @@ function UserMenu({ user, profile, onSignOut }) {
 }
 
 export default function Navbar() {
-  const { user, profile, loading, signOut } = useAuth();
+  const { user, profile, loading, signOut, isPro, isExpired } = useAuth();
+  const { openUpgrade } = useUpgrade();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
 
@@ -172,6 +175,18 @@ export default function Navbar() {
         {/* Right: theme, auth, mobile menu button */}
         <div className="flex items-center gap-1.5 justify-self-end">
           <ThemeToggle />
+
+          {!loading && user && profile && !isPro && (
+            <button
+              type="button"
+              onClick={() => openUpgrade()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+            >
+              <Sparkles className="size-4" />
+              <span className="hidden sm:inline">{isExpired ? "Renew Pro" : "Upgrade to Pro"}</span>
+              <span className="sm:hidden">{isExpired ? "Renew" : "Pro"}</span>
+            </button>
+          )}
 
           {!loading &&
             (user ? (

@@ -1,20 +1,46 @@
 // ============================================================
-// EDIT THESE FOUR THINGS before you launch (it is the only file you need to change).
+// EDIT THESE THINGS before you launch (this is the only file you need to change).
 // Open this file on GitHub, click the pencil icon, change the values, then Commit.
 // ============================================================
 
 // Your WhatsApp number for receiving payment receipts. Country code first, digits only.
-// Example for Egypt: "201001234567"
-export const WHATSAPP_NUMBER = "";
+export const WHATSAPP_NUMBER = "201092855505";
 
-// What Pasty Pro costs, shown in the upgrade pop-up. Example: "EGP 500 per year"
-export const PRICE_LABEL = "";
+// The Vodafone Cash number students send the money to (shown with a Copy button).
+export const VODAFONE_CASH_NUMBER = "01092855505";
 
-// Where students send the money. Leave a value empty ("") to hide that line.
-// Example: { label: "InstaPay", value: "yourname@instapay" }
-export const PAYMENT_METHODS = [
-  { label: "InstaPay", value: "" },
-  { label: "Vodafone Cash", value: "" },
+// The subscription plans shown in the upgrade pop-up. Prices are in Egyptian Pounds (EGP).
+// `days` is how long Pro lasts. The admin panel buttons (+1 Month, +3 Months, +Full Session)
+// add 30, 90 and 180 days, so keep those numbers matching if you change a plan.
+export const PLANS = [
+  { id: "monthly", name: "Monthly Plan", price: 500, period: "/ month", days: 30, months: 1 },
+  {
+    id: "quarter",
+    name: "3-Month Plan",
+    price: 1300,
+    period: "/ 3 months",
+    days: 90,
+    months: 3,
+    badge: "Save 200 EGP",
+  },
+  {
+    id: "session",
+    name: "Full Session Plan",
+    price: 2000,
+    period: "/ complete session (6 months)",
+    days: 180,
+    months: 6,
+    badge: "Best Value · Complete Exam Prep",
+    best: true,
+  },
+];
+
+// What every plan includes
+export const PLAN_FEATURES = [
+  "Classified questions: every chapter of your syllabus",
+  "All past papers, by year and session",
+  "Video explanations on every question",
+  "Revision planner built around your weak spots",
 ];
 
 // Which chapter free students can practise as a trial (Chapter 1 of their board).
@@ -42,18 +68,22 @@ export const waDigits = (phone) =>
     .replace(/\D/g, "")
     .replace(/^00/, "");
 
-// Link that opens WhatsApp to you with the student's details already typed
-export function upgradeWhatsAppUrl(profile, boardName) {
+export const formatEgp = (amount) => `${Number(amount).toLocaleString("en-US")} EGP`;
+
+// Link that opens WhatsApp to you with the student's details and chosen plan already typed
+export function upgradeWhatsAppUrl(profile, boardName, plan) {
   const digits = waDigits(WHATSAPP_NUMBER);
   if (!digits) return null;
   const text = [
-    "Hello! I'd like to activate Pasty Pro.",
+    "Hello! I have paid for Pasty Pro with Vodafone Cash.",
     "",
     `Name: ${profile?.full_name ?? ""}`,
     `Username: ${profile?.username ?? ""}`,
     `Exam board: ${boardName ?? ""}`,
+    `Plan: ${plan?.name ?? ""}`,
+    `Price: ${plan ? formatEgp(plan.price) : ""}`,
     "",
-    "I have sent the payment. My receipt is attached to this message.",
+    "My payment receipt is attached to this message.",
   ].join("\n");
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }

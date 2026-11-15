@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Bookmark, FileText, Flame, ListChecks, Lock, Rocket, Target } from "lucide-react";
+import { Bookmark, FileText, Flame, ListChecks, Lock, Rocket, Sparkles, Target } from "lucide-react";
 
 import Card from "../components/Card";
 import ChapterMastery from "../components/dashboard/ChapterMastery";
@@ -9,7 +9,9 @@ import WeekActivity from "../components/dashboard/WeekActivity";
 import EmptyState from "../components/EmptyState";
 import { toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
+import { FREE_TRIAL_CHAPTER } from "../lib/plan";
 import { boardLabel } from "../lib/practice";
+import { useUpgrade } from "../lib/upgrade";
 import { useStudentStats } from "../lib/useStudentStats";
 
 function Message({ children }) {
@@ -19,7 +21,8 @@ function Message({ children }) {
 }
 
 export default function Dashboard() {
-  const { profile, profileLoading } = useAuth();
+  const { profile, profileLoading, isPro, isExpired } = useAuth();
+  const { openUpgrade } = useUpgrade();
   const { loading, error, data } = useStudentStats();
 
   if (profileLoading || loading) {
@@ -71,6 +74,22 @@ export default function Dashboard() {
         </Link>
         </div>
       </div>
+
+      {!isPro && !isExpired && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-accent px-4 py-3 text-sm">
+          <span className="text-accent-foreground">
+            <strong>Free plan:</strong> Chapter {FREE_TRIAL_CHAPTER} is open as a trial. Upgrade to unlock every
+            chapter, all past papers and video explanations.
+          </span>
+          <button
+            type="button"
+            onClick={() => openUpgrade()}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+          >
+            <Sparkles className="size-4" /> Upgrade to Pro
+          </button>
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <KpiCard
