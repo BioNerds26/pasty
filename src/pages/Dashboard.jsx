@@ -51,7 +51,7 @@ export default function Dashboard() {
       : "Answer a question to start a streak";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Welcome back, {firstName}</h1>
@@ -61,37 +61,37 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium">
+        <span className="inline-flex h-10 items-center gap-2 rounded-full border border-border/60 bg-card px-4 text-sm font-medium">
           <Lock className="size-3.5 text-muted-foreground" />
           {boardLabel(profile.board)}
         </span>
         <Link
           to="/report"
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium transition hover:bg-muted"
+          className="inline-flex h-10 items-center gap-2 rounded-full border border-border/60 bg-transparent px-4 text-sm font-medium transition hover:bg-muted"
         >
-          <FileText className="size-4 text-primary" />
+          <FileText className="size-4 text-muted-foreground" />
           Parent report
         </Link>
         </div>
       </div>
 
       {!isPro && !isExpired && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-accent px-4 py-3 text-sm">
-          <span className="text-accent-foreground">
-            <strong>Free plan:</strong> Chapter {FREE_TRIAL_CHAPTER} is open as a trial. Upgrade to unlock every
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card px-6 py-4 text-sm">
+          <span className="text-muted-foreground">
+            <strong className="font-semibold text-foreground">Free plan:</strong> Chapter {FREE_TRIAL_CHAPTER} is open as a trial. Upgrade to unlock every
             chapter, all past papers and video explanations.
           </span>
           <button
             type="button"
             onClick={() => openUpgrade()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border/60 bg-transparent px-4 text-sm font-semibold transition hover:bg-muted"
           >
-            <Sparkles className="size-4" /> Upgrade to Pro
+            <Sparkles className="size-4 text-primary" /> Upgrade to Pro
           </button>
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           icon={ListChecks}
           label="Questions solved"

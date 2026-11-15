@@ -15,8 +15,8 @@ function Action({ to, icon: Icon, title, sub, disabled, primary }) {
   const classes = cx(
     "flex items-center gap-3 rounded-xl border p-3 text-left transition",
     primary
-      ? "border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/30 hover:opacity-90"
-      : "border-border bg-background hover:border-primary/60 hover:bg-accent",
+      ? "border-primary/40 bg-primary/5 hover:border-primary"
+      : "border-border/60 bg-background hover:border-foreground/25 hover:bg-muted/50",
     disabled && "pointer-events-none opacity-50"
   );
   const body = (
@@ -24,21 +24,14 @@ function Action({ to, icon: Icon, title, sub, disabled, primary }) {
       <span
         className={cx(
           "flex size-10 shrink-0 items-center justify-center rounded-lg",
-          primary ? "bg-white/15" : "bg-accent text-accent-foreground"
+          primary ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
         )}
       >
         <Icon className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{title}</span>
-        <span
-          className={cx(
-            "block truncate text-xs",
-            primary ? "text-primary-foreground/80" : "text-muted-foreground"
-          )}
-        >
-          {sub}
-        </span>
+        <span className="block truncate text-xs text-muted-foreground">{sub}</span>
       </span>
       <ChevronRight className="size-4 shrink-0 opacity-60" />
     </>
@@ -62,7 +55,7 @@ export default function QuickActions({ missedCount, bookmarkCount }) {
   return (
     <Card>
       <h2 className="font-semibold tracking-tight">Quick actions</h2>
-      <div className="mt-4 grid gap-3">
+      <div className="mt-5 grid gap-3">
         <Action
           primary={missedCount > 0}
           to="/practice/session?mode=wrong"

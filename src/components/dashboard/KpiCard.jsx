@@ -3,7 +3,7 @@ import { cx } from "../../lib/utils";
 
 export default function KpiCard({ icon: Icon, label, value, sub, tone = "text-primary" }) {
   return (
-    <Card className="flex flex-col justify-between gap-4">
+    <Card className="flex flex-col justify-between gap-5">
       <div className="flex items-center justify-between">
         <span className="text-sm text-muted-foreground">{label}</span>
         <span

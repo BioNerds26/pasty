@@ -14,6 +14,7 @@ import Modal from "../components/Modal";
 import QuestionCard from "../components/QuestionCard";
 import UpgradeModal from "../components/UpgradeModal";
 import { latestMissedIds } from "../lib/analytics";
+import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
 import { FREE_TRIAL_CHAPTER } from "../lib/plan";
 import { EXAM_MINUTES, formatTime, paperShort, sessionLabel } from "../lib/practice";
@@ -68,6 +69,7 @@ export default function PracticeSession() {
   const [finished, setFinished] = useState(false);
   const [chapters, setChapters] = useState(null); // the chosen chapters: [{ title, chapter_number }]
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [wide, setWide] = useState(false); // the side video is open: use the full page width
 
   // Answers live here (not inside each question) so they survive moving between questions
   const [drafts, setDrafts] = useState({});
@@ -360,7 +362,7 @@ export default function PracticeSession() {
     return (
       <>
         {header}
-        <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+        <div className="mx-auto max-w-md rounded-2xl border border-border/60 bg-card p-8 text-center shadow-none">
           <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
             <Lock className="size-6" />
           </span>
@@ -373,7 +375,7 @@ export default function PracticeSession() {
           <button
             type="button"
             onClick={() => setUpgradeOpen(true)}
-            className="mt-6 inline-flex h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+            className="mt-6 inline-flex h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
           >
             Upgrade to Pasty Pro
           </button>
@@ -425,7 +427,7 @@ export default function PracticeSession() {
     return (
       <>
         {header}
-        <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+        <div className="mx-auto max-w-xl rounded-2xl border border-border/60 bg-card p-8 text-center shadow-none">
           <h2 className="text-xl font-semibold">Session complete</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             You answered {Object.keys(results).length} of {questions.length} questions.
@@ -503,12 +505,21 @@ export default function PracticeSession() {
     return CHIP_TONES[results[q.id]] ?? null;
   };
 
-  const navButton =
-    "inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90";
+  const navBase = "inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition";
+  const navPrimary = cx(navBase, "bg-primary text-primary-foreground hover:opacity-90");
+  const navOutline = cx(navBase, "border border-border/60 bg-transparent hover:bg-muted");
+
+  // One blue button at a time: the paper timer bar owns it during an exam, and "Confirm Score" owns it
+  // while a written answer is waiting to be confirmed. "Next" is the quiet outline button in those cases.
+  const d = drafts[question.id] ?? {};
+  const confirming =
+    !exam && question.format !== "mcq" && pointsOf(question).length > 0 && Boolean(d.revealed) && d.selfMarks == null;
+  const navButton = exam && !submitted ? navOutline : confirming ? navOutline : navPrimary;
+  const column = cx("mx-auto w-full transition-[max-width] duration-300 motion-reduce:transition-none", wide ? "max-w-7xl" : "max-w-3xl");
 
   return (
     <>
-      {header}
+      <div className={column}>{header}</div>
 
       {/* Exam mode: sticky timer bar */}
       {exam && !submitted && (
@@ -543,7 +554,7 @@ export default function PracticeSession() {
               type="button"
               onClick={() => setConfirmOpen(true)}
               disabled={submitting}
-              className={cx(navButton, "h-10 px-4 disabled:opacity-60")}
+              className={cx(navPrimary, "h-10 px-4 disabled:opacity-60")}
             >
               <ClipboardCheck className="size-4" /> Submit Paper
             </button>
@@ -559,9 +570,10 @@ export default function PracticeSession() {
         </div>
       )}
 
+      <div className={column}>
       {/* Exam mode: score and corrections after handing in */}
       {review && (
-        <div className="mb-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div className="mb-6 rounded-2xl border border-border/60 bg-card p-6 shadow-none">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -578,7 +590,7 @@ export default function PracticeSession() {
             </div>
             <Link
               to="/practice"
-              className="inline-flex h-10 items-center rounded-xl border border-border px-4 text-sm font-medium transition hover:bg-muted"
+              className="inline-flex h-10 items-center rounded-xl border border-border/60 px-4 text-sm font-medium transition hover:bg-muted"
             >
               Back to practice
             </Link>
@@ -602,7 +614,7 @@ export default function PracticeSession() {
           </span>
           <span>{answeredCount} answered</span>
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className="h-1 overflow-hidden rounded-full bg-muted">
           <div
             className="h-full rounded-full bg-primary transition-all"
             style={{ width: `${(answeredCount / questions.length) * 100}%` }}
@@ -618,7 +630,7 @@ export default function PracticeSession() {
               aria-current={i === index}
               className={cx(
                 "size-8 shrink-0 rounded-lg border text-xs font-medium transition",
-                chipTone(q) ?? "border-border bg-card text-muted-foreground hover:bg-muted",
+                chipTone(q) ?? "border-border/60 bg-card text-muted-foreground hover:bg-muted",
                 i === index && "ring-2 ring-primary"
               )}
             >
@@ -639,18 +651,19 @@ export default function PracticeSession() {
         onToggleBookmark={toggleBookmark}
         onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
         isLast={isLast}
+        onWide={setWide}
         onNext={() => {
           if (!isLast) setIndex((i) => i + 1);
           else if (!exam) setFinished(true);
         }}
       />
 
-      <div className="mt-6 flex items-center justify-between">
+      <div className="mt-8 flex items-center justify-between">
         <button
           type="button"
           onClick={() => setIndex((i) => Math.max(0, i - 1))}
           disabled={index === 0}
-          className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-5 text-sm font-medium transition hover:bg-muted disabled:opacity-40"
+          className={cx(navOutline, "disabled:opacity-40")}
         >
           <ChevronLeft className="size-4" /> Previous
         </button>
@@ -673,6 +686,8 @@ export default function PracticeSession() {
         )}
       </div>
 
+      </div>
+
       <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Submit this paper?" maxWidth="max-w-md">
         <div className="space-y-5">
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -685,11 +700,11 @@ export default function PracticeSession() {
             <button
               type="button"
               onClick={() => setConfirmOpen(false)}
-              className="inline-flex h-11 items-center rounded-xl border border-border px-5 text-sm font-medium transition hover:bg-muted"
+              className={navOutline}
             >
               Keep working
             </button>
-            <button type="button" onClick={submitPaper} className={navButton}>
+            <button type="button" onClick={submitPaper} className={navPrimary}>
               Submit Paper
             </button>
           </div>

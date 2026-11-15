@@ -24,37 +24,45 @@ import KeywordText from "./KeywordText";
 import ReportModal from "./ReportModal";
 import VideoPanel from "./VideoPanel";
 
+// Light, airy option cards: a thin border, and only a soft tint when chosen
 const OPTION_STYLES = {
-  idle: "border-border bg-background hover:border-primary hover:bg-accent",
-  chosen: "border-primary bg-accent text-accent-foreground ring-2 ring-primary/25",
-  correct: "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  wrong: "border-red-500 bg-red-500/10 text-red-700 dark:text-red-300",
-  dim: "border-border bg-background opacity-60",
+  idle: "border-border/60 bg-card hover:border-foreground/25",
+  chosen: "border-primary bg-primary/5",
+  correct: "border-emerald-500 bg-emerald-500/5",
+  wrong: "border-red-500 bg-red-500/5",
+  dim: "border-border/60 bg-card opacity-60",
 };
 
 const BADGE_STYLES = {
   idle: "bg-muted text-muted-foreground",
-  chosen: "bg-primary text-primary-foreground",
+  chosen: "bg-primary/15 text-primary",
   correct: "bg-emerald-500 text-white",
   wrong: "bg-red-500 text-white",
   dim: "bg-muted text-muted-foreground",
 };
 
-function ToolButton({ icon: Icon, active, children, ...props }) {
+// Small icon-only button with a tooltip (shows on hover and on keyboard focus)
+function IconButton({ icon: Icon, label, active, ...props }) {
   return (
-    <button
-      type="button"
-      {...props}
-      className={cx(
-        "inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition",
-        active
-          ? "border-primary bg-accent text-accent-foreground"
-          : "border-border bg-background hover:bg-muted"
-      )}
-    >
-      <Icon className="size-4" />
-      {children}
-    </button>
+    <span className="group relative">
+      <button
+        type="button"
+        aria-label={label}
+        {...props}
+        className={cx(
+          "inline-flex size-9 items-center justify-center rounded-lg transition",
+          active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        )}
+      >
+        <Icon className="size-[18px]" />
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute right-0 top-full z-20 mt-1.5 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs font-medium text-background opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+      >
+        {label}
+      </span>
+    </span>
   );
 }
 
@@ -64,7 +72,7 @@ function VideoButton({ unlocked, open, onClick, className }) {
     return (
       <div
         className={cx(
-          "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/50 px-4 text-sm font-medium text-muted-foreground",
+          "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border/60 bg-muted/40 px-4 text-sm font-medium text-muted-foreground",
           className
         )}
       >
@@ -78,14 +86,14 @@ function VideoButton({ unlocked, open, onClick, className }) {
       onClick={onClick}
       aria-expanded={open}
       className={cx(
-        "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition",
+        "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border text-sm font-medium transition",
         open
-          ? "border border-primary bg-accent text-accent-foreground"
-          : "bg-primary text-primary-foreground shadow-sm shadow-primary/30 hover:opacity-90",
+          ? "border-primary bg-primary/5 text-primary"
+          : "border-border/60 bg-transparent hover:bg-muted",
         className
       )}
     >
-      {open ? <X className="size-5" /> : <CirclePlay className="size-5" />}
+      {open ? <X className="size-5" /> : <CirclePlay className="size-5 text-primary" />}
       {open ? "Close video" : "Watch Video Explanation"}
     </button>
   );
@@ -110,6 +118,7 @@ export default function QuestionCard({
   mode = "tutor",
   draft = {},
   onDraft,
+  onWide, // tells the session when the side video is open, so the page can use the full width
 }) {
   const isMcq = question.format === "mcq";
   const options = normalizeOptions(question.options);
@@ -276,45 +285,68 @@ export default function QuestionCard({
   const mcqCorrect = selected && selected === question.correct_option;
   const closeVideo = () => setVideoOpen(false);
 
+  // With the side video open the page is wide; otherwise the question reads in a narrow column
+  const wide = isDesktop && showVideo;
+  useEffect(() => {
+    onWide?.(wide);
+    return () => onWide?.(false);
+  }, [wide, onWide]);
+
   return (
-    <div
-      className={cx(
-        "grid gap-6 transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none",
-        showVideo && isDesktop
-          ? "lg:grid-cols-[minmax(0,1fr)_480px]"
-          : "lg:grid-cols-[minmax(0,1fr)_340px]"
-      )}
-    >
-      {/* ---------- Left: question + answer ---------- */}
-      <section className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-          <span className="rounded-full bg-accent px-2.5 py-1 text-accent-foreground">
-            {paperShort(question.paper)}
-          </span>
-          {sourceLabel && (
+    <div className={cx("grid gap-6", wide ? "lg:grid-cols-[minmax(0,1fr)_480px]" : "mx-auto max-w-3xl")}>
+      {/* ---------- Question + answer ---------- */}
+      <div className="min-w-0 space-y-6">
+      <section className="rounded-2xl border border-border/60 bg-card p-6 shadow-none sm:p-8">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium">
+            <span className="rounded-full bg-muted px-2.5 py-1 text-foreground">{paperShort(question.paper)}</span>
+            {sourceLabel && (
+              <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{sourceLabel}</span>
+            )}
+            {question.question_number && (
+              <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
+                Q{question.question_number}
+                {question.sub_label || ""}
+              </span>
+            )}
             <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
-              {sourceLabel}
+              {question.max_marks} {question.max_marks === 1 ? "mark" : "marks"}
             </span>
-          )}
-          {question.question_number && (
-            <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
-              Q{question.question_number}
-              {question.sub_label || ""}
-            </span>
-          )}
-          <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
-            {question.max_marks} {question.max_marks === 1 ? "mark" : "marks"}
-          </span>
-          {mode === "tutor" && (
-            <span className="ml-auto inline-flex items-center gap-1.5 text-muted-foreground">
-              <Clock className="size-3.5" />
-              {formatTime(elapsed)}
-            </span>
-          )}
+            {mode === "tutor" && (
+              <span className="inline-flex items-center gap-1.5 px-1 text-muted-foreground">
+                <Clock className="size-3.5" />
+                {formatTime(elapsed)}
+              </span>
+            )}
+          </div>
+
+          {/* Quiet actions, top right */}
+          <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-0.5">
+            <IconButton
+              icon={bookmarked ? BookmarkCheck : Bookmark}
+              label={bookmarked ? "Remove bookmark" : "Bookmark"}
+              active={bookmarked}
+              aria-pressed={bookmarked}
+              onClick={() => onToggleBookmark(question.id)}
+            />
+            {mode === "tutor" && (
+              <IconButton icon={Lightbulb} label="Hint" active={hintOpen} aria-pressed={hintOpen} onClick={toggleHint} />
+            )}
+            <IconButton icon={Flag} label="Report a problem" onClick={() => setReportOpen(true)} />
+          </div>
         </div>
 
+        {mode === "tutor" && hintOpen && (
+          <div className="mt-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+            <p className="mb-1 flex items-center gap-1.5 font-semibold">
+              <Lightbulb className="size-4" /> Hint
+            </p>
+            {question.hint || "There's no hint for this question."}
+          </div>
+        )}
+
         {question.stem?.trim() && (
-          <p className="mt-5 whitespace-pre-wrap text-base leading-relaxed sm:text-lg">
+          <p className="mt-6 whitespace-pre-wrap text-base leading-relaxed sm:text-lg">
             {question.stem}
           </p>
         )}
@@ -333,21 +365,24 @@ export default function QuestionCard({
           </div>
         )}
 
-        {/* Mobile: the video opens right here, under the question and diagram, above the answers */}
-        {!exam && !isDesktop && (
-          <div className="mt-5">
+        {/* The video button sits under the question and diagram. On a phone the video opens right here;
+            on a wide screen it opens in a panel beside the question. */}
+        {!exam && (
+          <div className="mt-6">
             <VideoButton unlocked={canWatch} open={showVideo} onClick={toggleVideo} />
-            <Collapse open={showVideo}>
-              <div className="pt-3">
-                <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
-              </div>
-            </Collapse>
+            {!isDesktop && (
+              <Collapse open={showVideo}>
+                <div className="pt-3">
+                  <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
+                </div>
+              </Collapse>
+            )}
           </div>
         )}
 
         {isMcq ? (
           <>
-            <div className="mt-6 space-y-3" role="radiogroup" aria-label="Answer options">
+            <div className="mt-8 space-y-3" role="radiogroup" aria-label="Answer options">
               {options.map(({ key, text }) => {
                 const state = optionState(key);
                 return (
@@ -359,7 +394,7 @@ export default function QuestionCard({
                     disabled={review || (!exam && Boolean(selected))}
                     onClick={() => chooseOption(key)}
                     className={cx(
-                      "flex w-full items-center gap-3 rounded-xl border p-3.5 text-left text-sm transition disabled:cursor-default sm:text-base",
+                      "flex w-full items-center gap-3 rounded-xl border p-4 text-left text-sm transition disabled:cursor-default sm:text-base",
                       OPTION_STYLES[state]
                     )}
                   >
@@ -420,7 +455,7 @@ export default function QuestionCard({
                       ? "Type your answer here or solve on paper. You will grade yourself after you submit the paper..."
                       : "Type your answer here or solve on paper, then reveal the Mark Scheme to grade yourself..."
                 }
-                className="w-full rounded-xl border border-input bg-background px-3.5 py-3 text-sm leading-relaxed outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25 read-only:opacity-80"
+                className="w-full rounded-xl border border-border/60 bg-background px-4 py-3 text-sm leading-relaxed outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25 read-only:opacity-80"
               />
             </div>
 
@@ -428,9 +463,9 @@ export default function QuestionCard({
               <button
                 type="button"
                 onClick={() => onDraft({ revealed: true })}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-border/60 bg-transparent px-5 text-sm font-medium transition hover:bg-muted"
               >
-                <Eye className="size-4" />
+                <Eye className="size-4 text-primary" />
                 Reveal Mark Scheme
               </button>
             )}
@@ -438,7 +473,7 @@ export default function QuestionCard({
             {!exam && revealed && (
               <>
                 {checklist ? (
-                  <div className="rounded-xl border border-border bg-muted/50 p-4">
+                  <div className="rounded-xl border border-border/60 bg-muted/40 p-5">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <h3 className="text-sm font-semibold">Mark scheme</h3>
                       <p className="text-xs text-muted-foreground">
@@ -456,11 +491,11 @@ export default function QuestionCard({
                               className={cx(
                                 "flex items-start gap-3 rounded-xl border p-3 text-sm leading-relaxed transition",
                                 checked
-                                  ? "border-primary bg-accent text-accent-foreground"
-                                  : "border-border bg-background",
+                                  ? "border-primary bg-primary/5"
+                                  : "border-border/60 bg-background",
                                 locked || capped
                                   ? "cursor-default"
-                                  : "cursor-pointer hover:border-primary/60",
+                                  : "cursor-pointer hover:border-foreground/25",
                                 capped && "opacity-50"
                               )}
                             >
@@ -481,7 +516,7 @@ export default function QuestionCard({
                     </ul>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-border bg-muted/50 p-4">
+                  <div className="rounded-xl border border-border/60 bg-muted/40 p-5">
                     <h3 className="text-sm font-semibold">Mark scheme</h3>
                     <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">
                       <KeywordText
@@ -515,7 +550,7 @@ export default function QuestionCard({
                         "inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold",
                         tickedScore >= cap
                           ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                          : "border-border bg-card"
+                          : "border-border/60 bg-card"
                       )}
                       aria-live="polite"
                     >
@@ -526,7 +561,7 @@ export default function QuestionCard({
                         type="button"
                         onClick={confirmScore}
                         disabled={saving}
-                        className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
+                        className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
                       >
                         {saving && <LoaderCircle className="size-4 animate-spin" />}
                         {isLast ? (mode === "tutor" ? "Confirm Score & Finish" : "Confirm Score") : "Confirm Score & Next"}
@@ -554,8 +589,8 @@ export default function QuestionCard({
                           className={cx(
                             "size-10 rounded-xl border text-sm font-semibold transition disabled:cursor-default",
                             selfMarks === m
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-background hover:border-primary hover:bg-accent disabled:opacity-50"
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border/60 bg-background hover:border-foreground/25 disabled:opacity-50"
                           )}
                         >
                           {m}
@@ -575,83 +610,29 @@ export default function QuestionCard({
           </p>
         )}
         {saveError && <p className="mt-4 text-xs text-destructive">{saveError}</p>}
+
+        {exam && (
+          <p className="mt-8 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+            <Lock className="mt-0.5 size-3.5 shrink-0" />
+            Answers, mark schemes and video explanations unlock after you submit the paper.
+          </p>
+        )}
       </section>
 
-      {/* ---------- Right: video + resources (sticky on desktop) ---------- */}
-      <aside
-        className={cx(
-          "min-w-0 space-y-4",
-          !exam && "lg:sticky lg:top-20 lg:-m-1 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:p-1"
-        )}
-      >
-        {isDesktop && showVideo && (
-          <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
-        )}
-
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Resources
-          </h2>
-
-          {exam ? (
-            <p className="mt-3 flex items-start gap-2 rounded-xl border border-dashed border-border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
-              <Lock className="mt-0.5 size-3.5 shrink-0" />
-              Answers, mark schemes and video explanations unlock after you submit the paper.
-            </p>
-          ) : (
-            isDesktop && (
-              <VideoButton
-                className="mt-3"
-                unlocked={canWatch}
-                open={showVideo}
-                onClick={toggleVideo}
-              />
-            )
-          )}
-
-          <div className={cx("mt-3 grid gap-2", exam || review ? "grid-cols-2" : "grid-cols-3")}>
-            <ToolButton
-              icon={bookmarked ? BookmarkCheck : Bookmark}
-              active={bookmarked}
-              onClick={() => onToggleBookmark(question.id)}
-              aria-pressed={bookmarked}
-              aria-label={bookmarked ? "Remove bookmark" : "Bookmark question"}
-            >
-              <span>{bookmarked ? "Saved" : "Save"}</span>
-            </ToolButton>
-            {mode === "tutor" && (
-              <ToolButton icon={Lightbulb} active={hintOpen} onClick={toggleHint} aria-label="Hint">
-                <span>Hint</span>
-              </ToolButton>
-            )}
-            <ToolButton
-              icon={Flag}
-              onClick={() => setReportOpen(true)}
-              aria-label="Report question"
-            >
-              <span>Report</span>
-            </ToolButton>
-          </div>
-
-          {mode === "tutor" && hintOpen && (
-            <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-sm text-amber-800 dark:text-amber-200">
-              <p className="mb-1 flex items-center gap-1.5 font-semibold">
-                <Lightbulb className="size-4" /> Hint
-              </p>
-              {question.hint || "There's no hint for this question."}
-            </div>
-          )}
+      {!exam && submitted && question.examiner_notes && (
+        <div className="rounded-2xl border border-border/60 bg-card p-6 text-sm shadow-none">
+          <h3 className="font-semibold">Explanation</h3>
+          <p className="mt-2 leading-relaxed text-muted-foreground">{question.examiner_notes}</p>
         </div>
+      )}
+      </div>
 
-        {!exam && submitted && question.examiner_notes && (
-          <div className="rounded-2xl border border-border bg-card p-4 text-sm shadow-sm">
-            <h3 className="font-semibold">Explanation</h3>
-            <p className="mt-2 leading-relaxed text-muted-foreground">
-              {question.examiner_notes}
-            </p>
-          </div>
-        )}
-      </aside>
+      {/* ---------- Side video (wide screens) ---------- */}
+      {wide && (
+        <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
+          <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
+        </aside>
+      )}
 
       <ReportModal
         open={reportOpen}

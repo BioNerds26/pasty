@@ -218,7 +218,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
                     "flex min-h-16 items-center gap-3 rounded-2xl border p-3.5 text-left shadow-sm transition active:scale-[0.99]",
                     on
                       ? "border-primary bg-accent ring-2 ring-primary/25"
-                      : "border-border bg-card hover:border-primary/60 hover:shadow-md"
+                      : "border-border/60 bg-card hover:border-foreground/25"
                   )}
                 >
                   <span
@@ -323,7 +323,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
           </div>
 
           {/* stays in reach of the thumb on phones */}
-          <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
+          <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card/95 p-3 shadow-sm backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
             <button
               type="button"
               disabled={!canStart}
@@ -562,17 +562,17 @@ export default function PracticeSetup() {
       </div>
 
       {!isPro && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-accent px-4 py-3 text-sm">
-          <span className="text-accent-foreground">
-            <strong>Free plan:</strong> Chapter {FREE_TRIAL_CHAPTER} is open as a trial. Chapters and past
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card px-5 py-3.5 text-sm">
+          <span className="text-muted-foreground">
+            <strong className="font-semibold text-foreground">Free plan:</strong> Chapter {FREE_TRIAL_CHAPTER} is open as a trial. Chapters and past
             papers are unlocked with Pro.
           </span>
           <button
             type="button"
             onClick={() => setUpgradeReason("Unlock every chapter and all past papers.")}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/60 bg-transparent px-4 text-sm font-semibold transition hover:bg-muted"
           >
-            <Sparkles className="size-4" /> Upgrade to Pro
+            <Sparkles className="size-4 text-primary" /> Upgrade to Pro
           </button>
         </div>
       )}

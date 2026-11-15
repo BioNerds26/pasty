@@ -30,6 +30,19 @@ const NAV_LINKS = [
   { to: "/revision", label: "Revision", icon: CalendarCheck },
 ];
 
+// The Pasty logo (put your file at public/logo.png). If it is missing, the old icon shows instead.
+function BrandLogo() {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <Dna className="size-[18px]" strokeWidth={2.25} />
+      </span>
+    );
+  }
+  return <img src="/logo.png" alt="Pasty Logo" className="h-8 w-auto" onError={() => setFailed(true)} />;
+}
+
 function getInitials(name) {
   return name
     .split(" ")
@@ -82,7 +95,7 @@ function UserMenu({ user, profile, onSignOut }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
+        <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border/60 bg-popover p-1.5 text-popover-foreground shadow-sm">
           <div className="px-3 py-2">
             <p className="text-sm font-medium">{name}</p>
             {handle && (
@@ -145,9 +158,7 @@ export default function Navbar() {
       <div className="mx-auto grid h-16 max-w-7xl grid-cols-2 items-center px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] lg:px-8">
         {/* Left: logo */}
         <Link to="/" className="flex items-center gap-2.5 justify-self-start">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/30">
-            <Dna className="size-[18px]" strokeWidth={2.25} />
-          </span>
+          <BrandLogo />
           <span className="text-lg font-semibold tracking-tight">Pasty</span>
         </Link>
 
@@ -180,9 +191,9 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => openUpgrade()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/60 bg-transparent px-3.5 text-sm font-medium transition hover:bg-muted"
             >
-              <Sparkles className="size-4" />
+              <Sparkles className="size-4 text-primary" />
               <span className="hidden sm:inline">{isExpired ? "Renew Pro" : "Upgrade to Pro"}</span>
               <span className="sm:hidden">{isExpired ? "Renew" : "Pro"}</span>
             </button>
@@ -194,7 +205,7 @@ export default function Navbar() {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
               >
                 <LogIn className="size-4" /> Log in
               </Link>
