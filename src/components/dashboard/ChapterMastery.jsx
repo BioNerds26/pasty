@@ -53,7 +53,7 @@ export default function ChapterMastery({ chapters, limit = 8 }) {
                 />
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {c.attempts} answered · {tone.label}
+                {c.marks} / {c.maxMarks} marks · {c.attempts} answered · {tone.label}
               </p>
             </li>
           );

@@ -14,11 +14,13 @@ import {
   X,
 } from "lucide-react";
 
+import { pointsOf } from "../lib/markScheme";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 import Collapse from "./Collapse";
+import KeywordText from "./KeywordText";
 import ReportModal from "./ReportModal";
 import VideoPanel from "./VideoPanel";
 
@@ -103,6 +105,8 @@ export default function QuestionCard({
   bookmarked,
   onToggleBookmark,
   onAnswered,
+  onNext,
+  isLast = false,
   mode = "tutor",
   draft = {},
   onDraft,
@@ -117,6 +121,13 @@ export default function QuestionCard({
   const answerText = draft.text ?? ""; // written
   const selfMarks = draft.selfMarks ?? null; // written: marks the student gave
   const revealed = review || Boolean(draft.revealed); // written: mark scheme visible
+
+  // Mark scheme checklist: each point is a tick box worth one mark, up to max_marks
+  const points = pointsOf(question);
+  const checklist = points.length > 0;
+  const ticked = draft.ticked ?? []; // indexes of the points the student ticked
+  const cap = question.max_marks;
+  const tickedScore = Math.min(ticked.length, cap);
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -171,9 +182,10 @@ export default function QuestionCard({
     setSaving(false);
     if (error) {
       setSaveError("Your answer couldn't be saved. Check your connection.");
-      return;
+      return false;
     }
     onDraft({ answerId: data.id });
+    return true;
   }
 
   async function chooseOption(key) {
@@ -205,6 +217,29 @@ export default function QuestionCard({
       marks_awarded: marks,
       marking_status: "self_marked",
     });
+  }
+
+  function togglePoint(i) {
+    if (selfMarks !== null) return;
+    const has = ticked.includes(i);
+    if (!has && ticked.length >= cap) return; // the max marks cap
+    onDraft({ ticked: has ? ticked.filter((x) => x !== i) : [...ticked, i] });
+  }
+
+  // Save the ticked marks, then move on to the next question
+  async function confirmScore() {
+    if (selfMarks !== null || saving) return;
+    const marks = tickedScore;
+    const saved = await saveAnswer({
+      answer_text: answerText.trim() || null,
+      is_correct: marks >= cap,
+      marks_awarded: marks,
+      marking_status: "self_marked",
+    });
+    if (!saved) return; // the error message is showing; the student can try again
+    onDraft({ selfMarks: marks });
+    onAnswered(question.id, marks >= cap ? "correct" : marks > 0 ? "partial" : "wrong");
+    onNext?.();
   }
 
   function toggleHint() {
@@ -368,7 +403,7 @@ export default function QuestionCard({
           <div className="mt-6 space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="answer" className="text-sm font-medium">
-                Your answer
+                Your answer <span className="font-normal text-muted-foreground">(optional)</span>
               </label>
               <textarea
                 id="answer"
@@ -379,7 +414,9 @@ export default function QuestionCard({
                 placeholder={
                   review
                     ? "No answer was typed."
-                    : "Type your answer here, or write it on paper and just check the mark scheme."
+                    : exam
+                      ? "Type your answer here or solve on paper. You will grade yourself after you submit the paper..."
+                      : "Type your answer here or solve on paper, then reveal the Mark Scheme to grade yourself..."
                 }
                 className="w-full rounded-xl border border-input bg-background px-3.5 py-3 text-sm leading-relaxed outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25 read-only:opacity-80"
               />
@@ -392,54 +429,139 @@ export default function QuestionCard({
                 className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
               >
                 <Eye className="size-4" />
-                Check mark scheme
+                Reveal Mark Scheme
               </button>
             )}
 
             {!exam && revealed && (
               <>
-                <div className="rounded-xl border border-border bg-muted/50 p-4">
-                  <h3 className="text-sm font-semibold">Mark scheme</h3>
-                  <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">
-                    {question.mark_scheme ||
-                      (question.mark_scheme_image_urls?.length ? "" : "No mark scheme has been added yet.")}
-                  </p>
-                  {question.mark_scheme_image_urls?.map((url) => (
-                    <img
-                      key={url}
-                      src={url}
-                      alt="Mark scheme"
-                      loading="lazy"
-                      className="mt-3 max-h-96 rounded-lg border border-border bg-white object-contain"
-                    />
-                  ))}
-                </div>
+                {checklist ? (
+                  <div className="rounded-xl border border-border bg-muted/50 p-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="text-sm font-semibold">Mark scheme</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Tick each point you made. You can award at most {cap} {cap === 1 ? "mark" : "marks"}.
+                      </p>
+                    </div>
+                    <ul className="mt-3 space-y-2">
+                      {points.map((point, i) => {
+                        const checked = ticked.includes(i);
+                        const locked = selfMarks !== null;
+                        const capped = !checked && ticked.length >= cap;
+                        return (
+                          <li key={i}>
+                            <label
+                              className={cx(
+                                "flex items-start gap-3 rounded-xl border p-3 text-sm leading-relaxed transition",
+                                checked
+                                  ? "border-primary bg-accent text-accent-foreground"
+                                  : "border-border bg-background",
+                                locked || capped
+                                  ? "cursor-default"
+                                  : "cursor-pointer hover:border-primary/60",
+                                capped && "opacity-50"
+                              )}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={locked || capped}
+                                onChange={() => togglePoint(i)}
+                                className="mt-0.5 size-5 shrink-0 accent-[var(--primary)]"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <KeywordText text={point} />
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-border bg-muted/50 p-4">
+                    <h3 className="text-sm font-semibold">Mark scheme</h3>
+                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">
+                      <KeywordText
+                        text={
+                          question.mark_scheme ||
+                          (question.mark_scheme_image_urls?.length ? "" : "No mark scheme has been added yet.")
+                        }
+                      />
+                    </p>
+                  </div>
+                )}
 
-                <div>
-                  <p className="text-sm font-medium">
-                    {selfMarks === null
-                      ? "How many marks would you give yourself?"
-                      : `You gave yourself ${selfMarks} / ${question.max_marks}`}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {Array.from({ length: question.max_marks + 1 }, (_, m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        disabled={selfMarks !== null}
-                        onClick={() => submitSelfMark(m)}
-                        className={cx(
-                          "size-10 rounded-xl border text-sm font-semibold transition disabled:cursor-default",
-                          selfMarks === m
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background hover:border-primary hover:bg-accent disabled:opacity-50"
-                        )}
-                      >
-                        {m}
-                      </button>
+                {question.mark_scheme_image_urls?.length > 0 && (
+                  <div className="space-y-3">
+                    {question.mark_scheme_image_urls.map((url) => (
+                      <img
+                        key={url}
+                        src={url}
+                        alt="Mark scheme"
+                        loading="lazy"
+                        className="max-h-96 rounded-lg border border-border bg-white object-contain"
+                      />
                     ))}
                   </div>
-                </div>
+                )}
+
+                {checklist ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span
+                      className={cx(
+                        "inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold",
+                        tickedScore >= cap
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : "border-border bg-card"
+                      )}
+                      aria-live="polite"
+                    >
+                      Your Score: {selfMarks ?? tickedScore} / {cap} {cap === 1 ? "mark" : "marks"}
+                    </span>
+                    {selfMarks === null ? (
+                      <button
+                        type="button"
+                        onClick={confirmScore}
+                        disabled={saving}
+                        className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
+                      >
+                        {saving && <LoaderCircle className="size-4 animate-spin" />}
+                        {isLast ? (mode === "tutor" ? "Confirm Score & Finish" : "Confirm Score") : "Confirm Score & Next"}
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                        <CircleCheck className="size-4" /> Score confirmed
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-sm font-medium">
+                      {selfMarks === null
+                        ? "How many marks would you give yourself?"
+                        : `You gave yourself ${selfMarks} / ${question.max_marks}`}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {Array.from({ length: question.max_marks + 1 }, (_, m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          disabled={selfMarks !== null}
+                          onClick={() => submitSelfMark(m)}
+                          className={cx(
+                            "size-10 rounded-xl border text-sm font-semibold transition disabled:cursor-default",
+                            selfMarks === m
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-background hover:border-primary hover:bg-accent disabled:opacity-50"
+                          )}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>

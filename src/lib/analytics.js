@@ -3,8 +3,9 @@ import { supabase } from "./supabase";
 const PAGE = 1000; // Supabase returns at most 1000 rows per request
 const MAX_ROWS = 5000;
 
-// A chapter with very few answers shouldn't look "perfect" or "hopeless".
-// We blend the real accuracy with an assumed 70% worth 2 questions of evidence.
+// Chapter ranking only (not the percentages shown): a chapter with very few marks of evidence
+// shouldn't look "perfect" or "hopeless", so the ranking blends the real result with an assumed
+// 70% worth 2 marks.
 const PRIOR = 0.7;
 const PRIOR_WEIGHT = 2;
 
@@ -60,6 +61,21 @@ export function scoreOf(answer) {
   return answer.is_correct ? 1 : 0;
 }
 
+// Marks earned and marks available for one answer. A multiple-choice question is 1 mark.
+// Older rows with no marks_awarded fall back to right or wrong.
+export function marksOf(answer) {
+  const max = Number(answer.question?.max_marks) > 0 ? Number(answer.question.max_marks) : 1;
+  const got =
+    answer.marks_awarded != null
+      ? Math.min(max, Math.max(0, Number(answer.marks_awarded)))
+      : answer.is_correct
+        ? max
+        : 0;
+  return { got, max };
+}
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
 // "correct" = full marks, "partial" = some marks, "wrong" = none
 export function resultOf(answer) {
   if (answer.is_correct) return "correct";
@@ -112,12 +128,14 @@ export function computeStats(answers, topics, now = new Date()) {
   const perDay = {};
   const dayKeys = new Set();
   const weekAgo = now.getTime() - 7 * 86400000;
-  let totalScore = 0;
+  let totalGot = 0; // marks the student earned, across every attempt
+  let totalMax = 0; // marks that were available
   let weekCount = 0;
 
   for (const a of answers) {
-    const score = scoreOf(a);
-    totalScore += score;
+    const { got, max } = marksOf(a);
+    totalGot += got;
+    totalMax += max;
 
     const when = new Date(a.attempted_at);
     const key = dayKey(when);
@@ -129,9 +147,10 @@ export function computeStats(answers, topics, now = new Date()) {
 
     const topic = topicById.get(a.question?.topic_id);
     if (topic) {
-      const entry = byTopic.get(topic.id) || { topic, attempts: 0, score: 0, lastAt: a.attempted_at };
+      const entry = byTopic.get(topic.id) || { topic, attempts: 0, got: 0, max: 0, lastAt: a.attempted_at };
       entry.attempts += 1;
-      entry.score += score;
+      entry.got += got;
+      entry.max += max;
       byTopic.set(topic.id, entry);
     }
   }
@@ -139,8 +158,11 @@ export function computeStats(answers, topics, now = new Date()) {
   const chapters = [...byTopic.values()].map((e) => ({
     topic: e.topic,
     attempts: e.attempts,
-    accuracy: Math.round((e.score / e.attempts) * 100),
-    adjusted: ((e.score + PRIOR * PRIOR_WEIGHT) / (e.attempts + PRIOR_WEIGHT)) * 100,
+    // true weighted exam percentage: marks earned / marks available
+    accuracy: Math.round((e.got / e.max) * 100),
+    marks: round1(e.got),
+    maxMarks: e.max,
+    adjusted: ((e.got + PRIOR * PRIOR_WEIGHT) / (e.max + PRIOR_WEIGHT)) * 100,
     lastAt: e.lastAt,
   }));
 
@@ -160,7 +182,10 @@ export function computeStats(answers, topics, now = new Date()) {
   return {
     attempts: answers.length,
     unique: latestByQuestion.size,
-    accuracy: answers.length ? Math.round((totalScore / answers.length) * 100) : null,
+    // SUM(marks_awarded) / SUM(max_marks) x 100
+    accuracy: totalMax ? Math.round((totalGot / totalMax) * 100) : null,
+    marks: round1(totalGot),
+    maxMarks: totalMax,
     weekCount,
     streak: computeStreak(dayKeys, now),
     practisedToday: dayKeys.has(dayKey(now)),

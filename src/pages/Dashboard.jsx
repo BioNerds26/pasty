@@ -83,7 +83,7 @@ export default function Dashboard() {
           icon={Target}
           label="Overall accuracy"
           value={stats.accuracy == null ? "—" : `${stats.accuracy}%`}
-          sub={accuracyTone ? accuracyTone.label : "Answer questions to see this"}
+          sub={accuracyTone ? `${stats.marks} / ${stats.maxMarks} marks · ${accuracyTone.label}` : "Answer questions to see this"}
           tone={accuracyTone?.text}
         />
         <KpiCard

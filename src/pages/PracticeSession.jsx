@@ -613,6 +613,11 @@ export default function PracticeSession() {
         bookmarked={bookmarks.has(question.id)}
         onToggleBookmark={toggleBookmark}
         onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
+        isLast={isLast}
+        onNext={() => {
+          if (!isLast) setIndex((i) => i + 1);
+          else if (!exam) setFinished(true);
+        }}
       />
 
       <div className="mt-6 flex items-center justify-between">

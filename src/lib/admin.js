@@ -1,3 +1,4 @@
+import { parsePoints, pointsOf } from "./markScheme";
 import { configFor } from "./practice";
 import { supabase } from "./supabase";
 
@@ -74,7 +75,8 @@ export function formFromQuestion(q) {
     stemImages: q.stem_image_urls ?? [],
     options,
     correct: q.correct_option ?? "",
-    markScheme: q.mark_scheme ?? "",
+    // checklist points come back as one per line; older questions show their plain text
+    markScheme: pointsOf(q).length ? pointsOf(q).join("\n") : q.mark_scheme ?? "",
     markSchemeImages: q.mark_scheme_image_urls ?? [],
     examinerNotes: q.examiner_notes ?? "",
     hint: q.hint ?? "",
@@ -111,6 +113,14 @@ export function buildPayload(f) {
   }
   const hasVariants = configFor(f.board).hasVariants;
 
+  // One mark scheme point per line. Students tick them, up to the max marks.
+  const points = mcq ? [] : parsePoints(f.markScheme);
+  if (!mcq && points.length > 0 && points.length < maxMarks) {
+    return {
+      error: `Max marks is ${maxMarks} but there are only ${points.length} mark scheme points. Students could never reach full marks. Add more points or lower the max marks.`,
+    };
+  }
+
   return {
     payload: {
       board: f.board,
@@ -126,7 +136,8 @@ export function buildPayload(f) {
       stem_image_urls: f.stemImages,
       options,
       correct_option: mcq ? f.correct : null,
-      mark_scheme: mcq ? null : text(f.markScheme),
+      mark_scheme: mcq ? null : text(f.markScheme), // plain-text copy, for older screens
+      mark_scheme_points: points,
       mark_scheme_image_urls: mcq ? [] : f.markSchemeImages,
       examiner_notes: text(f.examinerNotes),
       hint: text(f.hint),

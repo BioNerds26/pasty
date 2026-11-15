@@ -5,6 +5,7 @@ import { Field, FormError, inputClass } from "../AuthLayout";
 import Card from "../Card";
 import ImageUploader from "./ImageUploader";
 import { buildPayload, emptyForm, fixedFormat, formFromQuestion } from "../../lib/admin";
+import { parsePoints } from "../../lib/markScheme";
 import { BOARDS, configFor, getYouTubeId } from "../../lib/practice";
 import { supabase } from "../../lib/supabase";
 import { cx } from "../../lib/utils";
@@ -339,7 +340,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
         ) : (
           <div className="space-y-4">
             <div className="max-w-40">
-              <Field label="Total marks" id="q-marks">
+              <Field label="Max marks" id="q-marks" hint="e.g. 3, 4 or 6">
                 <input
                   id="q-marks"
                   type="number"
@@ -352,16 +353,29 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
                 />
               </Field>
             </div>
-            <Field label="Model answer / mark scheme points" id="q-ms" hint="One point per line. Students see this after they answer.">
+            <Field
+              label="Mark Scheme Points (one point per line)"
+              id="q-ms"
+              hint="Each line becomes a tick box worth 1 mark. Wrap key words in **double stars** or [square brackets] to highlight them for students."
+            >
               <textarea
                 id="q-ms"
-                rows={6}
+                rows={7}
                 value={form.markScheme}
                 onChange={(e) => set("markScheme", e.target.value)}
-                placeholder={"• Point one\n• Point two\n\nAny two points = 2 marks"}
+                placeholder={
+                  "Fewer trees means less **photosynthesis**\nTrees that are burned release carbon dioxide ([combustion])\nDecomposers **respire** and release carbon dioxide"
+                }
                 className={textareaClass}
               />
             </Field>
+            <p className="text-xs text-muted-foreground">
+              {parsePoints(form.markScheme).length} {parsePoints(form.markScheme).length === 1 ? "point" : "points"}
+              {" · students can award up to "}
+              {Number(form.maxMarks) || 0} {Number(form.maxMarks) === 1 ? "mark" : "marks"}
+              {parsePoints(form.markScheme).length === 0 &&
+                ". With no points, students get the older plain scoring buttons."}
+            </p>
             <ImageUploader
               label="Mark scheme picture (optional)"
               urls={form.markSchemeImages}

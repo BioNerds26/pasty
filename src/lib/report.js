@@ -40,7 +40,7 @@ export function buildSummaryText(profile, stats, report) {
     `Pasty progress report for ${profile.full_name}`,
     [profile.school, profile.school_year, boardLabel(profile.board)].filter(Boolean).join(" | "),
     "",
-    `Overall accuracy: ${stats.accuracy == null ? "no answers yet" : `${stats.accuracy}%`}`,
+    `Overall score (marks earned out of marks available): ${stats.accuracy == null ? "no answers yet" : `${stats.accuracy}%`}`,
     `Questions solved in the last 7 days: ${stats.weekCount}`,
     `Day streak: ${stats.streak}`,
     "",
