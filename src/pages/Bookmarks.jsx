@@ -179,7 +179,7 @@ export default function Bookmarks() {
                           )}
                         </div>
                         <p className="mt-2 line-clamp-3 whitespace-pre-line text-sm leading-relaxed">
-                          {q.stem}
+                          {q.stem?.trim() || "Picture question (no text)"}
                         </p>
                       </div>
 

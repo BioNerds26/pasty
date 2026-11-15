@@ -158,7 +158,7 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
                         <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">Video</span>
                       )}
                     </div>
-                    <p className="mt-2 line-clamp-2 whitespace-pre-line text-sm leading-relaxed">{q.stem}</p>
+                    <p className="mt-2 line-clamp-2 whitespace-pre-line text-sm leading-relaxed">{q.stem?.trim() || "Picture question (no text)"}</p>
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <button

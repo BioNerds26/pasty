@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { CircleCheck, LoaderCircle } from "lucide-react";
+import { CircleCheck, LoaderCircle, Lock } from "lucide-react";
 
 import { Field, FormError, inputClass } from "../AuthLayout";
 import Card from "../Card";
+import Toast, { useToast } from "../Toast";
 import ImageUploader from "./ImageUploader";
-import { buildPayload, emptyForm, fixedFormat, formFromQuestion } from "../../lib/admin";
+import {
+  buildPayload,
+  emptyForm,
+  fixedFormat,
+  formFromQuestion,
+  nextQuestionForm,
+  uploadQuestionImage,
+} from "../../lib/admin";
 import { parsePoints } from "../../lib/markScheme";
 import { BOARDS, configFor, getYouTubeId } from "../../lib/practice";
 import { supabase } from "../../lib/supabase";
@@ -64,8 +72,10 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
   const [form, setForm] = useState(() => emptyForm());
   const [topics, setTopics] = useState([]);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pasting, setPasting] = useState({ stemImages: 0, markSchemeImages: 0 }); // uploads from a paste
+  const [chain, setChain] = useState(0); // questions saved in a row with "Save & Add Next"
+  const { toast, show, dismiss } = useToast();
   const top = useRef(null);
 
   const config = configFor(form.board);
@@ -77,7 +87,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
     if (!editing) return;
     setForm(formFromQuestion(editing));
     setError("");
-    setNotice("");
+    setChain(0);
     top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [editing]);
 
@@ -98,6 +108,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
   }, [form.board]);
 
   function changeBoard(board) {
+    setChain(0);
     // paper, chapter and variant belong to a board, so they restart
     setForm((f) => ({ ...emptyForm(board), year: f.year, session: configFor(board).sessions.some((s) => s.value === f.session) ? f.session : "may_jun" }));
   }
@@ -106,10 +117,44 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
     setForm((f) => ({ ...f, paper, format: fixedFormat(paper) ?? f.format }));
   }
 
-  async function onSubmit(e) {
+  // Ctrl+V / Cmd+V anywhere in the form: a screenshot on the clipboard is uploaded as a picture.
+  // Pasting normal text still works as usual.
+  async function onPaste(e) {
+    const items = [...(e.clipboardData?.items ?? [])];
+    const hasText = items.some((i) => i.kind === "string" && i.type === "text/plain");
+    const files = items
+      .filter((i) => i.kind === "file" && i.type.startsWith("image/"))
+      .map((i) => i.getAsFile())
+      .filter(Boolean);
+    if (files.length === 0 || hasText) return;
     e.preventDefault();
+
+    // Pasting while the cursor is in the mark scheme part adds a mark scheme picture
+    const inMarkScheme = e.target.closest?.("[data-paste-target]")?.dataset.pasteTarget === "markScheme";
+    const field = inMarkScheme && !mcq ? "markSchemeImages" : "stemImages";
+    const board = form.board;
+
     setError("");
-    setNotice("");
+    setPasting((p) => ({ ...p, [field]: p[field] + files.length }));
+    let added = 0;
+    for (const file of files) {
+      try {
+        const url = await uploadQuestionImage(file, board);
+        setForm((f) => ({ ...f, [field]: [...f[field], url] }));
+        added += 1;
+      } catch (err) {
+        setError(`Picture not uploaded. ${err.message}`);
+        show(`Picture not uploaded. ${err.message}`, "error");
+      }
+    }
+    setPasting((p) => ({ ...p, [field]: p[field] - files.length }));
+    if (added) show(added === 1 ? "Picture pasted and uploaded" : `${added} pictures pasted and uploaded`);
+  }
+
+  // after: "done" = clear the form, "next" = keep board/paper/chapter/year/session for the next question
+  async function save(after) {
+    if (saving) return;
+    setError("");
     const { error: problem, payload } = buildPayload(form);
     if (problem) return setError(problem);
 
@@ -119,29 +164,45 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
       : await supabase.from("questions").insert(payload);
     setSaving(false);
 
-    if (dbError) return setError(dbError.message);
-
-    if (editing) {
-      setForm(emptyForm());
-      setNotice("Changes saved.");
-      onSaved();
+    if (dbError) {
+      setError(`The question was not saved. ${dbError.message}`);
+      show("The question was not saved. See the message under the form.", "error");
       return;
     }
-    // Added. Keep board, paper, chapter and year so the next question is quick to enter.
-    setNotice("Question added. You can enter the next one.");
-    setForm((f) => ({
-      ...emptyForm(f.board),
-      paper: f.paper,
-      format: f.format,
-      topicId: f.topicId,
-      year: f.year,
-      session: f.session,
-      variant: f.variant,
-      isFree: f.isFree,
-      isPublished: f.isPublished,
-      questionNumber: f.questionNumber && /^\d+$/.test(f.questionNumber) ? String(Number(f.questionNumber) + 1) : "",
-    }));
+
+    if (editing) {
+      setForm(emptyForm(form.board));
+      setChain(0);
+      show("Changes saved");
+    } else if (after === "next") {
+      const next = nextQuestionForm(form);
+      setForm(next);
+      setChain((n) => n + 1);
+      show(`Question saved! Ready for next${next.questionNumber ? ` (Q${next.questionNumber})` : ""}`);
+      // cursor straight into the question text, ready to type or paste
+      requestAnimationFrame(() => {
+        top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("q-stem")?.focus({ preventScroll: true });
+      });
+    } else {
+      setForm(emptyForm(form.board));
+      setChain(0);
+      show("Question saved!");
+    }
     onSaved();
+  }
+
+  function onSubmit(e) {
+    e.preventDefault();
+    save("done");
+  }
+
+  // Ctrl+Enter / Cmd+Enter = Save & Add Next
+  function onKeyDown(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !editing) {
+      e.preventDefault();
+      save("next");
+    }
   }
 
   return (
@@ -157,7 +218,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             onClick={() => {
               setForm(emptyForm());
               setError("");
-              setNotice("");
+              setChain(0);
               onCancel();
             }}
             className="text-sm font-medium text-muted-foreground hover:text-foreground"
@@ -167,7 +228,17 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-6">
+      <form onSubmit={onSubmit} onPaste={onPaste} onKeyDown={onKeyDown} className="space-y-6">
+        {chain > 0 && !editing && (
+          <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm text-accent-foreground">
+            <Lock className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {chain} saved in a row. Board, paper, chapter, year and session stay in place, and the question number
+              goes up by one.
+            </span>
+          </p>
+        )}
+
         {/* Where the question belongs */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Exam board" id="q-board">
@@ -282,7 +353,15 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
 
         {/* The question */}
         <div className="space-y-4">
-          <Field label="Question text" id="q-stem">
+          <Field
+            label="Question text"
+            id="q-stem"
+            hint={
+              form.stemImages.length > 0
+                ? "Optional. The picture already shows the question."
+                : "Type it, or paste a screenshot of the question instead."
+            }
+          >
             <textarea
               id="q-stem"
               rows={5}
@@ -293,10 +372,12 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             />
           </Field>
           <ImageUploader
-            label="Diagram or picture (optional)"
+            label="Diagram or picture of the question"
+            hint="PNG, JPG, WEBP or GIF. Tip: take a screenshot (Win+Shift+S, or Cmd+Ctrl+Shift+4 on a Mac), click anywhere in this form and press Ctrl+V (Cmd+V) to paste it"
             urls={form.stemImages}
             onChange={(urls) => set("stemImages", urls)}
             board={form.board}
+            pending={pasting.stemImages}
           />
         </div>
 
@@ -305,7 +386,12 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               {["A", "B", "C", "D"].map((key) => (
-                <Field key={key} label={`Option ${key}`} id={`q-opt-${key}`}>
+                <Field
+                  key={key}
+                  label={`Option ${key}`}
+                  id={`q-opt-${key}`}
+                  hint={form.stemImages.length > 0 && key === "A" ? "Leave all four empty if the picture shows the options" : undefined}
+                >
                   <input
                     id={`q-opt-${key}`}
                     value={form.options[key]}
@@ -338,7 +424,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             </Field>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4" data-paste-target="markScheme">
             <div className="max-w-40">
               <Field label="Max marks" id="q-marks" hint="e.g. 3, 4 or 6">
                 <input
@@ -378,9 +464,11 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             </p>
             <ImageUploader
               label="Mark scheme picture (optional)"
+              hint="PNG, JPG, WEBP or GIF. Paste with the cursor in this section to add it here"
               urls={form.markSchemeImages}
               onChange={(urls) => set("markSchemeImages", urls)}
               board={form.board}
+              pending={pasting.markSchemeImages}
             />
           </div>
         )}
@@ -421,21 +509,42 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
         </div>
 
         <FormError message={error} />
-        {notice && (
-          <p className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
-            <CircleCheck className="size-4" /> {notice}
-          </p>
-        )}
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
-        >
-          {saving && <LoaderCircle className="size-4 animate-spin" />}
-          {editing ? "Save changes" : "Add question"}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          {editing ? (
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
+            >
+              {saving && <LoaderCircle className="size-4 animate-spin" />}
+              Save changes
+            </button>
+          ) : (
+            <>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-6 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
+              >
+                Save Question
+              </button>
+              <button
+                type="button"
+                onClick={() => save("next")}
+                disabled={saving}
+                title="Ctrl+Enter (Cmd+Enter on a Mac)"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
+              >
+                {saving && <LoaderCircle className="size-4 animate-spin" />}
+                Save &amp; Add Next
+              </button>
+              <span className="text-xs text-muted-foreground">Ctrl+Enter = Save &amp; Add Next</span>
+            </>
+          )}
+        </div>
       </form>
+      <Toast toast={toast} onClose={dismiss} />
     </Card>
   );
 }

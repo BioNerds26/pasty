@@ -1,19 +1,42 @@
 import { useState } from "react";
-import { ShieldCheck, TriangleAlert } from "lucide-react";
+import { FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
 
+import BulkImportModal from "../../components/admin/BulkImportModal";
 import QuestionForm from "../../components/admin/QuestionForm";
 import QuestionList from "../../components/admin/QuestionList";
 import StudentsManager from "../../components/admin/StudentsManager";
 import Segmented from "../../components/Segmented";
+import Toast, { useToast } from "../../components/Toast";
 import { isConfigured } from "../../lib/plan";
 
 function QuestionBank() {
   const [editing, setEditing] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const { toast, show, dismiss } = useToast();
   const refresh = () => setRefreshKey((k) => k + 1);
 
   return (
     <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Add one question at a time, or import a whole file.</p>
+        <button
+          type="button"
+          onClick={() => setBulkOpen(true)}
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-primary/40 bg-accent px-4 text-sm font-semibold text-accent-foreground transition hover:border-primary"
+        >
+          <FileUp className="size-4" /> Import Bulk Questions (JSON / CSV)
+        </button>
+      </div>
+      <BulkImportModal
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        onImported={(n) => {
+          refresh();
+          show(`${n} question${n === 1 ? "" : "s"} imported`);
+        }}
+      />
+      <Toast toast={toast} onClose={dismiss} />
       <QuestionForm
         editing={editing}
         onSaved={() => {

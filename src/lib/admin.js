@@ -11,15 +11,18 @@ const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "we
 // Uploads one picture to the public bucket and returns its public URL.
 export async function uploadQuestionImage(file, board) {
   const ext = IMAGE_TYPES[file.type];
-  if (!ext) throw new Error(`${file.name}: use a PNG, JPG, WEBP or GIF picture.`);
+  const name = file.name || "Pasted image";
+  if (!ext) throw new Error(`${name}: use a PNG, JPG, WEBP or GIF picture.`);
   if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
-    throw new Error(`${file.name} is bigger than ${MAX_IMAGE_MB} MB. Make it smaller and try again.`);
+    throw new Error(`${name} is bigger than ${MAX_IMAGE_MB} MB. Make it smaller and try again.`);
   }
-  const path = `${board}/${crypto.randomUUID()}.${ext}`;
+  // timestamp + a few random characters, so two pictures never share a name
+  const unique = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const path = `${board}/${unique}.${ext}`;
   const { error } = await supabase.storage
     .from(BUCKET)
     .upload(path, file, { contentType: file.type, cacheControl: "31536000" });
-  if (error) throw new Error(`${file.name}: ${error.message}`);
+  if (error) throw new Error(`${name}: ${error.message}`);
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
@@ -93,12 +96,18 @@ export function buildPayload(f) {
   const text = (v) => (v.trim() ? v.trim() : null);
 
   if (!f.topicId) return { error: "Choose a chapter." };
-  if (!f.stem.trim()) return { error: "Type the question text." };
+  // The text can be left out when a picture already contains the question
+  const hasPicture = f.stemImages.length > 0;
+  if (!f.stem.trim() && !hasPicture) return { error: "Type the question text, or add a picture of the question." };
 
   let options = null;
   if (mcq) {
     options = ["A", "B", "C", "D"].map((key) => ({ key, text: f.options[key].trim() }));
-    if (options.some((o) => !o.text)) return { error: "Fill in all four options A, B, C and D." };
+    const filled = options.filter((o) => o.text).length;
+    // All four typed, or none typed when the picture already shows the options
+    if (filled !== 4 && !(filled === 0 && hasPicture)) {
+      return { error: "Fill in all four options A, B, C and D (or leave all four empty if the picture shows them)." };
+    }
     if (!f.correct) return { error: "Choose the correct answer." };
   }
 
@@ -146,5 +155,25 @@ export function buildPayload(f) {
       is_free: f.isFree,
       is_published: f.isPublished,
     },
+  };
+}
+
+// The form after "Save & Add Next": the question-specific parts are cleared, but the board, paper,
+// chapter, year and session stay put, and the question number goes up by one.
+export function nextQuestionForm(f) {
+  const next = f.questionNumber && /^\d+$/.test(f.questionNumber) ? String(Number(f.questionNumber) + 1) : "";
+  return {
+    ...emptyForm(f.board),
+    paper: f.paper,
+    format: f.format,
+    topicId: f.topicId,
+    year: f.year,
+    session: f.session,
+    variant: f.variant,
+    isFree: f.isFree,
+    isPublished: f.isPublished,
+    questionNumber: next,
+    // marks differ from question to question, so a written question starts blank
+    maxMarks: f.format === "mcq" ? "1" : "",
   };
 }

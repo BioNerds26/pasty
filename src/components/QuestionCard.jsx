@@ -313,9 +313,11 @@ export default function QuestionCard({
           )}
         </div>
 
-        <p className="mt-5 whitespace-pre-wrap text-base leading-relaxed sm:text-lg">
-          {question.stem}
-        </p>
+        {question.stem?.trim() && (
+          <p className="mt-5 whitespace-pre-wrap text-base leading-relaxed sm:text-lg">
+            {question.stem}
+          </p>
+        )}
 
         {question.stem_image_urls?.length > 0 && (
           <div className="mt-4 space-y-3">
@@ -369,7 +371,7 @@ export default function QuestionCard({
                     >
                       {key}
                     </span>
-                    <span className="flex-1">{text}</span>
+                    <span className="flex-1">{text || `Option ${key}`}</span>
                     {state === "correct" && <CircleCheck className="size-5 shrink-0" />}
                     {state === "wrong" && <CircleX className="size-5 shrink-0" />}
                   </button>
