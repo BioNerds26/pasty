@@ -1,13 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ChevronLeft, ChevronRight, Flag as FinishIcon, Lock } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  Flag as FinishIcon,
+  Lock,
+  Timer,
+} from "lucide-react";
 
+import Modal from "../components/Modal";
 import QuestionCard from "../components/QuestionCard";
 import UpgradeModal from "../components/UpgradeModal";
 import { latestMissedIds } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
 import { FREE_TRIAL_CHAPTER } from "../lib/plan";
-import { paperShort, sessionLabel } from "../lib/practice";
+import { EXAM_MINUTES, formatTime, paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 
@@ -15,6 +24,7 @@ const CHIP_TONES = {
   correct: "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   partial: "border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300",
   wrong: "border-red-500 bg-red-500/15 text-red-700 dark:text-red-300",
+  answered: "border-primary bg-accent text-accent-foreground",
 };
 
 function Message({ children }) {
@@ -36,6 +46,15 @@ export default function PracticeSession() {
   const sessionParam = params.get("session");
   const variant = params.get("variant");
 
+  // Tutor mode: instant feedback. Exam mode: nothing is revealed until "Submit Paper".
+  // Past papers default to exam mode, everything else to tutor mode.
+  const styleParam = params.get("style");
+  const style =
+    styleParam === "exam" || styleParam === "tutor" ? styleParam : mode === "past" ? "exam" : "tutor";
+  const exam = style === "exam";
+  const minutes = mode === "past" ? EXAM_MINUTES[paper] ?? null : null;
+  const duration = minutes ? minutes * 60 : null; // seconds; null = stopwatch instead of countdown
+
   const [questions, setQuestions] = useState(null);
   const [error, setError] = useState(false);
   const [index, setIndex] = useState(0);
@@ -45,6 +64,24 @@ export default function PracticeSession() {
   const [topicTitle, setTopicTitle] = useState("");
   const [topicChapter, setTopicChapter] = useState(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+
+  // Answers live here (not inside each question) so they survive moving between questions
+  const [drafts, setDrafts] = useState({});
+  const draftsRef = useRef({});
+  draftsRef.current = drafts;
+  const patchDraft = useCallback(
+    (id, patch) => setDrafts((d) => ({ ...d, [id]: { ...d[id], ...patch } })),
+    []
+  );
+
+  // Exam mode state
+  const [submitted, setSubmitted] = useState(false); // paper handed in
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [usedSeconds, setUsedSeconds] = useState(0);
+  const [examElapsed, setExamElapsed] = useState(0);
+  const [examError, setExamError] = useState("");
+  const startRef = useRef(null);
 
   // Load the questions for the chosen filters
   const paramKey = params.toString();
@@ -56,6 +93,12 @@ export default function PracticeSession() {
     setIndex(0);
     setResults({});
     setFinished(false);
+    setDrafts({});
+    setSubmitted(false);
+    setConfirmOpen(false);
+    setExamError("");
+    setExamElapsed(0);
+    startRef.current = null;
 
     async function load() {
       if (mode === "bookmarks") {
@@ -153,7 +196,85 @@ export default function PracticeSession() {
   // Jump to the top whenever the question changes
   useEffect(() => {
     window.scrollTo({ top: 0 });
-  }, [index, finished]);
+  }, [index, finished, submitted]);
+
+  // ---------- Exam mode: clock, auto-submit, hand in ----------
+  const examRunning = exam && !submitted && Boolean(questions?.length);
+
+  useEffect(() => {
+    if (!examRunning) return;
+    if (!startRef.current) startRef.current = Date.now();
+    const t = setInterval(
+      () => setExamElapsed(Math.floor((Date.now() - startRef.current) / 1000)),
+      1000
+    );
+    return () => clearInterval(t);
+  }, [examRunning]);
+
+  // Ask before the page is closed or refreshed in the middle of an exam
+  useEffect(() => {
+    if (!examRunning) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [examRunning]);
+
+  async function submitPaper() {
+    if (!examRunning || submitting) return;
+    setSubmitting(true);
+    setConfirmOpen(false);
+
+    const used = Math.floor((Date.now() - (startRef.current ?? Date.now())) / 1000);
+    const perQuestion = Math.round(used / questions.length);
+    const latest = draftsRef.current;
+    const rows = [];
+    const nextResults = {};
+    for (const q of questions) {
+      const d = latest[q.id];
+      if (q.format === "mcq" && d?.selected) {
+        const ok = d.selected === q.correct_option;
+        nextResults[q.id] = ok ? "correct" : "wrong";
+        rows.push({
+          user_id: userId,
+          question_id: q.id,
+          selected_option: d.selected,
+          is_correct: ok,
+          marks_awarded: ok ? q.max_marks : 0,
+          marking_status: "auto_marked",
+          time_spent_seconds: perQuestion,
+        });
+      }
+    }
+
+    setUsedSeconds(used);
+    setResults(nextResults);
+    setIndex(0);
+    setSubmitted(true); // reveals everything
+    setSubmitting(false);
+
+    // Written answers are saved when the student self-marks them in the review
+    if (rows.length) {
+      const { data, error } = await supabase
+        .from("user_answers")
+        .insert(rows)
+        .select("id, question_id");
+      if (error) {
+        setExamError("Your multiple-choice answers couldn't be saved. Check your connection.");
+      } else {
+        data.forEach((row) => patchDraft(row.question_id, { answerId: row.id }));
+      }
+    }
+  }
+
+  // Time ran out: hand the paper in automatically
+  const remaining = duration ? Math.max(0, duration - examElapsed) : null;
+  useEffect(() => {
+    if (examRunning && duration && examElapsed >= duration) submitPaper();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examElapsed]);
 
   async function toggleBookmark(questionId) {
     const has = bookmarks.has(questionId);
@@ -188,7 +309,12 @@ export default function PracticeSession() {
       >
         <ArrowLeft className="size-4" /> Back to practice
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h1>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+          {exam ? "Exam mode" : "Tutor mode"}
+        </span>
+      </div>
     </div>
   );
 
@@ -316,12 +442,132 @@ export default function PracticeSession() {
   }
 
   const question = questions[index];
-  const answeredCount = Object.keys(results).length;
   const isLast = index === questions.length - 1;
+  const review = exam && submitted;
+  const cardMode = exam ? (submitted ? "review" : "exam") : "tutor";
+
+  const isAnswered = (q) => {
+    const d = drafts[q.id];
+    return q.format === "mcq" ? Boolean(d?.selected) : Boolean(d?.text?.trim());
+  };
+  const answeredCount =
+    exam && !submitted ? questions.filter(isAnswered).length : Object.keys(results).length;
+  const unanswered = questions.length - questions.filter(isAnswered).length;
+
+  // Score for the review screen. Written answers count once the student has marked them.
+  let score = 0;
+  let maxScore = 0;
+  let waitingToMark = 0;
+  if (review) {
+    for (const q of questions) {
+      maxScore += q.max_marks;
+      const d = drafts[q.id];
+      if (q.format === "mcq") {
+        if (d?.selected && d.selected === q.correct_option) score += q.max_marks;
+      } else if (d?.selfMarks != null) {
+        score += d.selfMarks;
+      } else {
+        waitingToMark += 1;
+      }
+    }
+  }
+  const percent = maxScore ? Math.round((score / maxScore) * 100) : 0;
+
+  const chipTone = (q) => {
+    if (exam && !submitted) return isAnswered(q) ? CHIP_TONES.answered : null;
+    return CHIP_TONES[results[q.id]] ?? null;
+  };
+
+  const navButton =
+    "inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90";
 
   return (
     <>
       {header}
+
+      {/* Exam mode: sticky timer bar */}
+      {exam && !submitted && (
+        <div className="sticky top-16 z-30 -mx-4 mb-5 border-b border-border/60 bg-background/90 px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                <Timer className="size-5" />
+              </span>
+              <div>
+                <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  {duration ? "Time left" : "Time taken"}
+                </div>
+                <div
+                  className={cx(
+                    "font-mono text-xl font-semibold leading-none tabular-nums",
+                    remaining !== null && remaining <= 300
+                      ? "text-destructive"
+                      : remaining !== null && remaining <= 600
+                        ? "text-amber-600 dark:text-amber-400"
+                        : ""
+                  )}
+                >
+                  {formatTime(duration ? remaining : examElapsed)}
+                </div>
+              </div>
+            </div>
+            <p className="hidden flex-1 text-center text-xs text-muted-foreground md:block">
+              Answers, mark schemes and videos unlock after you submit.
+            </p>
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              disabled={submitting}
+              className={cx(navButton, "h-10 px-4 disabled:opacity-60")}
+            >
+              <ClipboardCheck className="size-4" /> Submit Paper
+            </button>
+          </div>
+          {duration && (
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-all duration-1000 ease-linear"
+                style={{ width: `${(remaining / duration) * 100}%` }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Exam mode: score and corrections after handing in */}
+      {review && (
+        <div className="mb-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Paper submitted
+              </p>
+              <p className="mt-1 text-3xl font-semibold tracking-tight">
+                {score} <span className="text-muted-foreground">/ {maxScore}</span>
+                <span className="ml-3 text-lg text-primary">{percent}%</span>
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Time used {formatTime(usedSeconds)}
+                {duration ? ` of ${formatTime(duration)}` : ""}
+              </p>
+            </div>
+            <Link
+              to="/practice"
+              className="inline-flex h-10 items-center rounded-xl border border-border px-4 text-sm font-medium transition hover:bg-muted"
+            >
+              Back to practice
+            </Link>
+          </div>
+          <p className="mt-4 rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
+            {waitingToMark > 0
+              ? `Go through each question to see the corrections and video explanations. ${waitingToMark} written ${
+                  waitingToMark === 1 ? "answer is" : "answers are"
+                } waiting for you to self-mark, and your score updates as you do.`
+              : "Go through each question to see the corrections and video explanations."}
+          </p>
+          {examError && <p className="mt-3 text-xs text-destructive">{examError}</p>}
+        </div>
+      )}
 
       {/* progress + question navigator */}
       <div className="mb-5 space-y-3">
@@ -329,9 +575,7 @@ export default function PracticeSession() {
           <span>
             Question {index + 1} of {questions.length}
           </span>
-          <span>
-            {answeredCount} answered
-          </span>
+          <span>{answeredCount} answered</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-muted">
           <div
@@ -349,7 +593,7 @@ export default function PracticeSession() {
               aria-current={i === index}
               className={cx(
                 "size-8 shrink-0 rounded-lg border text-xs font-medium transition",
-                CHIP_TONES[results[q.id]] ?? "border-border bg-card text-muted-foreground hover:bg-muted",
+                chipTone(q) ?? "border-border bg-card text-muted-foreground hover:bg-muted",
                 i === index && "ring-2 ring-primary"
               )}
             >
@@ -363,6 +607,9 @@ export default function PracticeSession() {
         key={question.id}
         question={question}
         userId={userId}
+        mode={cardMode}
+        draft={drafts[question.id] ?? {}}
+        onDraft={(patch) => patchDraft(question.id, patch)}
         bookmarked={bookmarks.has(question.id)}
         onToggleBookmark={toggleBookmark}
         onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
@@ -377,24 +624,47 @@ export default function PracticeSession() {
         >
           <ChevronLeft className="size-4" /> Previous
         </button>
-        {isLast ? (
-          <button
-            type="button"
-            onClick={() => setFinished(true)}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
-          >
-            Finish <FinishIcon className="size-4" />
+        {!isLast ? (
+          <button type="button" onClick={() => setIndex((i) => i + 1)} className={navButton}>
+            Next <ChevronRight className="size-4" />
+          </button>
+        ) : review ? (
+          <Link to="/practice" className={navButton}>
+            Done <FinishIcon className="size-4" />
+          </Link>
+        ) : exam ? (
+          <button type="button" onClick={() => setConfirmOpen(true)} className={navButton}>
+            Submit Paper <ClipboardCheck className="size-4" />
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={() => setIndex((i) => i + 1)}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
-          >
-            Next <ChevronRight className="size-4" />
+          <button type="button" onClick={() => setFinished(true)} className={navButton}>
+            Finish <FinishIcon className="size-4" />
           </button>
         )}
       </div>
+
+      <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Submit this paper?" maxWidth="max-w-md">
+        <div className="space-y-5">
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {unanswered > 0
+              ? `You have ${unanswered} unanswered ${unanswered === 1 ? "question" : "questions"}. `
+              : "You have answered every question. "}
+            Once you submit you can't change your answers, and the score, corrections and videos will appear.
+          </p>
+          <div className="flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(false)}
+              className="inline-flex h-11 items-center rounded-xl border border-border px-5 text-sm font-medium transition hover:bg-muted"
+            >
+              Keep working
+            </button>
+            <button type="button" onClick={submitPaper} className={navButton}>
+              Submit Paper
+            </button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

@@ -16,7 +16,7 @@ import { inputClass } from "../components/AuthLayout";
 import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
 import { FREE_TRIAL_CHAPTER } from "../lib/plan";
-import { configFor, YEARS } from "../lib/practice";
+import { configFor, EXAM_MINUTES, YEARS } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 
@@ -156,7 +156,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
   );
 }
 
-function PastPapers({ board, onStart }) {
+function PastPapers({ board, exam, onStart }) {
   const { papers, sessions, hasVariants } = configFor(board);
   const [paper, setPaper] = useState(papers[0].value);
   const [year, setYear] = useState(String(YEARS[0]));
@@ -240,6 +240,12 @@ function PastPapers({ board, onStart }) {
         )}
       </div>
 
+      {exam && hasVariants && !variant && (
+        <p className="text-xs text-muted-foreground">
+          Tip: choose one variant so the countdown matches a single paper.
+        </p>
+      )}
+
       <button
         type="button"
         onClick={() =>
@@ -257,12 +263,16 @@ export default function PracticeSetup() {
   const navigate = useNavigate();
   const { board, isPro } = useAuth(); // the student's locked exam board, and whether they are Pro
   const [mode, setMode] = useState("classified");
+  const [styleChoice, setStyleChoice] = useState(null); // null = the default for the chosen mode
   const [upgradeReason, setUpgradeReason] = useState(null); // text = modal open
+
+  // Tutor mode is the default for topics, Exam mode for past papers (until the student picks one)
+  const style = styleChoice ?? (mode === "past" ? "exam" : "tutor");
 
   // The board is never put in the link: the session always uses the student's own board.
   function start(extra) {
     const params = new URLSearchParams(
-      Object.entries(extra).map(([k, v]) => [k, String(v)])
+      Object.entries({ ...extra, style }).map(([k, v]) => [k, String(v)])
     );
     navigate(`/practice/session?${params.toString()}`);
   }
@@ -271,6 +281,10 @@ export default function PracticeSetup() {
     return <p className="py-24 text-center text-sm text-muted-foreground">Loading your syllabus…</p>;
   }
   const config = configFor(board);
+  const timedPapers = config.papers
+    .filter((p) => EXAM_MINUTES[p.value])
+    .map((p) => `${p.short}: ${EXAM_MINUTES[p.value]} min`)
+    .join(", ");
 
   return (
     <div className="space-y-8">
@@ -300,6 +314,7 @@ export default function PracticeSetup() {
               return;
             }
             setMode(next);
+            setStyleChoice(null); // back to that tab's default style
           }}
           options={[
             { value: "classified", label: "Classified (by topic)" },
@@ -313,6 +328,30 @@ export default function PracticeSetup() {
           <BookmarkCheck className="size-4 text-primary" />
           My bookmarks
         </Link>
+      </div>
+
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm font-medium">Practice style</span>
+          <Segmented
+            label="Practice style"
+            value={style}
+            onChange={setStyleChoice}
+            options={[
+              { value: "tutor", label: "Tutor mode" },
+              { value: "exam", label: "Exam mode" },
+            ]}
+          />
+        </div>
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          {style === "tutor"
+            ? "Instant right or wrong feedback. The mark scheme and video explanation unlock as soon as you answer each question."
+            : `Nothing is revealed while you work. ${
+                timedPapers
+                  ? `A countdown runs for past papers (${timedPapers}); other sets use a stopwatch.`
+                  : "A stopwatch tracks your time."
+              } Your score, corrections and video explanations appear after you submit the paper.`}
+        </p>
       </div>
 
       {!isPro && (
@@ -334,7 +373,7 @@ export default function PracticeSetup() {
       {mode === "classified" ? (
         <Classified board={board} isPro={isPro} onStart={start} onLocked={setUpgradeReason} />
       ) : (
-        <PastPapers board={board} onStart={start} />
+        <PastPapers board={board} exam={style === "exam"} onStart={start} />
       )}
 
       <UpgradeModal

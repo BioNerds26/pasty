@@ -74,6 +74,15 @@ export const sessionsFor = (board) => configFor(board).sessions;
 const ALL_PAPERS = BOARDS.flatMap((b) => b.papers);
 const ALL_SESSIONS = BOARDS.flatMap((b) => b.sessions);
 
+// Time allowed for a full paper, in minutes. Exam mode counts down from this.
+// Papers not listed here (the Edexcel ones) use a stopwatch instead. To give an Edexcel
+// paper a countdown, add a line such as  paper_1b: 120,  with the real time from the paper.
+export const EXAM_MINUTES = {
+  paper_2: 45,
+  paper_4: 75,
+  paper_6: 60,
+};
+
 // Newest first
 const THIS_YEAR = new Date().getFullYear();
 export const YEARS = Array.from({ length: 12 }, (_, i) => THIS_YEAR - i);

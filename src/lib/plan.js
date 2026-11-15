@@ -5,16 +5,16 @@
 
 // Your WhatsApp number for receiving payment receipts. Country code first, digits only.
 // Example for Egypt: "201001234567"
-export const WHATSAPP_NUMBER = "01092855505";
+export const WHATSAPP_NUMBER = "";
 
 // What Pasty Pro costs, shown in the upgrade pop-up. Example: "EGP 500 per year"
-export const PRICE_LABEL = "500";
+export const PRICE_LABEL = "";
 
 // Where students send the money. Leave a value empty ("") to hide that line.
 // Example: { label: "InstaPay", value: "yourname@instapay" }
 export const PAYMENT_METHODS = [
-  { label: "InstaPay", value: "01114844797" },
-  { label: "Vodafone Cash", value: "01092855505" },
+  { label: "InstaPay", value: "" },
+  { label: "Vodafone Cash", value: "" },
 ];
 
 // Which chapter free students can practise as a trial (Chapter 1 of their board).

@@ -10,24 +10,29 @@ import {
   Flag,
   Lightbulb,
   LoaderCircle,
+  Lock,
+  X,
 } from "lucide-react";
 
+import { useMediaQuery } from "../lib/useMediaQuery";
 import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
+import Collapse from "./Collapse";
 import ReportModal from "./ReportModal";
-import VideoModal from "./VideoModal";
+import VideoPanel from "./VideoPanel";
 
 const OPTION_STYLES = {
   idle: "border-border bg-background hover:border-primary hover:bg-accent",
-  correct:
-    "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  chosen: "border-primary bg-accent text-accent-foreground ring-2 ring-primary/25",
+  correct: "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
   wrong: "border-red-500 bg-red-500/10 text-red-700 dark:text-red-300",
   dim: "border-border bg-background opacity-60",
 };
 
 const BADGE_STYLES = {
   idle: "bg-muted text-muted-foreground",
+  chosen: "bg-primary text-primary-foreground",
   correct: "bg-emerald-500 text-white",
   wrong: "bg-red-500 text-white",
   dim: "bg-muted text-muted-foreground",
@@ -51,49 +56,101 @@ function ToolButton({ icon: Icon, active, children, ...props }) {
   );
 }
 
+// "Watch Video Explanation" button. Locked until the student has answered.
+function VideoButton({ unlocked, open, onClick, className }) {
+  if (!unlocked) {
+    return (
+      <div
+        className={cx(
+          "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/50 px-4 text-sm font-medium text-muted-foreground",
+          className
+        )}
+      >
+        <Lock className="size-4" /> Video unlocks after you answer
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      className={cx(
+        "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition",
+        open
+          ? "border border-primary bg-accent text-accent-foreground"
+          : "bg-primary text-primary-foreground shadow-sm shadow-primary/30 hover:opacity-90",
+        className
+      )}
+    >
+      {open ? <X className="size-5" /> : <CirclePlay className="size-5" />}
+      {open ? "Close video" : "Watch Video Explanation"}
+    </button>
+  );
+}
+
+/*
+  mode:
+    "tutor"  instant feedback; mark scheme and video unlock after answering
+    "exam"   answers, mark scheme, hint and video are hidden while solving
+    "review" the paper was submitted; everything is shown
+  draft: this question's answer so far, kept by the session so it survives moving between questions
+  onDraft(patch): updates the draft
+*/
 export default function QuestionCard({
   question,
   userId,
   bookmarked,
   onToggleBookmark,
   onAnswered,
+  mode = "tutor",
+  draft = {},
+  onDraft,
 }) {
   const isMcq = question.format === "mcq";
   const options = normalizeOptions(question.options);
+  const exam = mode === "exam";
+  const review = mode === "review";
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
-  // answer state
-  const [selected, setSelected] = useState(null); // MCQ: chosen option key
-  const [answerText, setAnswerText] = useState(""); // written
-  const [revealed, setRevealed] = useState(false); // written: mark scheme visible
-  const [selfMarks, setSelfMarks] = useState(null); // written: marks the student gave
+  const selected = draft.selected ?? null; // MCQ: chosen option key
+  const answerText = draft.text ?? ""; // written
+  const selfMarks = draft.selfMarks ?? null; // written: marks the student gave
+  const revealed = review || Boolean(draft.revealed); // written: mark scheme visible
+
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-
-  // tools
   const [hintOpen, setHintOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const hintsUsed = useRef(0);
-  const videoWatched = useRef(false);
 
-  // timer
-  const startedAt = useRef(Date.now());
-  const answerId = useRef(null);
-  const submitted = isMcq ? selected !== null : selfMarks !== null;
-  const [elapsed, setElapsed] = useState(0);
+  // Has the student answered? That unlocks the video and the explanation.
+  const answered = review || (isMcq ? selected !== null : revealed);
+  const canWatch = !exam && answered;
+  const showVideo = videoOpen && canWatch;
+  const submitted = review || (isMcq ? selected !== null : selfMarks !== null);
+
+  // per-question clock (tutor mode only)
+  const startedAt = useRef(draft.startedAt ?? Date.now());
   useEffect(() => {
-    if (submitted) return;
+    if (!draft.startedAt) onDraft({ startedAt: startedAt.current });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [elapsed, setElapsed] = useState(() => Math.round((Date.now() - startedAt.current) / 1000));
+  const stopClock = mode !== "tutor" || submitted;
+  useEffect(() => {
+    if (stopClock) return;
     const t = setInterval(
       () => setElapsed(Math.round((Date.now() - startedAt.current) / 1000)),
       1000
     );
     return () => clearInterval(t);
-  }, [submitted]);
+  }, [stopClock]);
 
   // If the hint/video is used after the answer was saved, update the saved row
   async function patchAnswer(fields) {
-    if (!answerId.current) return;
-    await supabase.from("user_answers").update(fields).eq("id", answerId.current);
+    if (!draft.answerId) return;
+    await supabase.from("user_answers").update(fields).eq("id", draft.answerId);
   }
 
   async function saveAnswer(fields) {
@@ -105,8 +162,8 @@ export default function QuestionCard({
         user_id: userId,
         question_id: question.id,
         time_spent_seconds: Math.round((Date.now() - startedAt.current) / 1000),
-        hints_used: hintsUsed.current,
-        video_watched: videoWatched.current,
+        hints_used: draft.hints ? 1 : 0,
+        video_watched: Boolean(draft.videoWatched),
         ...fields,
       })
       .select("id")
@@ -116,12 +173,17 @@ export default function QuestionCard({
       setSaveError("Your answer couldn't be saved. Check your connection.");
       return;
     }
-    answerId.current = data.id;
+    onDraft({ answerId: data.id });
   }
 
   async function chooseOption(key) {
-    if (selected) return;
-    setSelected(key);
+    // Exam: just remember the choice (tap again to clear). Nothing is revealed or saved yet.
+    if (exam) {
+      onDraft({ selected: selected === key ? null : key });
+      return;
+    }
+    if (review || selected) return;
+    onDraft({ selected: key });
     const isCorrect = key === question.correct_option;
     onAnswered(question.id, isCorrect ? "correct" : "wrong");
     await saveAnswer({
@@ -134,7 +196,7 @@ export default function QuestionCard({
 
   async function submitSelfMark(marks) {
     if (selfMarks !== null) return;
-    setSelfMarks(marks);
+    onDraft({ selfMarks: marks });
     const full = marks >= question.max_marks;
     onAnswered(question.id, full ? "correct" : marks > 0 ? "partial" : "wrong");
     await saveAnswer({
@@ -145,24 +207,26 @@ export default function QuestionCard({
     });
   }
 
-  function openHint() {
+  function toggleHint() {
     setHintOpen((open) => !open);
-    if (hintsUsed.current === 0) {
-      hintsUsed.current = 1;
+    if (!draft.hints) {
+      onDraft({ hints: true });
       patchAnswer({ hints_used: 1 });
     }
   }
 
-  function openVideo() {
-    setVideoOpen(true);
-    if (!videoWatched.current) {
-      videoWatched.current = true;
+  function toggleVideo() {
+    if (!canWatch) return;
+    setVideoOpen((open) => !open);
+    if (!draft.videoWatched) {
+      onDraft({ videoWatched: true });
       patchAnswer({ video_watched: true });
     }
   }
 
   function optionState(key) {
-    if (!selected) return "idle";
+    if (exam) return selected === key ? "chosen" : "idle";
+    if (!selected && !review) return "idle";
     if (key === question.correct_option) return "correct";
     if (key === selected) return "wrong";
     return "dim";
@@ -175,11 +239,19 @@ export default function QuestionCard({
     : null;
 
   const mcqCorrect = selected && selected === question.correct_option;
+  const closeVideo = () => setVideoOpen(false);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div
+      className={cx(
+        "grid gap-6 transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none",
+        showVideo && isDesktop
+          ? "lg:grid-cols-[minmax(0,1fr)_480px]"
+          : "lg:grid-cols-[minmax(0,1fr)_340px]"
+      )}
+    >
       {/* ---------- Left: question + answer ---------- */}
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
+      <section className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
         <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
           <span className="rounded-full bg-accent px-2.5 py-1 text-accent-foreground">
             {paperShort(question.paper)}
@@ -198,10 +270,12 @@ export default function QuestionCard({
           <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
             {question.max_marks} {question.max_marks === 1 ? "mark" : "marks"}
           </span>
-          <span className="ml-auto inline-flex items-center gap-1.5 text-muted-foreground">
-            <Clock className="size-3.5" />
-            {formatTime(elapsed)}
-          </span>
+          {mode === "tutor" && (
+            <span className="ml-auto inline-flex items-center gap-1.5 text-muted-foreground">
+              <Clock className="size-3.5" />
+              {formatTime(elapsed)}
+            </span>
+          )}
         </div>
 
         <p className="mt-5 whitespace-pre-wrap text-base leading-relaxed sm:text-lg">
@@ -222,6 +296,18 @@ export default function QuestionCard({
           </div>
         )}
 
+        {/* Mobile: the video opens right here, under the question and diagram, above the answers */}
+        {!exam && !isDesktop && (
+          <div className="mt-5">
+            <VideoButton unlocked={canWatch} open={showVideo} onClick={toggleVideo} />
+            <Collapse open={showVideo}>
+              <div className="pt-3">
+                <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
+              </div>
+            </Collapse>
+          </div>
+        )}
+
         {isMcq ? (
           <>
             <div className="mt-6 space-y-3" role="radiogroup" aria-label="Answer options">
@@ -233,7 +319,7 @@ export default function QuestionCard({
                     type="button"
                     role="radio"
                     aria-checked={selected === key}
-                    disabled={Boolean(selected)}
+                    disabled={review || (!exam && Boolean(selected))}
                     onClick={() => chooseOption(key)}
                     className={cx(
                       "flex w-full items-center gap-3 rounded-xl border p-3.5 text-left text-sm transition disabled:cursor-default sm:text-base",
@@ -256,22 +342,24 @@ export default function QuestionCard({
               })}
             </div>
 
-            {selected && (
+            {!exam && (selected || review) && (
               <div
                 role="status"
                 className={cx(
                   "mt-4 rounded-xl border p-4 text-sm",
-                  mcqCorrect
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
+                  !selected
+                    ? "border-border bg-muted/50 text-foreground"
+                    : mcqCorrect
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
                 )}
               >
-                {mcqCorrect ? (
+                {!selected ? (
+                  <strong>You didn't answer this one. The correct answer is {question.correct_option}.</strong>
+                ) : mcqCorrect ? (
                   <strong>Correct! +{question.max_marks} mark</strong>
                 ) : (
-                  <strong>
-                    Not quite. The correct answer is {question.correct_option}.
-                  </strong>
+                  <strong>Not quite. The correct answer is {question.correct_option}.</strong>
                 )}
               </div>
             )}
@@ -286,23 +374,29 @@ export default function QuestionCard({
                 id="answer"
                 rows={8}
                 value={answerText}
-                onChange={(e) => setAnswerText(e.target.value)}
+                onChange={(e) => onDraft({ text: e.target.value })}
                 readOnly={revealed}
-                placeholder="Type your answer here, or write it on paper and just check the mark scheme."
+                placeholder={
+                  review
+                    ? "No answer was typed."
+                    : "Type your answer here, or write it on paper and just check the mark scheme."
+                }
                 className="w-full rounded-xl border border-input bg-background px-3.5 py-3 text-sm leading-relaxed outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25 read-only:opacity-80"
               />
             </div>
 
-            {!revealed ? (
+            {!exam && !revealed && (
               <button
                 type="button"
-                onClick={() => setRevealed(true)}
+                onClick={() => onDraft({ revealed: true })}
                 className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
               >
                 <Eye className="size-4" />
                 Check mark scheme
               </button>
-            ) : (
+            )}
+
+            {!exam && revealed && (
               <>
                 <div className="rounded-xl border border-border bg-muted/50 p-4">
                   <h3 className="text-sm font-semibold">Mark scheme</h3>
@@ -359,23 +453,39 @@ export default function QuestionCard({
         {saveError && <p className="mt-4 text-xs text-destructive">{saveError}</p>}
       </section>
 
-      {/* ---------- Right: resources ---------- */}
-      <aside className="space-y-4">
+      {/* ---------- Right: video + resources (sticky on desktop) ---------- */}
+      <aside
+        className={cx(
+          "min-w-0 space-y-4",
+          !exam && "lg:sticky lg:top-20 lg:-m-1 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:p-1"
+        )}
+      >
+        {isDesktop && showVideo && (
+          <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
+        )}
+
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Resources
           </h2>
 
-          <button
-            type="button"
-            onClick={openVideo}
-            className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
-          >
-            <CirclePlay className="size-5" />
-            Video explanation
-          </button>
+          {exam ? (
+            <p className="mt-3 flex items-start gap-2 rounded-xl border border-dashed border-border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
+              <Lock className="mt-0.5 size-3.5 shrink-0" />
+              Answers, mark schemes and video explanations unlock after you submit the paper.
+            </p>
+          ) : (
+            isDesktop && (
+              <VideoButton
+                className="mt-3"
+                unlocked={canWatch}
+                open={showVideo}
+                onClick={toggleVideo}
+              />
+            )
+          )}
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className={cx("mt-3 grid gap-2", exam || review ? "grid-cols-2" : "grid-cols-3")}>
             <ToolButton
               icon={bookmarked ? BookmarkCheck : Bookmark}
               active={bookmarked}
@@ -385,9 +495,11 @@ export default function QuestionCard({
             >
               <span>{bookmarked ? "Saved" : "Save"}</span>
             </ToolButton>
-            <ToolButton icon={Lightbulb} active={hintOpen} onClick={openHint} aria-label="Hint">
-              <span>Hint</span>
-            </ToolButton>
+            {mode === "tutor" && (
+              <ToolButton icon={Lightbulb} active={hintOpen} onClick={toggleHint} aria-label="Hint">
+                <span>Hint</span>
+              </ToolButton>
+            )}
             <ToolButton
               icon={Flag}
               onClick={() => setReportOpen(true)}
@@ -397,7 +509,7 @@ export default function QuestionCard({
             </ToolButton>
           </div>
 
-          {hintOpen && (
+          {mode === "tutor" && hintOpen && (
             <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-sm text-amber-800 dark:text-amber-200">
               <p className="mb-1 flex items-center gap-1.5 font-semibold">
                 <Lightbulb className="size-4" /> Hint
@@ -407,7 +519,7 @@ export default function QuestionCard({
           )}
         </div>
 
-        {submitted && question.examiner_notes && (
+        {!exam && submitted && question.examiner_notes && (
           <div className="rounded-2xl border border-border bg-card p-4 text-sm shadow-sm">
             <h3 className="font-semibold">Explanation</h3>
             <p className="mt-2 leading-relaxed text-muted-foreground">
@@ -417,11 +529,6 @@ export default function QuestionCard({
         )}
       </aside>
 
-      <VideoModal
-        open={videoOpen}
-        onClose={() => setVideoOpen(false)}
-        videoUrl={question.video_url}
-      />
       <ReportModal
         open={reportOpen}
         onClose={() => setReportOpen(false)}

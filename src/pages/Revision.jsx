@@ -5,7 +5,7 @@ import Card from "../components/Card";
 import EmptyState from "../components/EmptyState";
 import { chapterLabel, toneFor } from "../lib/analytics";
 import { COMMAND_WORDS, EXAM_TIPS } from "../lib/examTips";
-import { MIN_ATTEMPTS, TARGET, bandOf, buildPlan, pickFocus, rankChapters } from "../lib/planner";
+import { MIN_ATTEMPTS, TARGET, buildPlan, pickFocus, rankChapters } from "../lib/planner";
 import { useAuth } from "../lib/auth";
 import { boardLabel } from "../lib/practice";
 import { useStudentStats } from "../lib/useStudentStats";
