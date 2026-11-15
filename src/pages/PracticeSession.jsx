@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -17,6 +17,7 @@ import { latestMissedIds } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
 import { FREE_TRIAL_CHAPTER } from "../lib/plan";
 import { EXAM_MINUTES, formatTime, paperShort, sessionLabel } from "../lib/practice";
+import { buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 
@@ -40,7 +41,11 @@ export default function PracticeSession() {
   const { user, board, isPro } = useAuth(); // board = the student's locked exam board
 
   const mode = params.get("mode") || "classified";
-  const topic = params.get("topic");
+  // One or more chapters: ?topics=1,5 (or the older ?topic=5)
+  const topicKey = parseTopicIds(params).join(",");
+  const topicIds = useMemo(() => (topicKey ? topicKey.split(",").map(Number) : []), [topicKey]);
+  const shuffle = params.get("shuffle") === "1";
+  const limit = limitFromParam(params.get("limit"));
   const paper = params.get("paper");
   const year = params.get("year");
   const sessionParam = params.get("session");
@@ -61,8 +66,7 @@ export default function PracticeSession() {
   const [results, setResults] = useState({}); // question id -> correct | partial | wrong
   const [bookmarks, setBookmarks] = useState(() => new Set());
   const [finished, setFinished] = useState(false);
-  const [topicTitle, setTopicTitle] = useState("");
-  const [topicChapter, setTopicChapter] = useState(null);
+  const [chapters, setChapters] = useState(null); // the chosen chapters: [{ title, chapter_number }]
   const [upgradeOpen, setUpgradeOpen] = useState(false);
 
   // Answers live here (not inside each question) so they survive moving between questions
@@ -149,17 +153,21 @@ export default function PracticeSession() {
           .order("question_number", { ascending: true })
           .order("sub_label", { ascending: true });
       } else {
-        q = q.eq("topic_id", Number(topic));
+        if (topicIds.length === 0) return setQuestions([]);
+        q = q.in("topic_id", topicIds);
         if (paper) q = q.eq("paper", paper);
         q = q
+          .order("topic_id", { ascending: true })
           .order("year", { ascending: false })
           .order("question_number", { ascending: true });
       }
 
-      const { data, error } = await q.limit(200);
+      // Classified sets are mixed and cut to size here, after loading every match
+      const classified = mode === "classified";
+      const { data, error } = await q.limit(classified ? MAX_FETCH : 200);
       if (cancelled) return;
       if (error) return setError(true);
-      setQuestions(data);
+      setQuestions(classified ? buildSet(data, { shuffle, limit }) : data);
     }
     load();
     return () => {
@@ -168,20 +176,30 @@ export default function PracticeSession() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramKey, board]);
 
-  // Topic name for the page title
+  // Names of the chosen chapters, for the page title and the paywall
   useEffect(() => {
-    if (mode !== "classified" || !topic || !board) return;
+    if (mode !== "classified" || topicIds.length === 0 || !board) return;
+    let cancelled = false;
     supabase
       .from("topics")
       .select("title, chapter_number")
-      .eq("id", Number(topic))
+      .in("id", topicIds)
       .eq("board", board)
-      .maybeSingle()
-      .then(({ data }) => {
-        setTopicTitle(data?.title ?? "");
-        setTopicChapter(data?.chapter_number ?? null);
-      });
-  }, [mode, topic, board]);
+      .order("chapter_number")
+      .then(({ data }) => !cancelled && setChapters(data ?? []));
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, topicIds, board]);
+
+  const topicTitle =
+    !chapters || chapters.length === 0
+      ? ""
+      : chapters.length === 1
+        ? chapters[0].title
+        : `${chapters.length} chapters mixed`;
+  const topicSubtitle =
+    chapters && chapters.length > 1 ? `Chapters ${chapters.map((c) => c.chapter_number).join(", ")}` : "";
 
   // Which questions this student has bookmarked
   const userId = user?.id;
@@ -315,6 +333,13 @@ export default function PracticeSession() {
           {exam ? "Exam mode" : "Tutor mode"}
         </span>
       </div>
+      {mode === "classified" && topicSubtitle && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          {topicSubtitle}
+          {shuffle ? " · shuffled" : ""}
+          {limit ? ` · up to ${limit} questions` : ""}
+        </p>
+      )}
     </div>
   );
 
@@ -330,7 +355,7 @@ export default function PracticeSession() {
   const locked =
     !isPro &&
     (mode === "past" ||
-      (mode === "classified" && topicChapter !== null && topicChapter !== FREE_TRIAL_CHAPTER));
+      (mode === "classified" && Boolean(chapters?.some((c) => c.chapter_number !== FREE_TRIAL_CHAPTER))));
   if (locked) {
     return (
       <>
@@ -340,7 +365,7 @@ export default function PracticeSession() {
             <Lock className="size-6" />
           </span>
           <h2 className="mt-4 text-lg font-semibold">
-            {mode === "past" ? "Past papers are part of Pasty Pro" : "This chapter is part of Pasty Pro"}
+            {mode === "past" ? "Past papers are part of Pasty Pro" : "These chapters are part of Pasty Pro"}
           </h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
             Chapter {FREE_TRIAL_CHAPTER} is free to try. Upgrade to unlock everything for your exam board.
@@ -356,7 +381,7 @@ export default function PracticeSession() {
         <UpgradeModal
           open={upgradeOpen}
           onClose={() => setUpgradeOpen(false)}
-          reason={mode === "past" ? "Past papers are part of Pasty Pro." : `${topicTitle} is part of Pasty Pro.`}
+          reason={mode === "past" ? "Past papers are part of Pasty Pro." : "Some of these chapters are part of Pasty Pro."}
         />
       </>
     );

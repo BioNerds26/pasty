@@ -4,11 +4,13 @@ import {
   ArrowRight,
   BookmarkCheck,
   CalendarDays,
+  Check,
   ClipboardList,
   FileText,
   FlaskConical,
   ListChecks,
   Lock,
+  Shuffle,
   Sparkles,
 } from "lucide-react";
 
@@ -17,6 +19,7 @@ import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
 import { FREE_TRIAL_CHAPTER } from "../lib/plan";
 import { configFor, EXAM_MINUTES, YEARS } from "../lib/practice";
+import { SET_SIZES } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 
@@ -61,11 +64,16 @@ function Classified({ board, isPro, onStart, onLocked }) {
   const [topics, setTopics] = useState(null);
   const [failed, setFailed] = useState(false);
   const [paper, setPaper] = useState("");
+  const [selected, setSelected] = useState(() => new Set()); // chosen chapter ids
+  const [shuffle, setShuffle] = useState(false);
+  const [size, setSize] = useState("all");
+  const [count, setCount] = useState({ state: "idle", n: 0 }); // idle | loading | ok | error
 
   useEffect(() => {
     let cancelled = false;
     setTopics(null);
     setFailed(false);
+    setSelected(new Set());
     supabase
       .from("topics")
       .select("id, code, chapter_number, title")
@@ -82,6 +90,63 @@ function Classified({ board, isPro, onStart, onLocked }) {
     };
   }, [board]);
 
+  const isLocked = (t) => !isPro && t.chapter_number !== FREE_TRIAL_CHAPTER;
+  const available = (topics ?? []).filter((t) => !isLocked(t));
+  const ids = [...selected].sort((a, b) => a - b);
+  const idsKey = ids.join(",");
+
+  // Mixing is the sensible default as soon as there are two or more chapters
+  function applySelection(next) {
+    if (next.size >= 2 && selected.size < 2) setShuffle(true);
+    if (next.size < 2 && selected.size >= 2) setShuffle(false);
+    setSelected(next);
+  }
+
+  function toggle(t) {
+    if (isLocked(t)) return onLocked(`Chapter ${t.chapter_number}, ${t.title}, is part of Pasty Pro.`);
+    const next = new Set(selected);
+    if (next.has(t.id)) next.delete(t.id);
+    else next.add(t.id);
+    applySelection(next);
+  }
+
+  // Live "N questions available" for the chosen chapters and paper
+  useEffect(() => {
+    if (!idsKey) {
+      setCount({ state: "idle", n: 0 });
+      return;
+    }
+    let cancelled = false;
+    setCount((c) => ({ ...c, state: "loading" }));
+    let q = supabase
+      .from("questions")
+      .select("id", { count: "exact", head: true })
+      .eq("board", board)
+      .eq("is_published", true)
+      .in("topic_id", idsKey.split(",").map(Number));
+    if (paper) q = q.eq("paper", paper);
+    q.then(({ count: n, error }) => {
+      if (cancelled) return;
+      setCount(error ? { state: "error", n: 0 } : { state: "ok", n: n ?? 0 });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [board, idsKey, paper]);
+
+  const limit = size === "all" ? null : Number(size);
+  const willPlay = count.state === "ok" ? (limit ? Math.min(limit, count.n) : count.n) : null;
+  const canStart = selected.size > 0 && count.state !== "loading" && !(count.state === "ok" && count.n === 0);
+
+  const countBadge =
+    selected.size === 0
+      ? null
+      : count.state === "loading"
+        ? "Counting questions…"
+        : count.state === "error"
+          ? "Couldn't count questions"
+          : `${count.n} question${count.n === 1 ? "" : "s"} available`;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -92,7 +157,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
             type="button"
             onClick={() => setPaper(p.value)}
             className={cx(
-              "rounded-full border px-3.5 py-1.5 text-sm font-medium transition",
+              "min-h-10 rounded-full border px-4 py-1.5 text-sm font-medium transition",
               paper === p.value
                 ? "border-primary bg-accent text-accent-foreground"
                 : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -112,45 +177,187 @@ function Classified({ board, isPro, onStart, onLocked }) {
           No topics yet for this syllabus. Run <code>supabase/seed.sql</code> in the Supabase SQL Editor.
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {topics.map((t) => {
-            const locked = !isPro && t.chapter_number !== FREE_TRIAL_CHAPTER;
-            return (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p aria-live="polite" className="text-sm font-semibold">
+              {selected.size === 0
+                ? "No chapters selected"
+                : `${selected.size} chapter${selected.size === 1 ? "" : "s"} selected`}
+            </p>
+            <div className="flex flex-wrap gap-2">
               <button
-                key={t.id}
                 type="button"
-                onClick={() =>
-                  locked
-                    ? onLocked(`Chapter ${t.chapter_number}, ${t.title}, is part of Pasty Pro.`)
-                    : onStart({ mode: "classified", topic: t.id, ...(paper ? { paper } : {}) })
-                }
-                className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-primary hover:shadow-md"
+                onClick={() => applySelection(new Set(available.map((t) => t.id)))}
+                className="inline-flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-medium transition hover:border-primary hover:text-primary"
+              >
+                Select All Available
+              </button>
+              <button
+                type="button"
+                onClick={() => applySelection(new Set())}
+                disabled={selected.size === 0}
+                className="inline-flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-medium text-muted-foreground transition hover:text-foreground disabled:opacity-50"
+              >
+                Clear Selection
+              </button>
+            </div>
+          </div>
+
+          <div role="group" aria-label="Chapters" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {topics.map((t) => {
+              const locked = isLocked(t);
+              const on = selected.has(t.id);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  onClick={() => toggle(t)}
+                  className={cx(
+                    "flex min-h-16 items-center gap-3 rounded-2xl border p-3.5 text-left shadow-sm transition active:scale-[0.99]",
+                    on
+                      ? "border-primary bg-accent ring-2 ring-primary/25"
+                      : "border-border bg-card hover:border-primary/60 hover:shadow-md"
+                  )}
+                >
+                  <span
+                    className={cx(
+                      "flex size-11 shrink-0 items-center justify-center rounded-xl text-sm font-semibold",
+                      on
+                        ? "bg-primary text-primary-foreground"
+                        : locked
+                          ? "bg-muted text-muted-foreground"
+                          : "bg-accent text-accent-foreground"
+                    )}
+                  >
+                    {t.chapter_number}
+                  </span>
+                  <span className={cx("flex-1 text-sm font-medium leading-snug", locked && "text-muted-foreground")}>
+                    {t.title}
+                    {!isPro && !locked && (
+                      <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        Free trial
+                      </span>
+                    )}
+                  </span>
+                  {locked ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-1 text-[11px] font-semibold text-muted-foreground">
+                      <Lock className="size-3" /> Pro
+                    </span>
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className={cx(
+                        "flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition",
+                        on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background"
+                      )}
+                    >
+                      {on && <Check className="size-4" strokeWidth={3} />}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* set builder: mix, size, start */}
+          <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <Shuffle className="size-4 text-primary" /> Shuffle questions
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Mix questions from different chapters in a random order.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={shuffle}
+                aria-label="Shuffle questions"
+                onClick={() => setShuffle((v) => !v)}
+                className={cx(
+                  "relative h-8 w-14 shrink-0 rounded-full transition",
+                  shuffle ? "bg-primary" : "bg-muted ring-1 ring-border"
+                )}
               >
                 <span
                   className={cx(
-                    "flex size-11 shrink-0 items-center justify-center rounded-xl text-sm font-semibold",
-                    locked ? "bg-muted text-muted-foreground" : "bg-accent text-accent-foreground"
+                    "absolute top-1 size-6 rounded-full bg-white shadow transition-all",
+                    shuffle ? "left-7" : "left-1"
                   )}
-                >
-                  {t.chapter_number}
-                </span>
-                <span className={cx("flex-1 text-sm font-medium leading-snug", locked && "text-muted-foreground")}>
-                  {t.title}
-                  {!isPro && !locked && (
-                    <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                      Free trial
-                    </span>
-                  )}
-                </span>
-                {locked ? (
-                  <Lock className="size-4 shrink-0 text-muted-foreground" />
-                ) : (
-                  <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
-                )}
+                />
               </button>
-            );
-          })}
-        </div>
+            </div>
+
+            <div>
+              <div id="set-size-label" className="text-sm font-semibold">
+                Questions per session
+              </div>
+              <div role="radiogroup" aria-labelledby="set-size-label" className="mt-2 flex flex-wrap gap-2">
+                {SET_SIZES.map((n) => {
+                  const value = String(n);
+                  const active = size === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setSize(value)}
+                      className={cx(
+                        "h-11 min-w-16 rounded-full border px-5 text-sm font-semibold transition",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/30"
+                          : "border-border bg-background text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {n === "all" ? "All" : n}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* stays in reach of the thumb on phones */}
+          <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
+            <button
+              type="button"
+              disabled={!canStart}
+              onClick={() =>
+                onStart({
+                  mode: "classified",
+                  topics: ids.join(","),
+                  shuffle: shuffle ? 1 : 0,
+                  limit: size,
+                  ...(paper ? { paper } : {}),
+                })
+              }
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+            >
+              Start Practice
+              {willPlay ? ` (${willPlay})` : ""} <ArrowRight className="size-4" />
+            </button>
+            <span
+              aria-live="polite"
+              className={cx(
+                "rounded-full px-3.5 py-1.5 text-sm font-medium",
+                count.state === "ok" && count.n === 0
+                  ? "bg-red-500/15 text-red-700 dark:text-red-300"
+                  : "bg-accent text-accent-foreground",
+                !countBadge && "hidden"
+              )}
+            >
+              {count.state === "ok" && count.n === 0 ? "No questions match yet" : countBadge}
+            </span>
+            {selected.size === 0 && (
+              <span className="text-sm text-muted-foreground">Choose at least one chapter to start.</span>
+            )}
+          </div>
+        </>
       )}
     </div>
   );
