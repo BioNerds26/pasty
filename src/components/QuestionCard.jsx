@@ -307,8 +307,18 @@ export default function QuestionCard({
                 <div className="rounded-xl border border-border bg-muted/50 p-4">
                   <h3 className="text-sm font-semibold">Mark scheme</h3>
                   <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">
-                    {question.mark_scheme || "No mark scheme has been added yet."}
+                    {question.mark_scheme ||
+                      (question.mark_scheme_image_urls?.length ? "" : "No mark scheme has been added yet.")}
                   </p>
+                  {question.mark_scheme_image_urls?.map((url) => (
+                    <img
+                      key={url}
+                      src={url}
+                      alt="Mark scheme"
+                      loading="lazy"
+                      className="mt-3 max-h-96 rounded-lg border border-border bg-white object-contain"
+                    />
+                  ))}
                 </div>
 
                 <div>

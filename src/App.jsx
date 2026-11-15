@@ -2,7 +2,9 @@ import { ArrowRight } from "lucide-react";
 import { Link, Route, Routes } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
-import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
+import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
+import Admin from "./pages/admin/Admin";
+import Billing from "./pages/Billing";
 import Bookmarks from "./pages/Bookmarks";
 import Dashboard from "./pages/Dashboard";
 import History from "./pages/History";
@@ -69,7 +71,12 @@ export default function App() {
             <Route path="/history" element={<History />} />
             <Route path="/report" element={<ParentReport />} />
             <Route path="/settings" element={<Placeholder title="Profile" />} />
-            <Route path="/settings/billing" element={<Placeholder title="Billing" />} />
+            <Route path="/settings/billing" element={<Billing />} />
+
+            {/* Admins only; everyone else is sent to /dashboard */}
+            <Route element={<AdminRoute />}>
+              <Route path="/admin" element={<Admin />} />
+            </Route>
           </Route>
 
           <Route path="*" element={<Placeholder title="Page not found" />} />

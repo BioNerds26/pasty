@@ -11,11 +11,13 @@ import {
   LogIn,
   LogOut,
   Menu,
+  ShieldCheck,
   User,
   X,
 } from "lucide-react";
 
 import { useAuth } from "../lib/auth";
+import { planOf } from "../lib/plan";
 import { boardLabel } from "../lib/practice";
 import { cx } from "../lib/utils";
 import ThemeToggle from "./ThemeToggle";
@@ -36,6 +38,8 @@ function getInitials(name) {
 }
 
 function UserMenu({ user, profile, onSignOut }) {
+  const { isAdmin } = useAuth();
+  const plan = planOf(profile);
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -87,8 +91,18 @@ function UserMenu({ user, profile, onSignOut }) {
                 {boardLabel(profile.board)}
               </p>
             )}
+            {!isAdmin && (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {plan.state === "pro" ? "Pasty Pro" : plan.state === "expired" ? "Pro expired" : "Free plan"}
+              </p>
+            )}
           </div>
           <div className="my-1 h-px bg-border" />
+          {isAdmin && (
+            <Link to="/admin" className={itemClass}>
+              <ShieldCheck className="size-4" /> Admin panel
+            </Link>
+          )}
           <Link to="/bookmarks" className={itemClass}>
             <Bookmark className="size-4" /> Bookmarks
           </Link>

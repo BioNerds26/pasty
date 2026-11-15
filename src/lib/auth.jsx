@@ -1,10 +1,13 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { planOf } from "./plan";
 import { supabase } from "./supabase";
 
 const AuthContext = createContext({
   session: null,
   user: null,
   profile: null, // { id, full_name, username, school, school_year, board, ... }
+  isAdmin: false, // true only when profiles.is_admin is set
+  isPro: false, // Pro (or admin): everything unlocked
   board: null, // "cambridge_0610" or "edexcel_4bi1": the student's locked exam board
   loading: true, // true until we know whether someone is logged in
   profileLoading: false,
@@ -46,7 +49,7 @@ export function AuthProvider({ children }) {
     supabase
       .from("profiles")
       .select(
-        "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board"
+        "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board, is_admin, subscription_tier, subscription_expires_at"
       )
       .eq("id", userId)
       .single()
@@ -65,6 +68,8 @@ export function AuthProvider({ children }) {
     user: session?.user ?? null,
     profile,
     board: profile?.board ?? null,
+    isAdmin: Boolean(profile?.is_admin),
+    isPro: Boolean(profile?.is_admin) || planOf(profile).active,
     loading,
     profileLoading: Boolean(userId) && !profile && !profileError,
     signOut: () => supabase.auth.signOut(),

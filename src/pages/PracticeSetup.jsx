@@ -9,10 +9,13 @@ import {
   FlaskConical,
   ListChecks,
   Lock,
+  Sparkles,
 } from "lucide-react";
 
 import { inputClass } from "../components/AuthLayout";
+import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
+import { FREE_TRIAL_CHAPTER } from "../lib/plan";
 import { configFor, YEARS } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -53,7 +56,7 @@ function Segmented({ options, value, onChange, label }) {
   );
 }
 
-function Classified({ board, onStart }) {
+function Classified({ board, isPro, onStart, onLocked }) {
   const papers = configFor(board).papers;
   const [topics, setTopics] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -110,20 +113,43 @@ function Classified({ board, onStart }) {
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {topics.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onStart({ mode: "classified", topic: t.id, ...(paper ? { paper } : {}) })}
-              className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-primary hover:shadow-md"
-            >
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-accent-foreground">
-                {t.chapter_number}
-              </span>
-              <span className="flex-1 text-sm font-medium leading-snug">{t.title}</span>
-              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
-            </button>
-          ))}
+          {topics.map((t) => {
+            const locked = !isPro && t.chapter_number !== FREE_TRIAL_CHAPTER;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() =>
+                  locked
+                    ? onLocked(`Chapter ${t.chapter_number}, ${t.title}, is part of Pasty Pro.`)
+                    : onStart({ mode: "classified", topic: t.id, ...(paper ? { paper } : {}) })
+                }
+                className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-primary hover:shadow-md"
+              >
+                <span
+                  className={cx(
+                    "flex size-11 shrink-0 items-center justify-center rounded-xl text-sm font-semibold",
+                    locked ? "bg-muted text-muted-foreground" : "bg-accent text-accent-foreground"
+                  )}
+                >
+                  {t.chapter_number}
+                </span>
+                <span className={cx("flex-1 text-sm font-medium leading-snug", locked && "text-muted-foreground")}>
+                  {t.title}
+                  {!isPro && !locked && (
+                    <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      Free trial
+                    </span>
+                  )}
+                </span>
+                {locked ? (
+                  <Lock className="size-4 shrink-0 text-muted-foreground" />
+                ) : (
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -229,8 +255,9 @@ function PastPapers({ board, onStart }) {
 
 export default function PracticeSetup() {
   const navigate = useNavigate();
-  const { board } = useAuth(); // the student's locked exam board
+  const { board, isPro } = useAuth(); // the student's locked exam board, and whether they are Pro
   const [mode, setMode] = useState("classified");
+  const [upgradeReason, setUpgradeReason] = useState(null); // text = modal open
 
   // The board is never put in the link: the session always uses the student's own board.
   function start(extra) {
@@ -267,7 +294,13 @@ export default function PracticeSetup() {
         <Segmented
           label="Practice mode"
           value={mode}
-          onChange={setMode}
+          onChange={(next) => {
+            if (next === "past" && !isPro) {
+              setUpgradeReason("Past papers are part of Pasty Pro.");
+              return;
+            }
+            setMode(next);
+          }}
           options={[
             { value: "classified", label: "Classified (by topic)" },
             { value: "past", label: "Past Papers" },
@@ -282,11 +315,33 @@ export default function PracticeSetup() {
         </Link>
       </div>
 
+      {!isPro && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-accent px-4 py-3 text-sm">
+          <span className="text-accent-foreground">
+            <strong>Free plan:</strong> Chapter {FREE_TRIAL_CHAPTER} is open as a trial. Chapters and past
+            papers are unlocked with Pro.
+          </span>
+          <button
+            type="button"
+            onClick={() => setUpgradeReason("Unlock every chapter and all past papers.")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+          >
+            <Sparkles className="size-4" /> Upgrade to Pro
+          </button>
+        </div>
+      )}
+
       {mode === "classified" ? (
-        <Classified board={board} onStart={start} />
+        <Classified board={board} isPro={isPro} onStart={start} onLocked={setUpgradeReason} />
       ) : (
         <PastPapers board={board} onStart={start} />
       )}
+
+      <UpgradeModal
+        open={upgradeReason !== null}
+        onClose={() => setUpgradeReason(null)}
+        reason={upgradeReason}
+      />
     </div>
   );
 }

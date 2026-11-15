@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ChevronLeft, ChevronRight, Flag as FinishIcon } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Flag as FinishIcon, Lock } from "lucide-react";
 
 import QuestionCard from "../components/QuestionCard";
+import UpgradeModal from "../components/UpgradeModal";
 import { latestMissedIds } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
+import { FREE_TRIAL_CHAPTER } from "../lib/plan";
 import { paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -25,7 +27,7 @@ function Message({ children }) {
 
 export default function PracticeSession() {
   const [params] = useSearchParams();
-  const { user, board } = useAuth(); // board = the student's locked exam board
+  const { user, board, isPro } = useAuth(); // board = the student's locked exam board
 
   const mode = params.get("mode") || "classified";
   const topic = params.get("topic");
@@ -41,6 +43,8 @@ export default function PracticeSession() {
   const [bookmarks, setBookmarks] = useState(() => new Set());
   const [finished, setFinished] = useState(false);
   const [topicTitle, setTopicTitle] = useState("");
+  const [topicChapter, setTopicChapter] = useState(null);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
 
   // Load the questions for the chosen filters
   const paramKey = params.toString();
@@ -126,11 +130,14 @@ export default function PracticeSession() {
     if (mode !== "classified" || !topic || !board) return;
     supabase
       .from("topics")
-      .select("title")
+      .select("title, chapter_number")
       .eq("id", Number(topic))
       .eq("board", board)
       .maybeSingle()
-      .then(({ data }) => setTopicTitle(data?.title ?? ""));
+      .then(({ data }) => {
+        setTopicTitle(data?.title ?? "");
+        setTopicChapter(data?.chapter_number ?? null);
+      });
   }, [mode, topic, board]);
 
   // Which questions this student has bookmarked
@@ -190,6 +197,41 @@ export default function PracticeSession() {
       <>
         {header}
         <p className="py-16 text-center text-sm text-muted-foreground">Loading questions…</p>
+      </>
+    );
+  }
+  // Free plan: only the trial chapter. Past papers need Pro.
+  const locked =
+    !isPro &&
+    (mode === "past" ||
+      (mode === "classified" && topicChapter !== null && topicChapter !== FREE_TRIAL_CHAPTER));
+  if (locked) {
+    return (
+      <>
+        {header}
+        <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+            <Lock className="size-6" />
+          </span>
+          <h2 className="mt-4 text-lg font-semibold">
+            {mode === "past" ? "Past papers are part of Pasty Pro" : "This chapter is part of Pasty Pro"}
+          </h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Chapter {FREE_TRIAL_CHAPTER} is free to try. Upgrade to unlock everything for your exam board.
+          </p>
+          <button
+            type="button"
+            onClick={() => setUpgradeOpen(true)}
+            className="mt-6 inline-flex h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+          >
+            Upgrade to Pasty Pro
+          </button>
+        </div>
+        <UpgradeModal
+          open={upgradeOpen}
+          onClose={() => setUpgradeOpen(false)}
+          reason={mode === "past" ? "Past papers are part of Pasty Pro." : `${topicTitle} is part of Pasty Pro.`}
+        />
       </>
     );
   }
