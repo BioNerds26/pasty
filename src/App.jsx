@@ -1,7 +1,7 @@
 import { Route, Routes, useLocation } from "react-router-dom";
 
 import Footer from "./components/Footer";
-import MobileBottomNav from "./components/MobileBottomNav";
+import MobileBottomNav, { hidesBottomNav } from "./components/MobileBottomNav";
 import Navbar from "./components/Navbar";
 import PlanBanner from "./components/PlanBanner";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
@@ -17,6 +17,8 @@ import PracticeSession from "./pages/PracticeSession";
 import PracticeSetup from "./pages/PracticeSetup";
 import Revision from "./pages/Revision";
 import Signup from "./pages/Signup";
+import { useAuth } from "./lib/auth";
+import { cx } from "./lib/utils";
 
 function Placeholder({ title }) {
   return (
@@ -29,11 +31,18 @@ function Placeholder({ title }) {
 
 export default function App() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip">
       <Navbar />
       <PlanBanner />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-8 sm:px-6 md:pb-8 lg:px-8 print:max-w-none print:p-0">
+      <main
+        className={cx(
+          "mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-x-clip px-4 pt-8 sm:px-6 lg:px-8 print:max-w-none print:p-0",
+          // room for the bottom bar, except where the bar is hidden (practice session)
+          user && !hidesBottomNav(pathname) ? "pb-20 md:pb-8" : "pb-8"
+        )}
+      >
         <Routes>
           <Route path="/" element={<Home />} />
 

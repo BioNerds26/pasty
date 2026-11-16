@@ -1,16 +1,17 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import BulkImportModal from "../../components/admin/BulkImportModal";
 import QuestionForm from "../../components/admin/QuestionForm";
 import QuestionList from "../../components/admin/QuestionList";
+import ReportedQuestions, { countPendingReports } from "../../components/admin/ReportedQuestions";
 import StudentsManager from "../../components/admin/StudentsManager";
 import Segmented from "../../components/Segmented";
 import Toast, { useToast } from "../../components/Toast";
 import { isConfigured } from "../../lib/plan";
 
-function QuestionBank() {
-  const [editing, setEditing] = useState(null);
+function QuestionBank({ initialEditing }) {
+  const [editing, setEditing] = useState(initialEditing ?? null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [bulkOpen, setBulkOpen] = useState(false);
   const { toast, show, dismiss } = useToast();
@@ -57,6 +58,19 @@ function QuestionBank() {
 
 export default function Admin() {
   const [tab, setTab] = useState("questions");
+  const [pending, setPending] = useState(0); // reports waiting for you (badge)
+  const [jump, setJump] = useState({ question: null, n: 0 }); // question to open in the editor
+
+  useEffect(() => {
+    countPendingReports().then(setPending);
+  }, []);
+
+  // "Edit question" on a report: switch to the question bank with that question loaded in the form
+  const editFromReport = useCallback((question) => {
+    setJump((j) => ({ question, n: j.n + 1 }));
+    setTab("questions");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -73,6 +87,7 @@ export default function Admin() {
           onChange={setTab}
           options={[
             { value: "questions", label: "Question bank" },
+            { value: "reports", label: "Reported questions", badge: pending },
             { value: "students", label: "Students & subscriptions" },
           ]}
         />
@@ -88,7 +103,9 @@ export default function Admin() {
         </div>
       )}
 
-      {tab === "questions" ? <QuestionBank /> : <StudentsManager />}
+      {tab === "questions" && <QuestionBank key={jump.n} initialEditing={jump.question} />}
+      {tab === "reports" && <ReportedQuestions onEdit={editFromReport} onCountChange={setPending} />}
+      {tab === "students" && <StudentsManager />}
     </div>
   );
 }

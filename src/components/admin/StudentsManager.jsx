@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, FileText, LoaderCircle, MessageCircle, RotateCcw, Search } from "lucide-react";
+import { Check, FileText, KeyRound, LoaderCircle, MessageCircle, RotateCcw, Search } from "lucide-react";
 
 import { inputClass } from "../AuthLayout";
 import Card from "../Card";
@@ -16,6 +16,7 @@ import {
   rangeLabel,
   unmarkSent,
 } from "../../lib/weeklyReport";
+import ResetPasswordModal from "./ResetPasswordModal";
 import WeeklyReportModal from "./WeeklyReportModal";
 
 const LIMIT = 1000;
@@ -90,6 +91,7 @@ export default function StudentsManager() {
   const [topicById, setTopicById] = useState(new Map());
   const [sentFilter, setSentFilter] = useState("");
   const [reportOf, setReportOf] = useState(null); // student whose report pop-up is open
+  const [resetOf, setResetOf] = useState(null); // student whose password is being reset
   const { toast, show, dismiss } = useToast();
 
   useEffect(() => {
@@ -391,6 +393,14 @@ export default function StudentsManager() {
                           {working && busy.action === "free" && <LoaderCircle className="size-3.5 animate-spin" />}
                           Set Free
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setResetOf(s)}
+                          title="Set a new temporary password for this student"
+                          className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold text-muted-foreground transition hover:border-primary hover:text-primary"
+                        >
+                          <KeyRound className="size-3.5" /> Reset Password
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -408,6 +418,11 @@ export default function StudentsManager() {
         onClose={() => setReportOf(null)}
         onSent={(id) => setSent((m) => new Map(m).set(id, { student_id: id, status: "sent", sent_at: new Date().toISOString() }))}
         onToast={show}
+      />
+      <ResetPasswordModal
+        student={resetOf}
+        onClose={() => setResetOf(null)}
+        onDone={(s) => show(`New password set for ${s.full_name}`)}
       />
       <Toast toast={toast} onClose={dismiss} />
     </section>

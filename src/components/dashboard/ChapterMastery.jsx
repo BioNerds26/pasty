@@ -19,23 +19,23 @@ export default function ChapterMastery({ chapters, limit = 8 }) {
   const rest = sorted.length - shown.length;
 
   return (
-    <Card className="flex flex-col">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <Card className="flex min-w-0 flex-col p-4 sm:p-6">
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="font-semibold tracking-tight">Chapter mastery</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">Weakest chapters first</p>
         </div>
-        <Link to="/revision" className="text-sm font-medium text-primary hover:underline">
+        <Link to="/revision" className="shrink-0 text-sm font-medium text-primary hover:underline">
           Revision plan
         </Link>
       </div>
 
-      <ul className="mt-5 space-y-4">
+      <ul className="mt-5 min-w-0 space-y-4">
         {shown.map((c) => {
           const tone = toneFor(c.accuracy);
           return (
-            <li key={c.topic.id}>
-              <div className="flex items-baseline justify-between gap-3 text-sm">
+            <li key={c.topic.id} className="min-w-0">
+              <div className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate font-medium">{chapterLabel(c.topic)}</span>
                 <span className={`shrink-0 font-semibold ${tone.text}`}>{c.accuracy}%</span>
               </div>
@@ -52,7 +52,7 @@ export default function ChapterMastery({ chapters, limit = 8 }) {
                   style={{ width: `${Math.max(c.accuracy, 2)}%` }}
                 />
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 break-words text-xs text-muted-foreground">
                 {c.marks} / {c.maxMarks} marks · {c.attempts} answered · {tone.label}
               </p>
             </li>

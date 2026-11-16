@@ -123,13 +123,14 @@ export default function PracticeSession() {
       if (mode === "wrong") {
         const { data: attempts, error: attemptsError } = await supabase
           .from("user_answers")
-          .select("question_id, is_correct, marks_awarded, attempted_at")
+          .select("question_id, is_correct, marks_awarded, attempted_at, question:questions(board, max_marks)")
           .order("attempted_at", { ascending: false })
           .limit(2000);
         if (cancelled) return;
         if (attemptsError) return setError(true);
 
-        const ids = latestMissedIds(attempts).slice(0, 200);
+        // Only this student's board, newest attempt per question, anything short of full marks
+        const ids = latestMissedIds(attempts.filter((a) => a.question?.board === board)).slice(0, 200);
         if (ids.length === 0) return setQuestions([]);
 
         const { data, error } = await supabase

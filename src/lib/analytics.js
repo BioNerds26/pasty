@@ -82,6 +82,15 @@ export function resultOf(answer) {
   return Number(answer.marks_awarded) > 0 ? "partial" : "wrong";
 }
 
+// True when an attempt was not full marks: marked wrong, or fewer marks than the question is worth.
+// (Rows that include the question's max_marks are checked against it.)
+export function isMissed(answer) {
+  if (answer.is_correct === false) return true;
+  const max = Number(answer.question?.max_marks);
+  if (answer.marks_awarded != null && max > 0) return Number(answer.marks_awarded) < max;
+  return !answer.is_correct;
+}
+
 // Questions whose most recent attempt was not full marks. Rows must be newest first.
 export function latestMissedIds(rows) {
   const seen = new Set();
@@ -89,7 +98,7 @@ export function latestMissedIds(rows) {
   for (const row of rows) {
     if (seen.has(row.question_id)) continue;
     seen.add(row.question_id);
-    if (resultOf(row) !== "correct") ids.push(row.question_id);
+    if (isMissed(row)) ids.push(row.question_id);
   }
   return ids;
 }

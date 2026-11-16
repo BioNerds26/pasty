@@ -12,14 +12,15 @@ const TABS = [
 ];
 
 // Pages where the bar would get in the way: the landing page, a running practice session
-// (it has its own Previous / Next buttons) and the printable parent report.
-const HIDDEN_ON = ["/", "/practice/session", "/report"];
+// (it has its own Previous / Next buttons, and the diagrams need the full screen) and the printable parent report.
+export const hidesBottomNav = (pathname) =>
+  pathname === "/" || pathname.startsWith("/practice/session") || pathname.startsWith("/report");
 
 // App-style tab bar for phones. Hidden from tablets up, where the top navigation is used.
 export default function MobileBottomNav() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  if (!user || HIDDEN_ON.includes(pathname)) return null;
+  if (!user || hidesBottomNav(pathname)) return null;
 
   return (
     <nav

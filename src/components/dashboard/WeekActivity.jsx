@@ -6,9 +6,9 @@ export default function WeekActivity({ week, total }) {
   const max = Math.max(1, ...week.map((d) => d.count));
 
   return (
-    <Card className="flex flex-col">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <Card className="flex min-w-0 flex-col p-4 sm:p-6">
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="font-semibold tracking-tight">This week</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">Questions answered per day</p>
         </div>
@@ -19,7 +19,7 @@ export default function WeekActivity({ week, total }) {
         {week.map((d, i) => {
           const today = i === week.length - 1;
           return (
-            <div key={d.key} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+            <div key={d.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 {d.count > 0 ? d.count : ""}
               </span>

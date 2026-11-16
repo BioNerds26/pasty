@@ -1,18 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CircleCheck, LoaderCircle } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
-import { FormError, inputClass } from "./AuthLayout";
+import { FormError } from "./AuthLayout";
 import Modal from "./Modal";
 
-const REASONS = [
-  { value: "wrong_answer", label: "The answer or mark scheme is wrong" },
-  { value: "typo", label: "Typo or wording mistake" },
-  { value: "broken_image", label: "Image is missing or broken" },
-  { value: "bad_video", label: "Problem with the video explanation" },
-  { value: "unclear", label: "The question is unclear" },
-  { value: "other", label: "Something else" },
+// The values are fixed by the database (see supabase/schema.sql); only the labels are free to change.
+export const REASONS = [
+  { value: "wrong_answer", label: "Wrong Answer / Mark Scheme" },
+  { value: "broken_image", label: "Unclear or Missing Diagram" },
+  { value: "typo", label: "Typo" },
+  { value: "unclear", label: "Question is Unclear" },
+  { value: "bad_video", label: "Video Problem" },
+  { value: "other", label: "Something Else" },
 ];
+export const reasonLabel = (value) => REASONS.find((r) => r.value === value)?.label ?? value;
 
 export default function ReportModal({ open, onClose, questionId, userId }) {
   const [reason, setReason] = useState("wrong_answer");
@@ -21,8 +23,19 @@ export default function ReportModal({ open, onClose, questionId, userId }) {
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
 
+  // A fresh form every time the pop-up opens
+  useEffect(() => {
+    if (open) {
+      setReason("wrong_answer");
+      setDetails("");
+      setError("");
+      setSent(false);
+    }
+  }, [open]);
+
   async function onSubmit(e) {
     e.preventDefault();
+    if (submitting) return;
     setError("");
     setSubmitting(true);
     const { error } = await supabase.from("question_reports").insert({
@@ -57,21 +70,28 @@ export default function ReportModal({ open, onClose, questionId, userId }) {
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="report-reason" className="text-sm font-medium">
+            <span id="report-reason" className="text-sm font-medium">
               What's wrong?
-            </label>
-            <select
-              id="report-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className={inputClass}
-            >
+            </span>
+            <div role="radiogroup" aria-labelledby="report-reason" className="flex flex-wrap gap-2">
               {REASONS.map((r) => (
-                <option key={r.value} value={r.value}>
+                <button
+                  key={r.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={reason === r.value}
+                  onClick={() => setReason(r.value)}
+                  className={
+                    "min-h-10 rounded-full border px-3.5 text-sm font-medium transition " +
+                    (reason === r.value
+                      ? "border-primary bg-primary/5 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground")
+                  }
+                >
                   {r.label}
-                </option>
+                </button>
               ))}
-            </select>
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -80,7 +100,7 @@ export default function ReportModal({ open, onClose, questionId, userId }) {
             </label>
             <textarea
               id="report-details"
-              rows={4}
+              rows={3}
               maxLength={1000}
               value={details}
               onChange={(e) => setDetails(e.target.value)}

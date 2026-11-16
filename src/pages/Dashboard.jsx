@@ -52,16 +52,16 @@ export default function Dashboard() {
       : "Answer a question to start a streak";
 
   return (
-    <div className="space-y-8">
+    <div className="w-full min-w-0 max-w-full space-y-6 sm:space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Welcome back, {firstName}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-semibold tracking-tight">Welcome back, {firstName}</h1>
+          <p className="mt-1 break-words text-sm text-muted-foreground">
             {[profile.school_year, profile.school].filter(Boolean).join(" · ") ||
               "Here's how your Biology revision is going."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="inline-flex h-10 items-center gap-2 rounded-full border border-border/60 bg-card px-4 text-sm font-medium">
           <Lock className="size-3.5 text-muted-foreground" />
           {boardLabel(profile.board)}
@@ -77,8 +77,8 @@ export default function Dashboard() {
       </div>
 
       {!isPro && !isExpired && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card px-6 py-4 text-sm">
-          <span className="text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card px-4 py-4 text-sm sm:px-6">
+          <span className="min-w-0 text-muted-foreground">
             <strong className="font-semibold text-foreground">Free plan:</strong> Chapter {FREE_TRIAL_CHAPTER} is open as a trial. Upgrade to unlock every
             chapter, all past papers and video explanations.
           </span>
@@ -92,7 +92,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
         <KpiCard
           icon={ListChecks}
           label="Questions solved"
@@ -119,31 +119,31 @@ export default function Dashboard() {
           value={bookmarkCount}
           sub={bookmarkCount === 0 ? "Save tricky questions to revisit" : "Questions saved"}
         />
-
-        {empty ? (
-          <EmptyState
-            className="md:col-span-2 lg:col-span-4"
-            icon={Rocket}
-            title="Start your first practice session"
-            action={{ to: "/practice", label: "Start practicing" }}
-          >
-            Answer a few questions and this page will fill with your accuracy, chapter mastery,
-            weekly activity and a revision plan built around your weak spots.
-          </EmptyState>
-        ) : (
-          <>
-            <div className="md:col-span-2 lg:row-span-2">
-              <ChapterMastery chapters={stats.byTopic} />
-            </div>
-            <div className="md:col-span-1 lg:col-span-2">
-              <QuickActions missedCount={stats.missedCount} bookmarkCount={bookmarkCount} />
-            </div>
-            <div className="md:col-span-1 lg:col-span-2">
-              <WeekActivity week={stats.week} total={stats.weekCount} />
-            </div>
-          </>
-        )}
       </div>
+
+      {empty ? (
+        <EmptyState
+          icon={Rocket}
+          title="Start your first practice session"
+          action={{ to: "/practice", label: "Start practicing" }}
+        >
+          Answer a few questions and this page will fill with your accuracy, chapter mastery,
+          weekly activity and a revision plan built around your weak spots.
+        </EmptyState>
+      ) : (
+        // grid-cols-1 matters: without it a long chapter name can stretch the column wider than the phone screen
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div className="min-w-0 md:col-span-2 lg:row-span-2">
+            <ChapterMastery chapters={stats.byTopic} />
+          </div>
+          <div className="min-w-0 md:col-span-1 lg:col-span-2">
+            <QuickActions missedCount={stats.missedCount} bookmarkCount={bookmarkCount} />
+          </div>
+          <div className="min-w-0 md:col-span-1 lg:col-span-2">
+            <WeekActivity week={stats.week} total={stats.weekCount} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -94,6 +94,14 @@
   }
   html {
     scroll-behavior: smooth;
+    max-width: 100%;
+    overflow-x: hidden; /* nothing can make the page wider than the screen */
+  }
+  body,
+  #root {
+    max-width: 100%;
+    /* clip (unlike hidden) does not break sticky headers; older browsers simply ignore it */
+    overflow-x: clip;
   }
   body {
     background-color: var(--background);

@@ -13,7 +13,7 @@ import Card from "../Card";
 
 function Action({ to, icon: Icon, title, sub, disabled, primary }) {
   const classes = cx(
-    "flex items-center gap-3 rounded-xl border p-3 text-left transition",
+    "flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition",
     primary
       ? "border-primary/40 bg-primary/5 hover:border-primary"
       : "border-border/60 bg-background hover:border-foreground/25 hover:bg-muted/50",
@@ -53,9 +53,9 @@ function Action({ to, icon: Icon, title, sub, disabled, primary }) {
 
 export default function QuickActions({ missedCount, bookmarkCount }) {
   return (
-    <Card>
+    <Card className="min-w-0 p-4 sm:p-6">
       <h2 className="font-semibold tracking-tight">Quick actions</h2>
-      <div className="mt-5 grid gap-3">
+      <div className="mt-5 grid min-w-0 grid-cols-1 gap-3">
         <Action
           primary={missedCount > 0}
           to="/practice/session?mode=wrong"
@@ -74,7 +74,7 @@ export default function QuickActions({ missedCount, bookmarkCount }) {
           title="Review bookmarks"
           sub={`${bookmarkCount} saved ${bookmarkCount === 1 ? "question" : "questions"}`}
         />
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <Action to="/practice" icon={BookOpenCheck} title="New practice" sub="By chapter or past paper" />
           <Action to="/history" icon={HistoryIcon} title="History" sub="Your recent attempts" />
         </div>
