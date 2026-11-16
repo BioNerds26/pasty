@@ -1,6 +1,7 @@
 import { Route, Routes, useLocation } from "react-router-dom";
 
 import Footer from "./components/Footer";
+import MobileBottomNav from "./components/MobileBottomNav";
 import Navbar from "./components/Navbar";
 import PlanBanner from "./components/PlanBanner";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
@@ -32,7 +33,7 @@ export default function App() {
     <div className="flex min-h-screen flex-col">
       <Navbar />
       <PlanBanner />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8 print:max-w-none print:p-0">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-8 sm:px-6 md:pb-8 lg:px-8 print:max-w-none print:p-0">
         <Routes>
           <Route path="/" element={<Home />} />
 
@@ -64,6 +65,7 @@ export default function App() {
         </Routes>
       </main>
       {pathname === "/" && <Footer />}
+      <MobileBottomNav />
     </div>
   );
 }

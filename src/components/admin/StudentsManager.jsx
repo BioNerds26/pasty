@@ -1,13 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
-import { LoaderCircle, MessageCircle, Search } from "lucide-react";
+import { Check, FileText, LoaderCircle, MessageCircle, RotateCcw, Search } from "lucide-react";
 
 import { inputClass } from "../AuthLayout";
 import Card from "../Card";
+import Skeleton from "../Skeleton";
 import Toast, { useToast } from "../Toast";
 import { PLANS, formatDate, planOf, waDigits } from "../../lib/plan";
 import { BOARDS, boardLabel } from "../../lib/practice";
 import { supabase } from "../../lib/supabase";
 import { cx } from "../../lib/utils";
+import {
+  buildWeeklyReport,
+  fetchSent,
+  fetchWeeklyStats,
+  rangeLabel,
+  unmarkSent,
+} from "../../lib/weeklyReport";
+import WeeklyReportModal from "./WeeklyReportModal";
 
 const LIMIT = 1000;
 const COLUMNS =
@@ -33,6 +42,26 @@ function daysLeft(date) {
   return days <= 1 ? "1 day left" : `${days} days left`;
 }
 
+// "Last 7 Days" badge: green with activity, amber for a thin week, red for none
+function WeekBadge({ report }) {
+  if (report.solved === 0) {
+    return (
+      <span className="inline-flex rounded-full bg-red-500/15 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-300">
+        0 Qs · Inactive
+      </span>
+    );
+  }
+  const tone =
+    report.accuracy >= 70
+      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+      : "bg-amber-500/15 text-amber-700 dark:text-amber-300";
+  return (
+    <span className={cx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", tone)}>
+      {report.solved} Qs · {report.accuracy}%
+    </span>
+  );
+}
+
 function Phone({ value }) {
   const digits = waDigits(value);
   if (!digits) return <span className="text-muted-foreground">—</span>;
@@ -55,6 +84,12 @@ export default function StudentsManager() {
   const [board, setBoard] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(null); // { id, action } while a button is working
+  const [weekly, setWeekly] = useState(null); // { from, to, weekStart, byStudent } once loaded
+  const [weeklyError, setWeeklyError] = useState("");
+  const [sent, setSent] = useState(new Map()); // students already sent this week
+  const [topicById, setTopicById] = useState(new Map());
+  const [sentFilter, setSentFilter] = useState("");
+  const [reportOf, setReportOf] = useState(null); // student whose report pop-up is open
   const { toast, show, dismiss } = useToast();
 
   useEffect(() => {
@@ -74,6 +109,59 @@ export default function StudentsManager() {
       cancelled = true;
     };
   }, []);
+
+  // Last-7-days numbers, the "sent this week" ticks and chapter names for the weekly reports
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [stats, topics] = await Promise.all([
+          fetchWeeklyStats(),
+          supabase.from("topics").select("id, board, chapter_number, title"),
+        ]);
+        if (topics.error) throw topics.error;
+        const done = await fetchSent(stats.weekStart);
+        if (cancelled) return;
+        setTopicById(new Map(topics.data.map((t) => [t.id, t])));
+        setSent(done);
+        setWeekly(stats);
+      } catch (e) {
+        if (!cancelled) {
+          setWeeklyError(
+            /admin_weekly_stats|weekly_reports_log|schema cache|does not exist/i.test(e.message || "")
+              ? "The weekly report tools are not set up yet. Run supabase/weekly-reports-manual.sql in the Supabase SQL Editor, then refresh."
+              : `Could not load last-7-days activity: ${e.message}`
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Everything the table and pop-up need for one student's week
+  const reports = useMemo(() => {
+    const map = new Map();
+    if (!weekly || !rows) return map;
+    for (const s of rows) map.set(s.id, buildWeeklyReport(s, weekly.byStudent.get(s.id), topicById));
+    return map;
+  }, [rows, weekly, topicById]);
+
+  const period = weekly ? { from: weekly.from, to: weekly.to, weekStart: weekly.weekStart, label: rangeLabel(weekly.from, weekly.to) } : null;
+
+  async function undoSent(student) {
+    try {
+      await unmarkSent(student.id, weekly.weekStart);
+      setSent((m) => {
+        const next = new Map(m);
+        next.delete(student.id);
+        return next;
+      });
+    } catch (e) {
+      show(`Could not undo: ${e.message}`, "error");
+    }
+  }
 
   // Runs one of the four buttons: add days, or set Free
   async function change(student, action) {
@@ -104,12 +192,15 @@ export default function StudentsManager() {
     return (rows ?? []).filter((s) => {
       if (board && s.board !== board) return false;
       if (status && planOf(s).state !== status) return false;
+      if (sentFilter === "sent" && !sent.has(s.id)) return false;
+      if (sentFilter === "todo" && sent.has(s.id)) return false;
+      if (sentFilter === "inactive" && reports.get(s.id)?.solved !== 0) return false;
       if (!needle) return true;
       return [s.full_name, s.username, s.school, s.phone, s.parent_phone]
         .filter(Boolean)
         .some((v) => v.toLowerCase().includes(needle));
     });
-  }, [rows, search, board, status]);
+  }, [rows, search, board, status, sentFilter, sent, reports]);
 
   const proCount = (rows ?? []).filter((s) => planOf(s).active).length;
 
@@ -155,8 +246,19 @@ export default function StudentsManager() {
           <option value="free">Free</option>
           <option value="expired">Expired</option>
         </select>
+        <select aria-label="Filter by weekly report" value={sentFilter} onChange={(e) => setSentFilter(e.target.value)} className={cx(inputClass, "w-auto")}>
+          <option value="">All weekly reports</option>
+          <option value="todo">Not sent this week</option>
+          <option value="sent">Sent this week</option>
+          <option value="inactive">Inactive (0 Qs)</option>
+        </select>
       </div>
 
+      {weeklyError && (
+        <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          {weeklyError}
+        </p>
+      )}
       {error && (
         <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           {error}
@@ -165,10 +267,10 @@ export default function StudentsManager() {
 
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[64rem] text-left text-sm">
+          <table className="w-full min-w-[78rem] text-left text-sm">
             <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
-                {["Student", "Board", "Year", "School", "WhatsApp", "Parent WhatsApp", "Current plan", "Change plan"].map((h) => (
+                {["Student", "Board", "Year", "School", "WhatsApp", "Parent WhatsApp", "Last 7 Days", "Current plan", "Change plan"].map((h) => (
                   <th key={h || "actions"} className="px-4 py-3 font-medium">
                     {h}
                   </th>
@@ -178,7 +280,7 @@ export default function StudentsManager() {
             <tbody className="divide-y divide-border">
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
                     No students match.
                   </td>
                 </tr>
@@ -204,6 +306,53 @@ export default function StudentsManager() {
                     <td className="px-4 py-3">{s.school || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3"><Phone value={s.phone} /></td>
                     <td className="whitespace-nowrap px-4 py-3"><Phone value={s.parent_phone} /></td>
+                    <td className="px-4 py-3">
+                      {(() => {
+                        const r = reports.get(s.id);
+                        if (!r) {
+                          return weeklyError ? (
+                            <span className="text-muted-foreground">—</span>
+                          ) : (
+                            <div className="space-y-2">
+                              <Skeleton className="h-6 w-28 rounded-full" />
+                              <Skeleton className="h-8 w-36 rounded-lg" />
+                            </div>
+                          );
+                        }
+                        const done = sent.get(s.id);
+                        return (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <WeekBadge report={r} />
+                              <span className="text-xs text-muted-foreground">{r.activeDays}/7 days</span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setReportOf(s)}
+                                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary/40 bg-accent px-2.5 text-xs font-semibold text-accent-foreground transition hover:border-primary"
+                              >
+                                <FileText className="size-3.5" /> Send Weekly Report
+                              </button>
+                              {done && (
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                  <Check className="size-3.5" strokeWidth={3} /> Sent This Week
+                                  <button
+                                    type="button"
+                                    onClick={() => undoSent(s)}
+                                    title="Undo: mark as not sent"
+                                    aria-label={`Mark ${s.full_name} as not sent`}
+                                    className="ml-0.5 inline-flex size-5 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                                  >
+                                    <RotateCcw className="size-3" />
+                                  </button>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className={cx("rounded-full px-2.5 py-1 text-xs font-semibold", STATUS_STYLE[plan.state])}>
                         {plan.state === "pro" ? "Pro" : plan.state === "expired" ? "Expired" : "Free"}
@@ -251,6 +400,15 @@ export default function StudentsManager() {
           </table>
         </div>
       </Card>
+      <WeeklyReportModal
+        student={reportOf}
+        report={reportOf ? reports.get(reportOf.id) : null}
+        period={period}
+        sent={reportOf ? sent.get(reportOf.id) : null}
+        onClose={() => setReportOf(null)}
+        onSent={(id) => setSent((m) => new Map(m).set(id, { student_id: id, status: "sent", sent_at: new Date().toISOString() }))}
+        onToast={show}
+      />
       <Toast toast={toast} onClose={dismiss} />
     </section>
   );

@@ -323,7 +323,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
           </div>
 
           {/* stays in reach of the thumb on phones */}
-          <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card/95 p-3 shadow-sm backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
+          <div className="sticky bottom-20 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card/95 p-3 shadow-sm backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
             <button
               type="button"
               disabled={!canStart}

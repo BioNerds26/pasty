@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import {
   Bookmark,
   BookOpenCheck,
@@ -9,11 +9,9 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
-  Menu,
   ShieldCheck,
   Sparkles,
   User,
-  X,
 } from "lucide-react";
 
 import { useAuth } from "../lib/auth";
@@ -40,7 +38,8 @@ function getInitials(name) {
 }
 
 function UserMenu({ user, profile, onSignOut }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isPro, isExpired } = useAuth();
+  const { openUpgrade } = useUpgrade();
   const plan = planOf(profile);
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -105,6 +104,18 @@ function UserMenu({ user, profile, onSignOut }) {
               <ShieldCheck className="size-4" /> Admin panel
             </Link>
           )}
+          {!isPro && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                openUpgrade();
+              }}
+              className={itemClass}
+            >
+              <Sparkles className="size-4 text-primary" /> {isExpired ? "Renew Pro" : "Upgrade to Pro"}
+            </button>
+          )}
           <Link to="/bookmarks" className={itemClass}>
             <Bookmark className="size-4" /> Bookmarks
           </Link>
@@ -134,11 +145,6 @@ function UserMenu({ user, profile, onSignOut }) {
 export default function Navbar() {
   const { user, profile, loading, signOut, isPro, isExpired } = useAuth();
   const { openUpgrade } = useUpgrade();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const { pathname } = useLocation();
-
-  // Close the mobile menu whenever the page changes
-  useEffect(() => setMobileOpen(false), [pathname]);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl print:hidden">
@@ -170,7 +176,7 @@ export default function Navbar() {
           ))}
         </nav>
 
-        {/* Right: theme, auth, mobile menu button */}
+        {/* Right: theme, upgrade, avatar. On phones the tabs live in the bottom bar. */}
         <div className="flex items-center gap-1.5 justify-self-end">
           <ThemeToggle />
 
@@ -178,11 +184,10 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => openUpgrade()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/60 bg-transparent px-3.5 text-sm font-medium transition hover:bg-muted"
+              className="hidden h-9 items-center gap-1.5 rounded-full border border-border/60 bg-transparent px-3.5 text-sm font-medium transition hover:bg-muted md:inline-flex"
             >
               <Sparkles className="size-4 text-primary" />
-              <span className="hidden sm:inline">{isExpired ? "Renew Pro" : "Upgrade to Pro"}</span>
-              <span className="sm:hidden">{isExpired ? "Renew" : "Pro"}</span>
+              {isExpired ? "Renew Pro" : "Upgrade to Pro"}
             </button>
           )}
 
@@ -198,39 +203,8 @@ export default function Navbar() {
               </Link>
             ))}
 
-          <button
-            type="button"
-            onClick={() => setMobileOpen((o) => !o)}
-            aria-label="Toggle navigation menu"
-            className="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
-          >
-            {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-          </button>
         </div>
       </div>
-
-      {/* Mobile navigation panel */}
-      {mobileOpen && (
-        <nav className="mx-auto flex max-w-7xl flex-col gap-1 border-t border-border/60 px-4 py-3 md:hidden">
-          {NAV_LINKS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                cx(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium",
-                  isActive
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )
-              }
-            >
-              <Icon className="size-4" />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-      )}
     </header>
   );
 }
