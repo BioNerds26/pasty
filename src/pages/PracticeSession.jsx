@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import Modal from "../components/Modal";
+import QuestionSkeleton from "../components/QuestionSkeleton";
 import QuestionCard from "../components/QuestionCard";
 import UpgradeModal from "../components/UpgradeModal";
 import { latestMissedIds } from "../lib/analytics";
@@ -348,8 +349,8 @@ export default function PracticeSession() {
   if (!board) {
     return (
       <>
-        {header}
-        <p className="py-16 text-center text-sm text-muted-foreground">Loading questions…</p>
+        <div className="mx-auto max-w-3xl">{header}</div>
+        <QuestionSkeleton />
       </>
     );
   }
@@ -399,8 +400,8 @@ export default function PracticeSession() {
   if (questions === null) {
     return (
       <>
-        {header}
-        <p className="py-16 text-center text-sm text-muted-foreground">Loading questions…</p>
+        <div className="mx-auto max-w-3xl">{header}</div>
+        <QuestionSkeleton />
       </>
     );
   }

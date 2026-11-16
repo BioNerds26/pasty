@@ -6,7 +6,6 @@ import {
   History as HistoryIcon,
   CalendarCheck,
   CreditCard,
-  Dna,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -22,6 +21,7 @@ import { planOf } from "../lib/plan";
 import { boardLabel } from "../lib/practice";
 import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
+import BrandLogo from "./BrandLogo";
 import ThemeToggle from "./ThemeToggle";
 
 const NAV_LINKS = [
@@ -29,19 +29,6 @@ const NAV_LINKS = [
   { to: "/practice", label: "Practice", icon: BookOpenCheck },
   { to: "/revision", label: "Revision", icon: CalendarCheck },
 ];
-
-// The Pasty logo (put your file at public/logo.png). If it is missing, the old icon shows instead.
-function BrandLogo() {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return (
-      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Dna className="size-[18px]" strokeWidth={2.25} />
-      </span>
-    );
-  }
-  return <img src="/logo.png" alt="Pasty Logo" className="h-8 w-auto" onError={() => setFailed(true)} />;
-}
 
 function getInitials(name) {
   return name

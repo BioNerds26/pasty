@@ -1,6 +1,6 @@
-import { ArrowRight } from "lucide-react";
-import { Link, Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 
+import Footer from "./components/Footer";
 import Navbar from "./components/Navbar";
 import PlanBanner from "./components/PlanBanner";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
@@ -9,35 +9,13 @@ import Billing from "./pages/Billing";
 import Bookmarks from "./pages/Bookmarks";
 import Dashboard from "./pages/Dashboard";
 import History from "./pages/History";
+import Home from "./pages/Home";
 import Login from "./pages/Login";
 import ParentReport from "./pages/ParentReport";
 import PracticeSession from "./pages/PracticeSession";
 import PracticeSetup from "./pages/PracticeSetup";
 import Revision from "./pages/Revision";
 import Signup from "./pages/Signup";
-
-function Home() {
-  return (
-    <section className="flex flex-col items-center py-24 text-center">
-      <span className="mb-4 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
-        Cambridge 0610 · Edexcel 4BI1
-      </span>
-      <h1 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">
-        Master IGCSE Biology, one question at a time.
-      </h1>
-      <p className="mt-4 max-w-xl text-muted-foreground">
-        Classified questions, past papers, video explanations, and a revision
-        plan built around your weak spots.
-      </p>
-      <Link
-        to="/practice"
-        className="mt-8 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
-      >
-        Start practicing <ArrowRight className="size-4" />
-      </Link>
-    </section>
-  );
-}
 
 function Placeholder({ title }) {
   return (
@@ -49,6 +27,7 @@ function Placeholder({ title }) {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
@@ -84,6 +63,7 @@ export default function App() {
           <Route path="*" element={<Placeholder title="Page not found" />} />
         </Routes>
       </main>
+      {pathname === "/" && <Footer />}
     </div>
   );
 }

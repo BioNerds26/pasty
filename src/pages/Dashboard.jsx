@@ -3,6 +3,7 @@ import { Bookmark, FileText, Flame, ListChecks, Lock, Rocket, Sparkles, Target }
 
 import Card from "../components/Card";
 import ChapterMastery from "../components/dashboard/ChapterMastery";
+import DashboardSkeleton from "../components/dashboard/DashboardSkeleton";
 import KpiCard from "../components/dashboard/KpiCard";
 import QuickActions from "../components/dashboard/QuickActions";
 import WeekActivity from "../components/dashboard/WeekActivity";
@@ -26,7 +27,7 @@ export default function Dashboard() {
   const { loading, error, data } = useStudentStats();
 
   if (profileLoading || loading) {
-    return <p className="py-24 text-center text-sm text-muted-foreground">Loading your dashboard…</p>;
+    return <DashboardSkeleton />;
   }
   if (!profile) {
     return (
