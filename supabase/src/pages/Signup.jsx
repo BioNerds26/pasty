@@ -1,0 +1,345 @@
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Check, Eye, EyeOff, LoaderCircle, Lock, TriangleAlert } from "lucide-react";
+
+import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayout";
+import { migrateGuestAnswers, readGuest } from "../lib/guest";
+import { BOARDS } from "../lib/practice";
+import { supabase } from "../lib/supabase";
+import { cx } from "../lib/utils";
+import {
+  isValidPhone,
+  isValidUsername,
+  normalizePhone,
+  normalizeUsername,
+  usernameToEmail,
+} from "../lib/username";
+
+const YEARS = ["Year 9", "Year 10", "Year 11", "Year 12", "Other"];
+
+// Referral codes are letters and digits only, stored in lower case
+const cleanReferral = (v = "") => v.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 30);
+
+export default function Signup() {
+  const [params] = useSearchParams();
+  const [form, setForm] = useState(() => ({
+    // a visitor who just tried the free practice already told us their syllabus
+    board: readGuest()?.board ?? "",
+    fullName: "",
+    schoolYear: "",
+    school: "",
+    phone: "",
+    parentPhone: "",
+    username: "",
+    password: "",
+    referral: cleanReferral(params.get("ref") ?? ""), // an invite link can carry the code: /signup?ref=khaled1626
+  }));
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [needsActivation, setNeedsActivation] = useState(false);
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setError("");
+
+    const username = normalizeUsername(form.username);
+
+    if (!BOARDS.some((b) => b.value === form.board)) {
+      setError("Choose your exam board: Cambridge IGCSE 0610 or Edexcel IGCSE 4BI1.");
+      return;
+    }
+    if (!isValidUsername(username)) {
+      setError("Username must be 3 to 20 characters: letters, numbers, dot or underscore.");
+      return;
+    }
+    if (!isValidPhone(form.phone)) {
+      setError("Enter a valid WhatsApp number with country code, e.g. +201001234567.");
+      return;
+    }
+    if (!isValidPhone(form.parentPhone)) {
+      setError("Enter a valid parent WhatsApp number with country code, e.g. +201001234567.");
+      return;
+    }
+    if (form.password.length < 8) {
+      setError("Your password needs at least 8 characters.");
+      return;
+    }
+
+    setSubmitting(true);
+    const { data, error } = await supabase.auth.signUp({
+      email: usernameToEmail(username),
+      password: form.password,
+      options: {
+        data: {
+          board: form.board,
+          full_name: form.fullName.trim(),
+          username,
+          phone: normalizePhone(form.phone),
+          parent_phone: normalizePhone(form.parentPhone),
+          school: form.school.trim(),
+          school_year: form.schoolYear,
+          referred_by: cleanReferral(form.referral),
+        },
+      },
+    });
+
+    if (error) {
+      setSubmitting(false);
+      if (/already registered|already been registered/i.test(error.message)) {
+        setError("That username is already taken. Try another one.");
+      } else {
+        setError(error.message);
+      }
+      return;
+    }
+
+    // Supabase returns a user with no identities when the email already exists
+    if (data.user && data.user.identities?.length === 0) {
+      setSubmitting(false);
+      setError("That username is already taken. Try another one.");
+      return;
+    }
+
+    // Free practice they did before signing up: copy those answers into the new account (never blocks signup)
+    if (data.session && data.user) {
+      try {
+        await migrateGuestAnswers(data.user.id, form.board);
+      } catch {
+        /* the account is what matters */
+      }
+    }
+    setSubmitting(false);
+
+    // No session means "Confirm email" is still ON in Supabase
+    if (!data.session) setNeedsActivation(true);
+    // Otherwise the session starts and GuestRoute sends them on (new students land on /welcome-challenge)
+  }
+
+  if (needsActivation) {
+    return (
+      <AuthLayout
+        title="Almost there"
+        subtitle="Your account was created but can't sign in yet."
+        footer={
+          <Link to="/login" className="font-medium text-primary hover:underline">
+            Go to log in
+          </Link>
+        }
+      >
+        <div className="flex gap-3 rounded-xl bg-accent p-4 text-sm text-accent-foreground">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+          <p>
+            Site owner: in Supabase, open Authentication, then Providers, then Email, and
+            turn off <strong>Confirm email</strong>. Since students sign up with a
+            username, no confirmation email can be sent.
+          </p>
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout
+      title="Create your account"
+      subtitle="Start practicing IGCSE and O-Level Biology."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link to="/login" className="font-medium text-primary hover:underline">
+            Log in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} className="space-y-4">
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Exam board</legend>
+          <div role="radiogroup" aria-label="Exam board" className="grid gap-3">
+            {BOARDS.map((b) => {
+              const selected = form.board === b.value;
+              return (
+                <button
+                  key={b.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setForm((f) => ({ ...f, board: b.value }))}
+                  className={cx(
+                    "flex items-center gap-3 rounded-xl border p-4 text-left transition",
+                    selected
+                      ? "border-primary bg-accent ring-2 ring-primary/25"
+                      : "border-border bg-background hover:border-primary/60"
+                  )}
+                >
+                  <span
+                    className={cx(
+                      "flex size-6 shrink-0 items-center justify-center rounded-full border",
+                      selected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border text-transparent"
+                    )}
+                  >
+                    <Check className="size-3.5" strokeWidth={3} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{b.label}</span>
+                    <span className="block text-xs text-muted-foreground">{b.blurb}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <Lock className="mt-0.5 size-3.5 shrink-0" />
+            Pick the board you sit. You will only see this board's content, and it can't be changed
+            later.
+          </p>
+        </fieldset>
+
+        <Field label="Full name" id="fullName">
+          <input
+            id="fullName"
+            type="text"
+            autoComplete="name"
+            required
+            value={form.fullName}
+            onChange={set("fullName")}
+            placeholder="Your full name"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Year" id="schoolYear">
+          <select
+            id="schoolYear"
+            required
+            value={form.schoolYear}
+            onChange={set("schoolYear")}
+            className={inputClass}
+          >
+            <option value="" disabled>
+              Select your year
+            </option>
+            {YEARS.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="School" id="school">
+          <input
+            id="school"
+            type="text"
+            required
+            value={form.school}
+            onChange={set("school")}
+            placeholder="Your school name"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Your WhatsApp number" id="phone" hint="Include the country code, e.g. +201001234567">
+          <input
+            id="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            required
+            value={form.phone}
+            onChange={set("phone")}
+            placeholder="+20 100 123 4567"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Parent's WhatsApp number" id="parentPhone">
+          <input
+            id="parentPhone"
+            type="tel"
+            inputMode="tel"
+            required
+            value={form.parentPhone}
+            onChange={set("parentPhone")}
+            placeholder="+20 100 123 4567"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Username" id="username" hint="3 to 20 characters: letters, numbers, dot or underscore.">
+          <input
+            id="username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            required
+            value={form.username}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, username: normalizeUsername(e.target.value) }))
+            }
+            placeholder="your.username"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Password" id="password" hint="At least 8 characters.">
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              value={form.password}
+              onChange={set("password")}
+              placeholder="Create a password"
+              className={`${inputClass} pr-11`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((s) => !s)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
+        </Field>
+
+        <Field
+          label="Referral Code (كود الدعوة - اختياري)"
+          id="referral"
+          hint="Got a code from a friend? Enter it so you both get a discount."
+        >
+          <input
+            id="referral"
+            type="text"
+            dir="ltr"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            value={form.referral}
+            onChange={(e) => setForm((f) => ({ ...f, referral: cleanReferral(e.target.value) }))}
+            placeholder="khaled1626"
+            className={inputClass}
+          />
+        </Field>
+
+        <FormError message={error} />
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
+        >
+          {submitting && <LoaderCircle className="size-4 animate-spin" />}
+          Create account
+        </button>
+      </form>
+    </AuthLayout>
+  );
+}
