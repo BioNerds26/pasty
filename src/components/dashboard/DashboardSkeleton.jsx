@@ -17,12 +17,12 @@ export default function DashboardSkeleton() {
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
+      <div className="grid w-full min-w-0 grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <Card key={i} className="flex min-w-0 flex-col justify-between gap-3 p-4 sm:gap-5 sm:p-6">
+          <Card key={i} className="flex min-w-0 flex-col justify-between gap-3 p-3.5 sm:gap-4 sm:p-5">
             <div className="flex items-center justify-between">
               <Skeleton className="h-4 w-24" />
-              <Skeleton className="size-9" />
+              <Skeleton className="size-8" />
             </div>
             <div className="space-y-2">
               <Skeleton className="h-8 w-16 sm:h-9 sm:w-20" />

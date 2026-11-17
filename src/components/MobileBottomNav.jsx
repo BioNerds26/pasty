@@ -1,5 +1,5 @@
 import { Bookmark, BookOpenCheck, CalendarCheck, LayoutDashboard } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 import { useAuth } from "../lib/auth";
 import { cx } from "../lib/utils";
@@ -11,16 +11,13 @@ const TABS = [
   { to: "/bookmarks", label: "Bookmarks", icon: Bookmark },
 ];
 
-// Pages where the bar would get in the way: the landing page, a running practice session
-// (it has its own Previous / Next buttons, and the diagrams need the full screen) and the printable parent report.
-export const hidesBottomNav = (pathname) =>
-  pathname === "/" || pathname.startsWith("/practice/session") || pathname.startsWith("/report");
 
-// App-style tab bar for phones. Hidden from tablets up, where the top navigation is used.
+// App-style tab bar for phones, on every page a logged-in student can open (practice sessions included).
+// Hidden from tablets up, where the top navigation is used. The page keeps pb-24 free beneath its content
+// so this bar never covers a Next, Submit or Finish button.
 export default function MobileBottomNav() {
   const { user } = useAuth();
-  const { pathname } = useLocation();
-  if (!user || hidesBottomNav(pathname)) return null;
+  if (!user) return null;
 
   return (
     <nav

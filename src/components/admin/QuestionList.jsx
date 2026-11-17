@@ -18,6 +18,8 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
   const [query, setQuery] = useState("");
   const [board, setBoard] = useState("");
   const [paper, setPaper] = useState("");
+  const [chapter, setChapter] = useState(""); // topic id
+  const [topics, setTopics] = useState([]);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
@@ -28,6 +30,15 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
     return () => clearTimeout(timer);
   }, [search]);
 
+  // Chapters for the filter (the admin can read both boards)
+  useEffect(() => {
+    supabase
+      .from("topics")
+      .select("id, board, chapter_number, title")
+      .order("chapter_number")
+      .then(({ data }) => setTopics(data ?? []));
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     let q = supabase
@@ -37,6 +48,7 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
       .limit(LIMIT);
     if (board) q = q.eq("board", board);
     if (paper) q = q.eq("paper", paper);
+    if (chapter) q = q.eq("topic_id", Number(chapter));
     if (query) q = q.ilike("stem", `%${likeSafe(query)}%`);
     q.then(({ data, error: dbError }) => {
       if (cancelled) return;
@@ -49,7 +61,7 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
     return () => {
       cancelled = true;
     };
-  }, [board, paper, query, refreshKey]);
+  }, [board, paper, chapter, query, refreshKey]);
 
   async function remove(q) {
     const ok = window.confirm(
@@ -65,6 +77,7 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
   }
 
   const paperOptions = board ? configFor(board).papers : BOARDS.flatMap((b) => b.papers);
+  const chapterOptions = topics.filter((t) => !board || t.board === board);
 
   return (
     <section className="space-y-4">
@@ -91,6 +104,7 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
           onChange={(e) => {
             setBoard(e.target.value);
             setPaper("");
+            setChapter("");
           }}
           className={cx(inputClass, "w-auto")}
         >
@@ -111,6 +125,20 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
           {paperOptions.map((p) => (
             <option key={p.value} value={p.value}>
               {p.short}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter by chapter"
+          value={chapter}
+          onChange={(e) => setChapter(e.target.value)}
+          className={cx(inputClass, "w-auto max-w-full")}
+        >
+          <option value="">All chapters</option>
+          {chapterOptions.map((t) => (
+            <option key={t.id} value={t.id}>
+              {board ? "" : `${configFor(t.board).short} · `}
+              {t.chapter_number}. {t.title}
             </option>
           ))}
         </select>

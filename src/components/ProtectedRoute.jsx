@@ -30,12 +30,9 @@ export function AdminRoute() {
 // Wrap /login and /signup. Already logged in -> go to the app.
 export function GuestRoute() {
   const { user, loading } = useAuth();
-  const location = useLocation();
 
   if (loading) return <FullPageMessage>Loading…</FullPageMessage>;
-  if (user) {
-    const target = location.state?.from?.pathname || "/dashboard";
-    return <Navigate to={target} replace />;
-  }
+  // Always land on the dashboard first (never straight into a practice session)
+  if (user) return <Navigate to="/dashboard" replace />;
   return <Outlet />;
 }

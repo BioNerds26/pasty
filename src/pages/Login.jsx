@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, LoaderCircle, MessageCircle } from "lucide-react";
 
 import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayout";
@@ -14,8 +14,6 @@ function friendlyError(message = "") {
 
 export default function Login() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = location.state?.from?.pathname || "/dashboard";
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -48,7 +46,7 @@ export default function Login() {
       setError(friendlyError(error.message));
       return;
     }
-    navigate(from, { replace: true });
+    navigate("/dashboard", { replace: true }); // always the main page first, never straight into practice
   }
 
   return (

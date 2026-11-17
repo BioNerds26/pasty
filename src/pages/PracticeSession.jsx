@@ -14,6 +14,7 @@ import Modal from "../components/Modal";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import QuestionCard from "../components/QuestionCard";
 import UpgradeModal from "../components/UpgradeModal";
+import { clearActiveSession, readActiveSession, saveActiveSession } from "../lib/activeSession";
 import { latestMissedIds } from "../lib/analytics";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
@@ -30,6 +31,8 @@ const CHIP_TONES = {
   answered: "border-primary bg-accent text-accent-foreground",
 };
 
+const ignoreWide = () => {}; // vertical layout: each question widens itself, the page does not
+
 function Message({ children }) {
   return (
     <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
@@ -40,7 +43,9 @@ function Message({ children }) {
 
 export default function PracticeSession() {
   const [params] = useSearchParams();
-  const { user, board, isPro } = useAuth(); // board = the student's locked exam board
+  const { user, board, isPro, profile } = useAuth(); // board = the student's locked exam board
+  const vertical = profile?.practice_layout === "vertical"; // all questions in one scrolling page
+  const resume = params.get("resume") === "1"; // "Continue Practicing" from the dashboard
 
   const mode = params.get("mode") || "classified";
   // One or more chapters: ?topics=1,5 (or the older ?topic=5)
@@ -71,6 +76,8 @@ export default function PracticeSession() {
   const [chapters, setChapters] = useState(null); // the chosen chapters: [{ title, chapter_number }]
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [wide, setWide] = useState(false); // the side video is open: use the full page width
+  const [resumeTitle, setResumeTitle] = useState(null); // title of a resumed session
+  const [resumeMissing, setResumeMissing] = useState(false);
 
   // Answers live here (not inside each question) so they survive moving between questions
   const [drafts, setDrafts] = useState({});
@@ -89,6 +96,7 @@ export default function PracticeSession() {
   const [examElapsed, setExamElapsed] = useState(0);
   const [examError, setExamError] = useState("");
   const startRef = useRef(null);
+  const endedRef = useRef(false); // the student finished this session: never save it as "unfinished" again
 
   // Load the questions for the chosen filters
   const paramKey = params.toString();
@@ -105,9 +113,42 @@ export default function PracticeSession() {
     setConfirmOpen(false);
     setExamError("");
     setExamElapsed(0);
+    setResumeTitle(null);
+    setResumeMissing(false);
+    endedRef.current = false;
     startRef.current = null;
 
     async function load() {
+      // Pick up where the student left off: the same questions, position and answers
+      if (resume) {
+        const saved = readActiveSession(user?.id, board);
+        if (!saved) {
+          setResumeMissing(true);
+          return setQuestions([]);
+        }
+        const { data, error } = await supabase
+          .from("questions")
+          .select("*")
+          .eq("board", board)
+          .in("id", saved.questionIds);
+        if (cancelled) return;
+        if (error) return setError(true);
+        const byId = new Map(data.map((q) => [q.id, q]));
+        const ordered = saved.questionIds.map((id) => byId.get(id)).filter(Boolean); // deleted questions drop out
+        if (ordered.length === 0) {
+          clearActiveSession(user?.id);
+          setResumeMissing(true);
+          return setQuestions([]);
+        }
+        const keep = new Set(ordered.map((q) => q.id));
+        const only = (obj) => Object.fromEntries(Object.entries(obj).filter(([id]) => keep.has(id)));
+        setResults(only(saved.answers));
+        setDrafts(only(saved.drafts));
+        setIndex(Math.min(Math.max(saved.currentIndex, 0), ordered.length - 1));
+        setResumeTitle(saved.sessionTitle);
+        return setQuestions(ordered);
+      }
+
       if (mode === "bookmarks") {
         const { data, error } = await supabase
           .from("bookmarks")
@@ -215,10 +256,30 @@ export default function PracticeSession() {
       .then(({ data }) => setBookmarks(new Set((data ?? []).map((b) => b.question_id))));
   }, [userId]);
 
-  // Jump to the top whenever the question changes
+  // Jump to the top whenever the question changes (one question per page) or the session ends
+  useEffect(() => {
+    if (!vertical) window.scrollTo({ top: 0 });
+  }, [index, vertical]);
   useEffect(() => {
     window.scrollTo({ top: 0 });
-  }, [index, finished, submitted]);
+  }, [finished, submitted]);
+
+  // Vertical layout: bring a question into view
+  const scrollToQuestion = useCallback((i) => {
+    setIndex(i);
+    document.getElementById(`question-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+  // ...and after resuming, return to where the student was
+  const resumedAt = useRef(null);
+  useEffect(() => {
+    if (resumeTitle !== null && vertical && questions?.length) resumedAt.current = index;
+    if (resumedAt.current && questions?.length) {
+      const target = resumedAt.current;
+      resumedAt.current = null;
+      requestAnimationFrame(() => document.getElementById(`question-${target}`)?.scrollIntoView({ block: "start" }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeTitle, questions]);
 
   // ---------- Exam mode: clock, auto-submit, hand in ----------
   const examRunning = exam && !submitted && Boolean(questions?.length);
@@ -314,14 +375,39 @@ export default function PracticeSession() {
     if (error) setBookmarks(flip); // put it back if saving failed
   }
 
-  const title =
-    mode === "bookmarks"
+  const title = resumeTitle
+    ? resumeTitle
+    : mode === "bookmarks"
       ? "My bookmarks"
       : mode === "wrong"
         ? "My wrong answers"
         : mode === "past"
           ? `${paperShort(paper)} · ${sessionLabel(sessionParam)} ${year}${variant ? ` · Variant ${variant}` : ""}`
           : topicTitle || "Classified practice";
+
+  // Keep the unfinished session so the dashboard can offer "Continue Practicing".
+  // Exam mode is not saved (the clock cannot be paused). A finished or fully answered session is cleared.
+  useEffect(() => {
+    if (!userId || exam || !board || !questions?.length) return;
+    const answered = Object.keys(results).length;
+    if (finished || answered >= questions.length) {
+      endedRef.current = true;
+      return clearActiveSession(userId);
+    }
+    if (endedRef.current || answered === 0) return; // nothing worth resuming
+    const firstOpen = questions.findIndex((q) => !results[q.id]);
+    saveActiveSession(userId, {
+      sessionTitle: title,
+      questionIds: questions.map((q) => q.id),
+      currentIndex: vertical ? Math.max(0, firstOpen) : index,
+      answers: results,
+      drafts,
+      mode,
+      style,
+      board,
+      updatedAt: Date.now(),
+    });
+  }, [userId, exam, board, questions, results, drafts, index, finished, title, mode, style, vertical]);
 
   const header = (
     <div className="mb-6">
@@ -411,7 +497,9 @@ export default function PracticeSession() {
       <>
         {header}
         <Message>
-          {mode === "bookmarks"
+          {resumeMissing
+            ? "There is no unfinished session to continue. Start a new practice from the Practice page."
+            : mode === "bookmarks"
             ? "You haven't bookmarked any questions yet. Tap Save on a question to keep it here."
             : mode === "wrong"
               ? "You have no wrong answers to redo right now. Nice work!"
@@ -517,11 +605,29 @@ export default function PracticeSession() {
   const confirming =
     !exam && question.format !== "mcq" && pointsOf(question).length > 0 && Boolean(d.revealed) && d.selfMarks == null;
   const navButton = exam && !submitted ? navOutline : confirming ? navOutline : navPrimary;
-  const column = cx("mx-auto w-full transition-[max-width] duration-300 motion-reduce:transition-none", wide ? "max-w-7xl" : "max-w-3xl");
+  const narrow = "mx-auto w-full max-w-3xl";
+  // Vertical layout: every question is in one page, and each one widens itself when its video opens
+  const column = vertical
+    ? "w-full"
+    : cx("mx-auto w-full transition-[max-width] duration-300 motion-reduce:transition-none", wide ? "max-w-7xl" : "max-w-3xl");
+
+  const endButton = review ? (
+    <Link to="/practice" className={navButton}>
+      Done <FinishIcon className="size-4" />
+    </Link>
+  ) : exam ? (
+    <button type="button" onClick={() => setConfirmOpen(true)} className={navButton}>
+      Submit Paper <ClipboardCheck className="size-4" />
+    </button>
+  ) : (
+    <button type="button" onClick={() => setFinished(true)} className={navButton}>
+      Finish <FinishIcon className="size-4" />
+    </button>
+  );
 
   return (
     <>
-      <div className={column}>{header}</div>
+      <div className={vertical ? narrow : column}>{header}</div>
 
       {/* Exam mode: sticky timer bar */}
       {exam && !submitted && (
@@ -575,7 +681,7 @@ export default function PracticeSession() {
       <div className={column}>
       {/* Exam mode: score and corrections after handing in */}
       {review && (
-        <div className="mb-6 rounded-2xl border border-border/60 bg-card p-6 shadow-none">
+        <div className={cx("mb-6 rounded-2xl border border-border/60 bg-card p-6 shadow-none", vertical && narrow)}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -609,10 +715,10 @@ export default function PracticeSession() {
       )}
 
       {/* progress + question navigator */}
-      <div className="mb-5 space-y-3">
+      <div className={cx("mb-5 space-y-3", vertical && narrow)}>
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
-            Question {index + 1} of {questions.length}
+            {vertical ? `${questions.length} questions` : `Question ${index + 1} of ${questions.length}`}
           </span>
           <span>{answeredCount} answered</span>
         </div>
@@ -627,7 +733,7 @@ export default function PracticeSession() {
             <button
               key={q.id}
               type="button"
-              onClick={() => setIndex(i)}
+              onClick={() => (vertical ? scrollToQuestion(i) : setIndex(i))}
               aria-label={`Go to question ${i + 1}`}
               aria-current={i === index}
               className={cx(
@@ -642,51 +748,83 @@ export default function PracticeSession() {
         </div>
       </div>
 
-      <QuestionCard
-        key={question.id}
-        question={question}
-        userId={userId}
-        mode={cardMode}
-        draft={drafts[question.id] ?? {}}
-        onDraft={(patch) => patchDraft(question.id, patch)}
-        bookmarked={bookmarks.has(question.id)}
-        onToggleBookmark={toggleBookmark}
-        onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
-        isLast={isLast}
-        onWide={setWide}
-        onNext={() => {
-          if (!isLast) setIndex((i) => i + 1);
-          else if (!exam) setFinished(true);
-        }}
-      />
+      {vertical ? (
+        <div className="space-y-10">
+          {questions.map((q, i) => (
+            <div key={q.id} id={`question-${i}`} className="scroll-mt-24">
+              <p className="mx-auto mb-3 max-w-3xl text-sm font-medium text-muted-foreground">
+                Question {i + 1} of {questions.length}
+              </p>
+              <QuestionCard
+                question={q}
+                userId={userId}
+                mode={cardMode}
+                draft={drafts[q.id] ?? {}}
+                onDraft={(patch) => patchDraft(q.id, patch)}
+                bookmarked={bookmarks.has(q.id)}
+                onToggleBookmark={toggleBookmark}
+                onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
+                isLast={i === questions.length - 1}
+                onWide={ignoreWide}
+                onNext={() => {
+                  if (i < questions.length - 1) scrollToQuestion(i + 1);
+                  else if (!exam) setFinished(true);
+                }}
+              />
+            </div>
+          ))}
+          <div className={cx(narrow, "flex justify-end")}>{endButton}</div>
+        </div>
+      ) : (
+        <>
+          <QuestionCard
+            key={question.id}
+            question={question}
+            userId={userId}
+            mode={cardMode}
+            draft={drafts[question.id] ?? {}}
+            onDraft={(patch) => patchDraft(question.id, patch)}
+            bookmarked={bookmarks.has(question.id)}
+            onToggleBookmark={toggleBookmark}
+            onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
+            isLast={isLast}
+            onWide={setWide}
+            onNext={() => {
+              if (!isLast) setIndex((i) => i + 1);
+              else if (!exam) setFinished(true);
+            }}
+          />
 
-      <div className="mt-8 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          disabled={index === 0}
-          className={cx(navOutline, "disabled:opacity-40")}
-        >
-          <ChevronLeft className="size-4" /> Previous
-        </button>
-        {!isLast ? (
-          <button type="button" onClick={() => setIndex((i) => i + 1)} className={navButton}>
-            Next <ChevronRight className="size-4" />
-          </button>
-        ) : review ? (
-          <Link to="/practice" className={navButton}>
-            Done <FinishIcon className="size-4" />
-          </Link>
-        ) : exam ? (
-          <button type="button" onClick={() => setConfirmOpen(true)} className={navButton}>
-            Submit Paper <ClipboardCheck className="size-4" />
-          </button>
-        ) : (
-          <button type="button" onClick={() => setFinished(true)} className={navButton}>
-            Finish <FinishIcon className="size-4" />
-          </button>
-        )}
-      </div>
+          <div className="mt-8 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setIndex((i) => Math.max(0, i - 1))}
+              disabled={index === 0}
+              className={cx(navOutline, "disabled:opacity-40")}
+            >
+              <ChevronLeft className="size-4" /> Previous
+            </button>
+            {!isLast ? (
+              <button type="button" onClick={() => setIndex((i) => i + 1)} className={navButton}>
+                Next <ChevronRight className="size-4" />
+              </button>
+            ) : review ? (
+              <Link to="/practice" className={navButton}>
+                Done <FinishIcon className="size-4" />
+              </Link>
+            ) : exam ? (
+              <button type="button" onClick={() => setConfirmOpen(true)} className={navButton}>
+                Submit Paper <ClipboardCheck className="size-4" />
+              </button>
+            ) : (
+              <button type="button" onClick={() => setFinished(true)} className={navButton}>
+                Finish <FinishIcon className="size-4" />
+              </button>
+            )}
+          </div>
+
+        </>
+      )}
 
       </div>
 

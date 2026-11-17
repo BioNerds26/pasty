@@ -3,8 +3,10 @@ import { Sparkles, TriangleAlert, X } from "lucide-react";
 import { useLocation } from "react-router-dom";
 
 import { useAuth } from "../lib/auth";
+import { pageWidth } from "../lib/layout";
 import { formatDate } from "../lib/plan";
 import { useUpgrade } from "../lib/upgrade";
+import { cx } from "../lib/utils";
 
 // Shown to students whose Pro plan has ended: treated as Free, with a clear way to renew.
 // Can be closed for the rest of the visit; it comes back the next time they open the site.
@@ -34,7 +36,7 @@ export default function PlanBanner() {
 
   return (
     <div role="status" className="border-b border-amber-500/40 bg-amber-500/10 print:hidden">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm sm:px-6 lg:px-8">
+      <div className={cx(pageWidth(pathname), "flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 text-sm")}>
         <TriangleAlert className="size-4 shrink-0 text-amber-600" />
         <p className="min-w-0 flex-1">
           <strong>Your Pro plan ended{plan.expires ? ` on ${formatDate(plan.expires)}` : ""}.</strong> Renew to unlock

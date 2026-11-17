@@ -34,8 +34,8 @@ export default function ChapterMastery({ chapters, limit = 8 }) {
         {shown.map((c) => {
           const tone = toneFor(c.accuracy);
           return (
-            <li key={c.topic.id} className="min-w-0">
-              <div className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
+            <li key={c.topic.id} className="w-full min-w-0">
+              <div className="flex w-full min-w-0 items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate font-medium">{chapterLabel(c.topic)}</span>
                 <span className={`shrink-0 font-semibold ${tone.text}`}>{c.accuracy}%</span>
               </div>

@@ -1,5 +1,5 @@
 import { Check, CirclePlay, ListChecks, Target } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 
 import Skeleton from "../components/Skeleton";
 import { useAuth } from "../lib/auth";
@@ -55,6 +55,9 @@ export default function Home() {
   const { user, loading, isPro } = useAuth();
   const { openUpgrade } = useUpgrade();
   const loggedIn = Boolean(user);
+
+  // Opening the app while logged in: go straight to the main inside page
+  if (!loading && user) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="space-y-24 pb-8 sm:space-y-28">

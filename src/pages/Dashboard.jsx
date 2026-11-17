@@ -6,6 +6,7 @@ import ChapterMastery from "../components/dashboard/ChapterMastery";
 import DashboardSkeleton from "../components/dashboard/DashboardSkeleton";
 import KpiCard from "../components/dashboard/KpiCard";
 import QuickActions from "../components/dashboard/QuickActions";
+import ResumeCard from "../components/dashboard/ResumeCard";
 import WeekActivity from "../components/dashboard/WeekActivity";
 import EmptyState from "../components/EmptyState";
 import { toneFor } from "../lib/analytics";
@@ -76,6 +77,8 @@ export default function Dashboard() {
         </div>
       </div>
 
+      <ResumeCard solved={stats.attempts} />
+
       {!isPro && !isExpired && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card px-4 py-4 text-sm sm:px-6">
           <span className="min-w-0 text-muted-foreground">
@@ -92,7 +95,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
+      <div className="grid w-full min-w-0 grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <KpiCard
           icon={ListChecks}
           label="Questions solved"
@@ -125,7 +128,6 @@ export default function Dashboard() {
         <EmptyState
           icon={Rocket}
           title="Start your first practice session"
-          action={{ to: "/practice", label: "Start practicing" }}
         >
           Answer a few questions and this page will fill with your accuracy, chapter mastery,
           weekly activity and a revision plan built around your weak spots.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import BulkImportModal from "../../components/admin/BulkImportModal";
+import Modal from "../../components/Modal";
 import QuestionForm from "../../components/admin/QuestionForm";
 import QuestionList from "../../components/admin/QuestionList";
 import ReportedQuestions, { countPendingReports } from "../../components/admin/ReportedQuestions";
@@ -19,6 +20,22 @@ function QuestionBank({ initialEditing }) {
 
   return (
     <div className="space-y-8">
+      {/* Edit pop-up. It sits first in the page so its fields (which share ids with the add form) win while it is open. */}
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit question" maxWidth="max-w-4xl">
+        {editing && (
+          <QuestionForm
+            key={editing.id}
+            editing={editing}
+            onSaved={() => {
+              setEditing(null);
+              refresh();
+              show("Question updated");
+            }}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </Modal>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Add one question at a time, or import a whole file.</p>
         <button
@@ -38,14 +55,7 @@ function QuestionBank({ initialEditing }) {
         }}
       />
       <Toast toast={toast} onClose={dismiss} />
-      <QuestionForm
-        editing={editing}
-        onSaved={() => {
-          setEditing(null);
-          refresh();
-        }}
-        onCancel={() => setEditing(null)}
-      />
+      <QuestionForm editing={null} onSaved={refresh} onCancel={() => {}} />
       <QuestionList
         refreshKey={refreshKey}
         editingId={editing?.id}

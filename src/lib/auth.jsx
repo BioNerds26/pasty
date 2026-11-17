@@ -2,8 +2,19 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { planOf } from "./plan";
 import { supabase } from "./supabase";
 
-const PROFILE_COLUMNS =
+const BASE_COLUMNS =
   "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board, is_admin, subscription_tier, subscription_expires_at";
+const PROFILE_COLUMNS = `${BASE_COLUMNS}, practice_layout`;
+
+// Loads one profile. If the practice_layout column has not been added to the database yet
+// (supabase/profile-settings.sql not run), fall back to the old columns so nobody is locked out.
+async function fetchProfile(userId) {
+  let res = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).single();
+  if (res.error && /practice_layout/i.test(res.error.message || "")) {
+    res = await supabase.from("profiles").select(BASE_COLUMNS).eq("id", userId).single();
+  }
+  return res;
+}
 
 const AuthContext = createContext({
   session: null,
@@ -17,6 +28,7 @@ const AuthContext = createContext({
   loading: true, // true until we know whether someone is logged in
   profileLoading: false,
   signOut: async () => {},
+  patchProfile: () => {}, // update the loaded profile after the student saves changes
 });
 
 export function AuthProvider({ children }) {
@@ -52,16 +64,11 @@ export function AuthProvider({ children }) {
     }
     let cancelled = false;
     setProfileError(false);
-    supabase
-      .from("profiles")
-      .select(PROFILE_COLUMNS)
-      .eq("id", userId)
-      .single()
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) setProfileError(true);
-        else setProfile(data);
-      });
+    fetchProfile(userId).then(({ data, error }) => {
+      if (cancelled) return;
+      if (error) setProfileError(true);
+      else setProfile(data);
+    });
     return () => {
       cancelled = true;
     };
@@ -75,12 +82,7 @@ export function AuthProvider({ children }) {
     const onVisible = () => {
       if (document.visibilityState !== "visible" || Date.now() - last < 30000) return;
       last = Date.now();
-      supabase
-        .from("profiles")
-        .select(PROFILE_COLUMNS)
-        .eq("id", userId)
-        .single()
-        .then(({ data }) => data && setProfile(data));
+      fetchProfile(userId).then(({ data }) => data && setProfile(data));
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
@@ -110,6 +112,7 @@ export function AuthProvider({ children }) {
     loading,
     profileLoading: Boolean(userId) && !profile && !profileError,
     signOut: () => supabase.auth.signOut(),
+    patchProfile: (patch) => setProfile((p) => (p ? { ...p, ...patch } : p)),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

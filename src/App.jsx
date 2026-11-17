@@ -1,7 +1,7 @@
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import Footer from "./components/Footer";
-import MobileBottomNav, { hidesBottomNav } from "./components/MobileBottomNav";
+import MobileBottomNav from "./components/MobileBottomNav";
 import Navbar from "./components/Navbar";
 import PlanBanner from "./components/PlanBanner";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
@@ -15,9 +15,11 @@ import Login from "./pages/Login";
 import ParentReport from "./pages/ParentReport";
 import PracticeSession from "./pages/PracticeSession";
 import PracticeSetup from "./pages/PracticeSetup";
+import Profile from "./pages/Profile";
 import Revision from "./pages/Revision";
 import Signup from "./pages/Signup";
 import { useAuth } from "./lib/auth";
+import { pageWidth } from "./lib/layout";
 import { cx } from "./lib/utils";
 
 function Placeholder({ title }) {
@@ -38,9 +40,10 @@ export default function App() {
       <PlanBanner />
       <main
         className={cx(
-          "mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-x-clip px-4 pt-8 sm:px-6 lg:px-8 print:max-w-none print:p-0",
-          // room for the bottom bar, except where the bar is hidden (practice session)
-          user && !hidesBottomNav(pathname) ? "pb-20 md:pb-8" : "pb-8"
+          pageWidth(pathname),
+          "flex-1 overflow-x-clip pt-8 print:max-w-none print:p-0",
+          // room under the content so the fixed bottom bar never covers a button
+          user ? "pb-24 md:pb-10" : "pb-10"
         )}
       >
         <Routes>
@@ -61,7 +64,8 @@ export default function App() {
             <Route path="/bookmarks" element={<Bookmarks />} />
             <Route path="/history" element={<History />} />
             <Route path="/report" element={<ParentReport />} />
-            <Route path="/settings" element={<Placeholder title="Profile" />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/settings" element={<Navigate to="/profile" replace />} />
             <Route path="/settings/billing" element={<Billing />} />
 
             {/* Admins only; everyone else is sent to /dashboard */}
