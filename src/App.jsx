@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Footer from "./components/Footer";
 import MobileBottomNav from "./components/MobileBottomNav";
 import Navbar from "./components/Navbar";
+import OfflineBanner from "./components/OfflineBanner";
 import PlanBanner from "./components/PlanBanner";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
 import Admin from "./pages/admin/Admin";
@@ -37,6 +38,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip">
       <Navbar />
+      <OfflineBanner />
       <PlanBanner />
       <main
         className={cx(

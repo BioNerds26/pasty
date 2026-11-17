@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, ChevronRight, Crown, CreditCard, Eye, EyeOff, FileText, History as HistoryIcon, LoaderCircle, Lock, LogOut, Moon, ShieldCheck, Sparkles, Sun } from "lucide-react";
+import { Check, ChevronRight, Crown, CreditCard, Download, EllipsisVertical, Eye, EyeOff, FileText, History as HistoryIcon, LoaderCircle, Lock, LogOut, Moon, Share, ShieldCheck, Sparkles, SquarePlus, Sun } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { Field, FormError, inputClass } from "../components/AuthLayout";
@@ -10,6 +10,7 @@ import Toast, { useToast } from "../components/Toast";
 import { useAuth } from "../lib/auth";
 import { formatDate } from "../lib/plan";
 import { boardLabel } from "../lib/practice";
+import { usePWAInstall } from "../lib/usePWAInstall";
 import { supabase } from "../lib/supabase";
 import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
@@ -88,6 +89,59 @@ function SubscriptionCard() {
           </button>
         )}
       </div>
+    </Section>
+  );
+}
+
+/* ----------------------------- install app ----------------------------- */
+
+// Shown on this page only (never on the landing page). Hidden once Pasty runs as an installed app.
+function InstallCard() {
+  const { installed, canPrompt, iosSafari, ios, install } = usePWAInstall();
+  const [outcome, setOutcome] = useState("");
+
+  if (installed || outcome === "accepted") return null;
+
+  return (
+    <Section title="Install Pasty App" hint="Put Pasty on your home screen. It opens full screen like a normal app and starts faster.">
+      {canPrompt ? (
+        <button
+          type="button"
+          onClick={async () => setOutcome(await install())}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-primary px-6 text-sm font-semibold text-primary transition hover:bg-accent"
+        >
+          <Download className="size-4" /> Install Pasty App
+        </button>
+      ) : iosSafari ? (
+        <ol className="space-y-2.5 rounded-xl bg-muted/60 p-4 text-sm">
+          <li className="flex items-start gap-2.5">
+            <Share className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span>
+              Tap <strong>Share</strong> at the bottom of Safari.
+            </span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <SquarePlus className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span>
+              Choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.
+            </span>
+          </li>
+        </ol>
+      ) : ios ? (
+        <p className="rounded-xl bg-muted/60 p-4 text-sm">
+          Open Pasty in <strong>Safari</strong>, then tap <strong>Share → Add to Home Screen</strong>.
+        </p>
+      ) : (
+        <p className="flex items-start gap-2.5 rounded-xl bg-muted/60 p-4 text-sm">
+          <EllipsisVertical className="mt-0.5 size-4 shrink-0 text-primary" />
+          <span>
+            Open your browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+          </span>
+        </p>
+      )}
+      {outcome === "dismissed" && (
+        <p className="text-xs text-muted-foreground">No problem. You can install it any time from here.</p>
+      )}
     </Section>
   );
 }
@@ -397,6 +451,7 @@ export default function Profile() {
       </div>
 
       <SubscriptionCard />
+      <InstallCard />
       <DetailsCard onSaved={show} />
       <PreferencesCard onSaved={show} onError={(m) => show(m, "error")} />
       <PasswordCard onSaved={show} />
