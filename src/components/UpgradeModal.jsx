@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth";
 import {
   PLAN_FEATURES,
   PLANS,
+  INSTAPAY_NUMBER,
   VODAFONE_CASH_NUMBER,
   formatDate,
   formatEgp,
@@ -86,19 +87,19 @@ function PlanCard({ plan, selected, onSelect }) {
   );
 }
 
-// "Upgrade to Pasty Pro" pop-up: pick a plan, pay by Vodafone Cash, send the receipt on WhatsApp.
+// "Upgrade to Pasty Pro" pop-up: pick a plan, pay by Vodafone Cash or InstaPay, send the receipt on WhatsApp.
 // `reason` is a short line about what the student tried to open.
 export default function UpgradeModal({ open, onClose, reason }) {
   const { profile, board, plan: current } = useAuth();
   const [planId, setPlanId] = useState(DEFAULT_PLAN);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(""); // which number was just copied: "" | "vodafone" | "instapay"
   const timer = useRef(null);
 
   // Start from the best-value plan each time the pop-up opens
   useEffect(() => {
     if (open) {
       setPlanId(DEFAULT_PLAN);
-      setCopied(false);
+      setCopied("");
     }
   }, [open]);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -107,12 +108,12 @@ export default function UpgradeModal({ open, onClose, reason }) {
   const url = upgradeWhatsAppUrl(profile, board ? configFor(board).short : "", chosen);
   const renewing = current?.state === "expired";
 
-  async function copy() {
-    const ok = await copyText(VODAFONE_CASH_NUMBER);
+  async function copy(key, number) {
+    const ok = await copyText(number);
     if (!ok) return;
-    setCopied(true);
+    setCopied(key);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 2000);
+    timer.current = setTimeout(() => setCopied(""), 2000);
   }
 
   return (
@@ -153,33 +154,41 @@ export default function UpgradeModal({ open, onClose, reason }) {
 
         {/* 2. pay */}
         <section className="space-y-3">
-          <h3 className="text-sm font-semibold">2. Pay with Vodafone Cash</h3>
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <p className="text-sm text-muted-foreground">
-              Send <strong className="text-foreground">{formatEgp(chosen.price)}</strong> ({chosen.name}) to this
-              Vodafone Cash number:
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <span
-                dir="ltr"
-                className="select-all rounded-xl border border-border bg-background px-4 py-2.5 font-mono text-xl font-semibold tracking-wider"
-              >
-                {VODAFONE_CASH_NUMBER}
-              </span>
-              <button
-                type="button"
-                onClick={copy}
-                className={cx(
-                  "inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition",
-                  copied
-                    ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                    : "border-border bg-background hover:border-primary hover:text-primary"
-                )}
-              >
-                {copied ? <Check className="size-4" strokeWidth={3} /> : <Copy className="size-4" />}
-                <span aria-live="polite">{copied ? "Copied!" : "Copy Number"}</span>
-              </button>
-            </div>
+          <h3 className="text-sm font-semibold">2. Pay with Vodafone Cash or InstaPay</h3>
+          <p className="text-sm text-muted-foreground">
+            Send <strong className="text-foreground">{formatEgp(chosen.price)}</strong> ({chosen.name}) to one of
+            these numbers:
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              { key: "vodafone", label: "Vodafone Cash", number: VODAFONE_CASH_NUMBER },
+              { key: "instapay", label: "InstaPay", number: INSTAPAY_NUMBER },
+            ].map(({ key, label, number }) => (
+              <div key={key} className="rounded-2xl border border-border bg-card p-4">
+                <p className="text-sm font-medium">{label}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <span
+                    dir="ltr"
+                    className="select-all rounded-xl border border-border bg-background px-4 py-2.5 font-mono text-lg font-semibold tracking-wider"
+                  >
+                    {number}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copy(key, number)}
+                    className={cx(
+                      "inline-flex h-11 min-w-32 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition",
+                      copied === key
+                        ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "border-border bg-background hover:border-primary hover:text-primary"
+                    )}
+                  >
+                    {copied === key ? <Check className="size-4" strokeWidth={3} /> : <Copy className="size-4" />}
+                    <span aria-live="polite">{copied === key ? "Copied!" : "Copy Number"}</span>
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 

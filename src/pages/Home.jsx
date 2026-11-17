@@ -171,7 +171,7 @@ export default function Home() {
           </div>
         </div>
         <p className="mt-6 text-center text-xs text-muted-foreground">
-          Pay with Vodafone Cash from inside the app. Prices are in Egyptian Pounds (EGP).
+          Pay with Vodafone Cash or InstaPay from inside the app. Prices are in Egyptian Pounds (EGP).
         </p>
       </section>
     </div>

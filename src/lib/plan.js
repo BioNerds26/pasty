@@ -9,6 +9,9 @@ export const WHATSAPP_NUMBER = "201092855505";
 // The Vodafone Cash number students send the money to (shown with a Copy button).
 export const VODAFONE_CASH_NUMBER = "01092855505";
 
+// The InstaPay number (shown with a Copy button, next to Vodafone Cash).
+export const INSTAPAY_NUMBER = "01114844797";
+
 // The subscription plans shown in the upgrade pop-up. Prices are in Egyptian Pounds (EGP).
 // `days` is how long Pro lasts. The admin panel buttons (+1 Month, +3 Months, +Full Session)
 // add 30, 90 and 180 days, so keep those numbers matching if you change a plan.
@@ -26,7 +29,7 @@ export const PLANS = [
   {
     id: "session",
     name: "Full Session Plan",
-    price: 2000,
+    price: 1800,
     period: "/ complete session (6 months)",
     days: 180,
     months: 6,
@@ -75,7 +78,7 @@ export function upgradeWhatsAppUrl(profile, boardName, plan) {
   const digits = waDigits(WHATSAPP_NUMBER);
   if (!digits) return null;
   const text = [
-    "Hello! I have paid for Pasty Pro with Vodafone Cash.",
+    "Hello! I have paid for Pasty Pro (Vodafone Cash / InstaPay).",
     "",
     `Name: ${profile?.full_name ?? ""}`,
     `Username: ${profile?.username ?? ""}`,
