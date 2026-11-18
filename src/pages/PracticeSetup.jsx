@@ -17,7 +17,7 @@ import {
 import { inputClass } from "../components/AuthLayout";
 import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
-import { FREE_TRIAL_CHAPTER } from "../lib/plan";
+import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { configFor, EXAM_MINUTES, YEARS } from "../lib/practice";
 import { SET_SIZES } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
@@ -76,7 +76,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
     setSelected(new Set());
     supabase
       .from("topics")
-      .select("id, code, chapter_number, title")
+      .select("id, code, chapter_number, title, is_free_topic")
       .eq("board", board)
       .is("parent_id", null)
       .order("chapter_number")
@@ -90,7 +90,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
     };
   }, [board]);
 
-  const isLocked = (t) => !isPro && t.chapter_number !== FREE_TRIAL_CHAPTER;
+  const isLocked = (t) => !isPro && !t.is_free_topic;
   const available = (topics ?? []).filter((t) => !isLocked(t));
   const ids = [...selected].sort((a, b) => a - b);
   const idsKey = ids.join(",");
@@ -235,7 +235,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
                   </span>
                   <span className={cx("flex-1 text-sm font-medium leading-snug", locked && "text-muted-foreground")}>
                     {t.title}
-                    {!isPro && !locked && (
+                    {!isPro && t.is_free_topic && (
                       <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                         Free trial
                       </span>
@@ -469,6 +469,7 @@ function PastPapers({ board, exam, onStart }) {
 export default function PracticeSetup() {
   const navigate = useNavigate();
   const { board, isPro } = useAuth(); // the student's locked exam board, and whether they are Pro
+  const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const [mode, setMode] = useState("classified");
   const [styleChoice, setStyleChoice] = useState(null); // null = the default for the chosen mode
   const [upgradeReason, setUpgradeReason] = useState(null); // text = modal open
@@ -564,7 +565,7 @@ export default function PracticeSetup() {
       {!isPro && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card px-5 py-3.5 text-sm">
           <span className="text-muted-foreground">
-            <strong className="font-semibold text-foreground">Free plan:</strong> Chapter {FREE_TRIAL_CHAPTER} is open as a trial. Chapters and past
+            <strong className="font-semibold text-foreground">Free plan:</strong> {freeNote(freeTopics, "open as a trial")} Chapters and past
             papers are unlocked with Pro.
           </span>
           <button

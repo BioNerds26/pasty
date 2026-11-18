@@ -4,10 +4,12 @@ import { Crown, Sparkles } from "lucide-react";
 import Card from "../components/Card";
 import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
-import { FREE_TRIAL_CHAPTER, formatDate, planOf } from "../lib/plan";
+import { freeNote, useFreeTopics } from "../lib/freeTopics";
+import { formatDate, planOf } from "../lib/plan";
 
 export default function Billing() {
-  const { profile, isAdmin } = useAuth();
+  const { profile, isAdmin, board } = useAuth();
+  const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const [open, setOpen] = useState(false);
   const plan = planOf(profile);
 
@@ -27,7 +29,7 @@ export default function Billing() {
         : "Active."
       : plan.state === "expired"
         ? `Your Pro plan ended on ${formatDate(plan.expires)}. Renew to unlock everything again.`
-        : `Chapter ${FREE_TRIAL_CHAPTER} is open as a free trial. Upgrade to unlock every chapter and all past papers.`;
+        : `${freeNote(freeTopics, "open as a free trial")} Upgrade to unlock every chapter and all past papers.`.trim();
 
   return (
     <div className="mx-auto max-w-xl space-y-6">

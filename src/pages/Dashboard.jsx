@@ -11,7 +11,7 @@ import WeekActivity from "../components/dashboard/WeekActivity";
 import EmptyState from "../components/EmptyState";
 import { toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
-import { FREE_TRIAL_CHAPTER } from "../lib/plan";
+import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { boardLabel } from "../lib/practice";
 import { useUpgrade } from "../lib/upgrade";
 import { useStudentStats } from "../lib/useStudentStats";
@@ -23,7 +23,8 @@ function Message({ children }) {
 }
 
 export default function Dashboard() {
-  const { profile, profileLoading, isPro, isExpired } = useAuth();
+  const { profile, profileLoading, isPro, isExpired, board } = useAuth();
+  const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const { openUpgrade } = useUpgrade();
   const { loading, error, data } = useStudentStats();
 
@@ -82,7 +83,7 @@ export default function Dashboard() {
       {!isPro && !isExpired && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card px-4 py-4 text-sm sm:px-6">
           <span className="min-w-0 text-muted-foreground">
-            <strong className="font-semibold text-foreground">Free plan:</strong> Chapter {FREE_TRIAL_CHAPTER} is open as a trial. Upgrade to unlock every
+            <strong className="font-semibold text-foreground">Free plan:</strong> {freeNote(freeTopics, "open as a trial")} Upgrade to unlock every
             chapter, all past papers and video explanations.
           </span>
           <button

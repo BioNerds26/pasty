@@ -106,6 +106,9 @@ function VideoButton({ unlocked, open, onClick, className }) {
     "review" the paper was submitted; everything is shown
   draft: this question's answer so far, kept by the session so it survives moving between questions
   onDraft(patch): updates the draft
+  guest: a visitor without an account (free practice at /try). Nothing is saved to the database from here
+         (the page keeps the answers on the device), and Bookmark and Report are hidden because they need an account.
+  onAnswered(id, result, selected): for a multiple-choice answer, "selected" is the option the student tapped
 */
 export default function QuestionCard({
   question,
@@ -119,6 +122,7 @@ export default function QuestionCard({
   draft = {},
   onDraft,
   onWide, // tells the session when the side video is open, so the page can use the full width
+  guest = false,
 }) {
   const isMcq = question.format === "mcq";
   const options = normalizeOptions(question.options);
@@ -206,7 +210,8 @@ export default function QuestionCard({
     if (review || selected) return;
     onDraft({ selected: key });
     const isCorrect = key === question.correct_option;
-    onAnswered(question.id, isCorrect ? "correct" : "wrong");
+    onAnswered(question.id, isCorrect ? "correct" : "wrong", key);
+    if (guest) return; // guests are not saved to the database
     await saveAnswer({
       selected_option: key,
       is_correct: isCorrect,
@@ -322,17 +327,19 @@ export default function QuestionCard({
 
           {/* Quiet actions, top right */}
           <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-0.5">
-            <IconButton
-              icon={bookmarked ? BookmarkCheck : Bookmark}
-              label={bookmarked ? "Remove bookmark" : "Bookmark"}
-              active={bookmarked}
-              aria-pressed={bookmarked}
-              onClick={() => onToggleBookmark(question.id)}
-            />
+            {!guest && (
+              <IconButton
+                icon={bookmarked ? BookmarkCheck : Bookmark}
+                label={bookmarked ? "Remove bookmark" : "Bookmark"}
+                active={bookmarked}
+                aria-pressed={bookmarked}
+                onClick={() => onToggleBookmark(question.id)}
+              />
+            )}
             {mode === "tutor" && (
               <IconButton icon={Lightbulb} label="Hint" active={hintOpen} aria-pressed={hintOpen} onClick={toggleHint} />
             )}
-            <IconButton icon={Flag} label="Report a problem" onClick={() => setReportOpen(true)} />
+            {!guest && <IconButton icon={Flag} label="Report a problem" onClick={() => setReportOpen(true)} />}
           </div>
         </div>
 
@@ -634,12 +641,14 @@ export default function QuestionCard({
         </aside>
       )}
 
-      <ReportModal
-        open={reportOpen}
-        onClose={() => setReportOpen(false)}
-        questionId={question.id}
-        userId={userId}
-      />
+      {!guest && (
+        <ReportModal
+          open={reportOpen}
+          onClose={() => setReportOpen(false)}
+          questionId={question.id}
+          userId={userId}
+        />
+      )}
     </div>
   );
 }

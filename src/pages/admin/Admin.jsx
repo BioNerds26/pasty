@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import BulkImportModal from "../../components/admin/BulkImportModal";
+import FreeTopics from "../../components/admin/FreeTopics";
 import Modal from "../../components/Modal";
 import QuestionForm from "../../components/admin/QuestionForm";
 import QuestionList from "../../components/admin/QuestionList";
@@ -89,18 +90,21 @@ export default function Admin() {
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
             <ShieldCheck className="size-6 text-primary" /> Admin panel
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Add questions and manage student plans.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Add questions, manage student plans and choose the free topics.</p>
         </div>
-        <Segmented
-          label="Admin sections"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "questions", label: "Question bank" },
-            { value: "reports", label: "Reported questions", badge: pending },
-            { value: "students", label: "Students & subscriptions" },
-          ]}
-        />
+        <div className="max-w-full overflow-x-auto">
+          <Segmented
+            label="Admin sections"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "questions", label: "Question bank" },
+              { value: "reports", label: "Reported questions", badge: pending },
+              { value: "students", label: "Students & subscriptions" },
+              { value: "free", label: "Free topics" },
+            ]}
+          />
+        </div>
       </div>
 
       {!isConfigured && (
@@ -116,6 +120,7 @@ export default function Admin() {
       {tab === "questions" && <QuestionBank key={jump.n} initialEditing={jump.question} />}
       {tab === "reports" && <ReportedQuestions onEdit={editFromReport} onCountChange={setPending} />}
       {tab === "students" && <StudentsManager />}
+      {tab === "free" && <FreeTopics />}
     </div>
   );
 }

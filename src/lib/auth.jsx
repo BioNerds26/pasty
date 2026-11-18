@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import Toast, { useToast } from "../components/Toast";
+import { migrateGuestAnswers } from "./guest";
 import { planOf } from "./plan";
 import { supabase } from "./supabase";
 
@@ -27,6 +29,7 @@ const AuthContext = createContext({
   board: null, // "cambridge_0610" or "edexcel_4bi1": the student's locked exam board
   loading: true, // true until we know whether someone is logged in
   profileLoading: false,
+  answersVersion: 0, // goes up when answers are added to the account behind the scenes (guest answers saved at signup)
   signOut: async () => {},
   patchProfile: () => {}, // update the loaded profile after the student saves changes
 });
@@ -37,6 +40,9 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [profileError, setProfileError] = useState(false);
   const [, tick] = useState(0); // bumped to re-check the plan when it runs out, or when the tab comes back
+  const [answersVersion, setAnswersVersion] = useState(0);
+  const { toast, show, dismiss } = useToast();
+  const migratedFor = useRef(null); // the user whose guest answers were already handled during this visit
 
   // 1. Who is logged in?
   useEffect(() => {
@@ -73,6 +79,23 @@ export function AuthProvider({ children }) {
       cancelled = true;
     };
   }, [userId]);
+
+  // 2b. Answers solved as a guest (/try) are saved to the account once the profile has loaded.
+  //     This also covers a first login after signup when email confirmation delayed the session.
+  //     The save only runs while guest answers exist on this device, and it never adds the same answer twice.
+  const profileId = profile?.id;
+  useEffect(() => {
+    if (!userId || profileId !== userId || migratedFor.current === userId) return;
+    migratedFor.current = userId;
+    migrateGuestAnswers(userId).then(({ saved, error }) => {
+      if (saved > 0) {
+        setAnswersVersion((n) => n + 1); // dashboard and revision reload their numbers
+        show(`Your ${saved} ${saved === 1 ? "answer was" : "answers were"} saved`);
+      } else if (error) {
+        show("We couldn't save your practice answers yet. We'll try again next time you open Pasty.", "error");
+      }
+    });
+  }, [userId, profileId, show]);
 
   // Reload the profile when the student returns to the tab, so a plan the admin just activated
   // shows up without logging out. Quiet: the page does not flash.
@@ -111,11 +134,17 @@ export function AuthProvider({ children }) {
     isExpired: !profile?.is_admin && plan.state === "expired",
     loading,
     profileLoading: Boolean(userId) && !profile && !profileError,
+    answersVersion,
     signOut: () => supabase.auth.signOut(),
     patchProfile: (patch) => setProfile((p) => (p ? { ...p, ...patch } : p)),
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <Toast toast={toast} onClose={dismiss} />
+    </AuthContext.Provider>
+  );
 }
 
 export const useAuth = () => useContext(AuthContext);

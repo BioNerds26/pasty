@@ -3,7 +3,9 @@ import { Link, Navigate } from "react-router-dom";
 
 import Skeleton from "../components/Skeleton";
 import { useAuth } from "../lib/auth";
-import { FREE_TRIAL_CHAPTER, PLANS, formatEgp } from "../lib/plan";
+import { freeAccessItem, useFreeTopics } from "../lib/freeTopics";
+import { PLANS, formatEgp } from "../lib/plan";
+import { BOARDS } from "../lib/practice";
 import { useUpgrade } from "../lib/upgrade";
 
 const FEATURES = [
@@ -24,7 +26,6 @@ const FEATURES = [
   },
 ];
 
-const FREE_ITEMS = [`Chapter ${FREE_TRIAL_CHAPTER} access`, "Basic dashboard"];
 const PRO_ITEMS = [
   "All chapters",
   "Full past papers",
@@ -37,6 +38,8 @@ const primaryButton =
   "inline-flex h-12 items-center justify-center rounded-xl bg-primary px-7 text-sm font-semibold text-primary-foreground transition hover:opacity-90";
 const outlineButton =
   "inline-flex h-12 items-center justify-center rounded-xl border border-border/60 bg-transparent px-7 text-sm font-semibold transition hover:bg-muted";
+const quietLink =
+  "font-medium text-muted-foreground underline-offset-4 transition hover:text-foreground hover:underline";
 
 function Included({ items }) {
   return (
@@ -55,6 +58,8 @@ export default function Home() {
   const { user, loading, isPro } = useAuth();
   const { openUpgrade } = useUpgrade();
   const loggedIn = Boolean(user);
+  const freeTopics = useFreeTopics(null); // which chapters are free, for the pricing card wording
+  const FREE_ITEMS = [freeAccessItem(freeTopics), "Basic dashboard"];
 
   // Opening the app while logged in: go straight to the main inside page
   if (!loading && user) return <Navigate to="/dashboard" replace />;
@@ -74,11 +79,14 @@ export default function Home() {
           <br className="hidden sm:block" /> Find your weak spots and revise for an A*.
         </p>
 
-        <div className="mt-10 flex min-h-12 flex-col items-center gap-3 sm:flex-row">
+        <div className="mt-10 flex min-h-12 w-full flex-col items-center gap-5">
           {loading ? (
             <>
-              <Skeleton className="h-12 w-56" />
-              <Skeleton className="h-12 w-28" />
+              <Skeleton className="h-5 w-64" />
+              <div className="flex w-full max-w-md flex-col gap-3 sm:flex-row">
+                <Skeleton className="h-12 flex-1" />
+                <Skeleton className="h-12 flex-1" />
+              </div>
             </>
           ) : loggedIn ? (
             <Link to="/dashboard" className={primaryButton}>
@@ -86,12 +94,29 @@ export default function Home() {
             </Link>
           ) : (
             <>
-              <Link to="/signup" className={primaryButton}>
-                Start Free Chapter {FREE_TRIAL_CHAPTER}
-              </Link>
-              <Link to="/login" className={outlineButton}>
-                Log In
-              </Link>
+              {/* The one main call to action: free practice, no account */}
+              <div className="flex w-full max-w-md flex-col items-center gap-3">
+                <p className="text-base font-semibold">Practice for free · no account needed</p>
+                <div className="flex w-full flex-col gap-3 sm:flex-row">
+                  {BOARDS.map((b) => (
+                    <Link key={b.value} to={`/try?board=${b.value}`} className={`${primaryButton} w-full sm:flex-1`}>
+                      {b.short}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+              {/* Quiet secondary actions */}
+              <p className="text-sm">
+                <Link to="/signup" className={quietLink}>
+                  Create account
+                </Link>
+                <span aria-hidden="true" className="mx-3 text-muted-foreground/60">
+                  ·
+                </span>
+                <Link to="/login" className={quietLink}>
+                  Log in
+                </Link>
+              </p>
             </>
           )}
         </div>

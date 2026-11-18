@@ -18,7 +18,7 @@ import { clearActiveSession, readActiveSession, saveActiveSession } from "../lib
 import { latestMissedIds } from "../lib/analytics";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
-import { FREE_TRIAL_CHAPTER } from "../lib/plan";
+import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { EXAM_MINUTES, formatTime, paperShort, sessionLabel } from "../lib/practice";
 import { buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
@@ -45,6 +45,7 @@ export default function PracticeSession() {
   const [params] = useSearchParams();
   const { user, board, isPro, profile } = useAuth(); // board = the student's locked exam board
   const vertical = profile?.practice_layout === "vertical"; // all questions in one scrolling page
+  const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const resume = params.get("resume") === "1"; // "Continue Practicing" from the dashboard
 
   const mode = params.get("mode") || "classified";
@@ -227,7 +228,7 @@ export default function PracticeSession() {
     let cancelled = false;
     supabase
       .from("topics")
-      .select("title, chapter_number")
+      .select("title, chapter_number, is_free_topic")
       .in("id", topicIds)
       .eq("board", board)
       .order("chapter_number")
@@ -445,7 +446,7 @@ export default function PracticeSession() {
   const locked =
     !isPro &&
     (mode === "past" ||
-      (mode === "classified" && Boolean(chapters?.some((c) => c.chapter_number !== FREE_TRIAL_CHAPTER))));
+      (mode === "classified" && Boolean(chapters?.some((c) => !c.is_free_topic))));
   if (locked) {
     return (
       <>
@@ -458,7 +459,7 @@ export default function PracticeSession() {
             {mode === "past" ? "Past papers are part of Pasty Pro" : "These chapters are part of Pasty Pro"}
           </h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Chapter {FREE_TRIAL_CHAPTER} is free to try. Upgrade to unlock everything for your exam board.
+            {freeNote(freeTopics, "free to try")} Upgrade to unlock everything for your exam board.
           </p>
           <button
             type="button"

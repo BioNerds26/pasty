@@ -10,6 +10,7 @@ import Admin from "./pages/admin/Admin";
 import Billing from "./pages/Billing";
 import Bookmarks from "./pages/Bookmarks";
 import Dashboard from "./pages/Dashboard";
+import GuestPractice from "./pages/GuestPractice";
 import History from "./pages/History";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -50,6 +51,9 @@ export default function App() {
       >
         <Routes>
           <Route path="/" element={<Home />} />
+
+          {/* Free practice for visitors without an account (a logged-in user is sent to /practice) */}
+          <Route path="/try" element={<GuestPractice />} />
 
           {/* Only for logged-out visitors */}
           <Route element={<GuestRoute />}>

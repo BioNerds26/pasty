@@ -46,9 +46,8 @@ export const PLAN_FEATURES = [
   "Revision planner built around your weak spots",
 ];
 
-// Which chapter free students can practise as a trial (Chapter 1 of their board).
-// This number must match the database rule in supabase/phase5.sql (is_trial_topic).
-export const FREE_TRIAL_CHAPTER = 1;
+// Which chapters are free is no longer set here: switch topics on and off in the admin panel ("Free topics").
+// It is stored in topics.is_free_topic and read by the database rule is_trial_topic().
 
 // ------------------------------------------------------------
 

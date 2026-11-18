@@ -6,7 +6,7 @@ import { useAuth } from "./auth";
 // Loads everything the dashboard, revision planner and parent report need,
 // for the student's own exam board only.
 export function useStudentStats() {
-  const { user, board } = useAuth();
+  const { user, board, answersVersion } = useAuth(); // answersVersion: reload after guest answers are saved
   const userId = user?.id;
   const [state, setState] = useState({ loading: true, error: false, data: null });
 
@@ -31,7 +31,7 @@ export function useStudentStats() {
     return () => {
       cancelled = true;
     };
-  }, [userId, board]);
+  }, [userId, board, answersVersion]);
 
   return state;
 }

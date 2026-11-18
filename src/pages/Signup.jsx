@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Check, Eye, EyeOff, LoaderCircle, Lock, TriangleAlert } from "lucide-react";
 
 import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayout";
-import { BOARDS } from "../lib/practice";
+import { guestAnswerCount, guestBoard } from "../lib/guest";
+import { BOARDS, boardLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 import {
@@ -16,9 +17,19 @@ import {
 
 const YEARS = ["Year 9", "Year 10", "Year 11", "Year 12", "Other"];
 
+// The board to preselect: from the link (/signup?board=...) first, otherwise the one practised as a guest
+function initialBoard(fromLink) {
+  const known = (value) => BOARDS.some((b) => b.value === value);
+  if (known(fromLink)) return fromLink;
+  const saved = guestBoard();
+  return known(saved) ? saved : "";
+}
+
 export default function Signup() {
+  const [params] = useSearchParams();
+  const [guestAnswers] = useState(() => guestAnswerCount()); // answers solved before signing up (saved after signup)
   const [form, setForm] = useState({
-    board: "",
+    board: initialBoard(params.get("board")),
     fullName: "",
     schoolYear: "",
     school: "",
@@ -96,7 +107,8 @@ export default function Signup() {
 
     // No session means "Confirm email" is still ON in Supabase
     if (!data.session) setNeedsActivation(true);
-    // Otherwise the session starts and GuestRoute sends them to /dashboard
+    // Otherwise the session starts and GuestRoute sends them to /dashboard. Any guest answers are saved to the
+    // new account by the auth provider as soon as the profile has loaded.
   }
 
   if (needsActivation) {
@@ -136,6 +148,22 @@ export default function Signup() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
+        {guestAnswers > 0 &&
+          (form.board === "" || form.board === guestBoard() ? (
+            <p
+              role="status"
+              className="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-800 dark:text-emerald-200"
+            >
+              <Check className="mt-0.5 size-4 shrink-0" strokeWidth={3} />
+              Your {guestAnswers} {guestAnswers === 1 ? "answer" : "answers"} will be saved to your account
+            </p>
+          ) : (
+            <p role="status" className="rounded-xl border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
+              Your {guestAnswers} practice {guestAnswers === 1 ? "answer was" : "answers were"} for {boardLabel(guestBoard())}, so
+              {guestAnswers === 1 ? " it" : " they"} can only be saved to a {boardLabel(guestBoard())} account.
+            </p>
+          ))}
+
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Exam board</legend>
           <div role="radiogroup" aria-label="Exam board" className="grid gap-3">
