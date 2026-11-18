@@ -1,4 +1,9 @@
-# Pasty CHANGELOG
+## 2026-11-18 | Claude #1 (code)
+- Changes: Stage 10 Part 2A. New migration supabase/migrations/2026-11-18_02_stage10-part2a.sql: topics.is_free_topic (backfilled once: chapter 1, top level), is_trial_topic() now reads it (same signature, student policy untouched), admin_set_topic_free() RPC (admins only), anon read-only SELECT policies on questions (published + free topic) and topics (free only).
+- Changes: Admin "Free topics" tab (FreeTopics.jsx). FREE_TRIAL_CHAPTER removed from plan.js and from Home, Dashboard, Billing, PracticeSetup and PracticeSession; they use the flag via src/lib/freeTopics.js.
+- Changes: Guest practice at /try (GuestPractice.jsx): up to 20 random free MCQs, Tutor mode via QuestionCard (new guest prop), progress in localStorage pasty_guest_v1, resume after reload, 14-day expiry, results screen with Arabic and English signup invite. Home hero is now "Practice for free · no account needed" with the two board buttons.
+- Changes: Signup preselects board (query string or guest storage) and shows "Your N answers will be saved". src/lib/guest.js migrateGuestAnswers() saves answers after signup/login and updates Dashboard stats.
+- Status: SQL applied, deployed to main, ready for live test and Part 2B.# Pasty CHANGELOG
 
 اكتب هنا أي تغيير يعمله أي حساب Claude، من الأقدم للأحدث (الأحدث في الآخر).
 الصيغة: التاريخ | Claude رقم (الدور) ثم البنود.
