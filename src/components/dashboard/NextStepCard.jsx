@@ -5,14 +5,14 @@ import { ArrowRight, Rocket, Users } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { useParentInvite } from "../../lib/parentInvite";
 import { fetchMyShare } from "../../lib/parentShare";
-import ReferralCard from "../ReferralCard";
 
 const primary =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90";
 
 // Which single "next step" the dashboard shows, in priority order:
-//   1. the 5-minute challenge is not done  2. not Pro and no parent link sent yet  3. the invite-code card
-// Returns "challenge" | "parent" | "referral" | null (null while still finding out, or nothing to show).
+//   1. the 5-minute challenge is not done  2. not Pro and no parent link sent yet
+// Returns "challenge" | "parent" | null (null while still finding out, or nothing to show).
+// The invite-code (referral) card no longer lives here: it is on the Profile page.
 export function useNextStep() {
   const { profile, isPro, isExpired } = useAuth();
   const [share, setShare] = useState("loading"); // "loading" | undefined (unknown) | null | object
@@ -32,14 +32,14 @@ export function useNextStep() {
   if (!challengeDone) return "challenge";
   if (!isPro || isExpired) {
     if (share === "loading") return null;
-    if (!share || !(share.sent_count > 0)) return share === undefined ? "referral" : "parent";
+    if (share === undefined) return null; // couldn't find out: show nothing rather than guess
+    if (!share || !(share.sent_count > 0)) return "parent";
   }
-  return profile.referral_code ? "referral" : null;
+  return null;
 }
 
 export default function NextStepCard({ step }) {
   const { openInvite } = useParentInvite();
-  if (step === "referral") return <ReferralCard />;
   const challenge = step === "challenge";
   return (
     <section className="min-w-0 rounded-2xl border border-border/60 bg-card p-4 sm:p-6">

@@ -167,3 +167,12 @@ export function buildPlan(focus, board, start = new Date()) {
     };
   });
 }
+
+// Today's tasks = day 1 of the plan (the plan always starts today). Shared by the Revision page and the
+// Dashboard so both read the same source. Returns null until the student has answered MIN_ATTEMPTS questions
+// on this syllabus, or when the syllabus has no chapters.
+export function buildTodayTasks(stats, topics, board, start = new Date()) {
+  if (!stats || stats.attempts < MIN_ATTEMPTS) return null;
+  const focus = pickFocus(rankChapters(stats, topics, board));
+  return buildPlan(focus, board, start)[0] ?? null;
+}

@@ -612,8 +612,8 @@ export default function Profile() {
       </div>
 
       <SubscriptionCard />
-      {legacyEmail && <EmailCard onSaved={show} />}
       <ReferralCard />
+      {legacyEmail && <EmailCard onSaved={show} />}
       <ParentLinkCard />
       <InstallCard />
       <DetailsCard onSaved={show} />

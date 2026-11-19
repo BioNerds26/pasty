@@ -11,6 +11,8 @@ const quiet =
 
 // "كود الدعوة بتاعك": the student's own invite code, with Copy and Share link.
 // No automatic discount is promised: the admin applies it by hand.
+// Reads profile.referral_code from useAuth(); lives on /profile (below the Subscription card).
+// profile.referred_by is untouched here: it is still loaded by lib/auth.jsx for the checkout discount rules.
 export default function ReferralCard() {
   const { profile } = useAuth();
   const [copied, setCopied] = useState("");
@@ -39,8 +41,8 @@ export default function ReferralCard() {
     <Card className="min-w-0 p-4 sm:p-6">
       <h2 dir="rtl" lang="ar" className="font-semibold tracking-tight">كود الدعوة بتاعك</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">Your invite code</p>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <span dir="ltr" className="select-all rounded-xl border border-border bg-background px-4 py-2.5 font-mono text-lg font-semibold tracking-wider">
+      <div className="mt-4 flex min-w-0 flex-wrap items-center gap-3">
+        <span dir="ltr" className="min-w-0 max-w-full select-all break-all rounded-xl border border-border bg-background px-4 py-2.5 font-mono text-lg font-semibold tracking-wider">
           {code}
         </span>
         <button type="button" onClick={async () => (await copyText(code)) && flash("code")} className={quiet}>
