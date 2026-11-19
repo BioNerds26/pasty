@@ -97,6 +97,15 @@ export default function PracticeSession() {
   const [examElapsed, setExamElapsed] = useState(0);
   const [examError, setExamError] = useState("");
   const startRef = useRef(null);
+  const navRef = useRef(null); // the row of question-number pills
+  // Keep the current question's pill in view (scrolls only the pill row, never the page)
+  useEffect(() => {
+    const row = navRef.current;
+    const el = row?.querySelector('[aria-current="true"]');
+    if (!row || !el) return;
+    const left = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft - (row.clientWidth - el.offsetWidth) / 2;
+    row.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+  }, [index]);
   const endedRef = useRef(false); // the student finished this session: never save it as "unfinished" again
 
   // Load the questions for the chosen filters
@@ -729,7 +738,8 @@ export default function PracticeSession() {
             style={{ width: `${(answeredCount / questions.length) * 100}%` }}
           />
         </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {/* px/py give the ring on the current pill room (overflow clips it otherwise); min-w-0 lets the row shrink to the screen */}
+        <div ref={navRef} className="flex w-full min-w-0 max-w-full gap-1.5 overflow-x-auto px-1.5 py-1.5">
           {questions.map((q, i) => (
             <button
               key={q.id}
@@ -738,7 +748,7 @@ export default function PracticeSession() {
               aria-label={`Go to question ${i + 1}`}
               aria-current={i === index}
               className={cx(
-                "size-8 shrink-0 rounded-lg border text-xs font-medium transition",
+                "size-8 min-w-8 shrink-0 rounded-lg border text-xs font-medium transition",
                 chipTone(q) ?? "border-border/60 bg-card text-muted-foreground hover:bg-muted",
                 i === index && "ring-2 ring-primary"
               )}

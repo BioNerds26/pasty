@@ -10,6 +10,7 @@ import ResumeCard from "../components/dashboard/ResumeCard";
 import WeekActivity from "../components/dashboard/WeekActivity";
 import EmptyState from "../components/EmptyState";
 import TodayTasksCard from "../components/TodayTasksCard";
+import WelcomeModal from "../components/WelcomeModal";
 import { toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
@@ -72,6 +73,8 @@ export default function Dashboard() {
             "Here's how your Biology revision is going."}
         </p>
       </div>
+
+      <WelcomeModal />
 
       <ResumeCard solved={stats.attempts} />
 

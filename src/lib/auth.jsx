@@ -6,7 +6,7 @@ import { clearStoredRef, readStoredRef } from "./referral";
 import { supabase } from "./supabase";
 
 const BASE_COLUMNS =
-  "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board, is_admin, subscription_tier, subscription_expires_at, referral_code, referred_by, has_completed_challenge";
+  "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board, is_admin, subscription_tier, subscription_expires_at, referral_code, referred_by, has_completed_challenge, onboarding_done";
 const PROFILE_COLUMNS = `${BASE_COLUMNS}, practice_layout`;
 
 // Loads one profile. If the practice_layout column has not been added to the database yet

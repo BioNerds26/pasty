@@ -3,6 +3,7 @@ import { FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import BulkImportModal from "../../components/admin/BulkImportModal";
 import FreeTopics from "../../components/admin/FreeTopics";
+import OrdersManager, { countPendingOrders } from "../../components/admin/OrdersManager";
 import Modal from "../../components/Modal";
 import ParentLinks from "../../components/admin/ParentLinks";
 import QuestionForm from "../../components/admin/QuestionForm";
@@ -71,10 +72,12 @@ function QuestionBank({ initialEditing }) {
 export default function Admin() {
   const [tab, setTab] = useState("questions");
   const [pending, setPending] = useState(0); // reports waiting for you (badge)
+  const [pendingOrders, setPendingOrders] = useState(0); // orders waiting for payment confirmation (badge)
   const [jump, setJump] = useState({ question: null, n: 0 }); // question to open in the editor
 
   useEffect(() => {
     countPendingReports().then(setPending);
+    countPendingOrders().then(setPendingOrders);
   }, []);
 
   // "Edit question" on a report: switch to the question bank with that question loaded in the form
@@ -101,6 +104,7 @@ export default function Admin() {
             options={[
               { value: "questions", label: "Question bank" },
               { value: "reports", label: "Reported questions", badge: pending },
+              { value: "orders", label: "Orders", badge: pendingOrders },
               { value: "students", label: "Students & subscriptions" },
               { value: "parents", label: "Parent links" },
               { value: "free", label: "Free topics" },
@@ -121,6 +125,7 @@ export default function Admin() {
 
       {tab === "questions" && <QuestionBank key={jump.n} initialEditing={jump.question} />}
       {tab === "reports" && <ReportedQuestions onEdit={editFromReport} onCountChange={setPending} />}
+      {tab === "orders" && <OrdersManager onCountChange={setPendingOrders} />}
       {tab === "students" && <StudentsManager />}
       {tab === "parents" && <ParentLinks />}
       {tab === "free" && <FreeTopics />}

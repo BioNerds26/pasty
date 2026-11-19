@@ -235,8 +235,64 @@ function Subscribe({ firstName, report }) {
   }
 
   const digits = waDigits(WHATSAPP_NUMBER);
-  const text = `السلام عليكم، أنا ولي أمر ${firstName || "الطالب"}. دفعت اشتراك Pasty (الباقة: ${plan.name}) وده إيصال التحويل. كود التقرير: ${report.ref}`;
+  // The student already created an order (price decided by the database): show it with the payment numbers instead of the plan list
+  const order = report.pending_order && typeof report.pending_order === "object" ? report.pending_order : null;
+  const text = order
+    ? `السلام عليكم، أنا ولي أمر ${firstName || "الطالب"}. دفعت اشتراك Pasty (الباقة: ${order.plan_name}، المبلغ: ${order.final_price} جنيه) وده إيصال التحويل. رقم الطلب: ${order.ref}`
+    : `السلام عليكم، أنا ولي أمر ${firstName || "الطالب"}. دفعت اشتراك Pasty (الباقة: ${plan.name}) وده إيصال التحويل. كود التقرير: ${report.ref}`;
   const receiptUrl = digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+
+  if (order) {
+    return (
+      <div className="space-y-5">
+        <div className="min-w-0 rounded-2xl border border-primary/40 bg-primary/5 p-5">
+          <p className="text-sm font-semibold">
+            {firstName ? `${firstName} ` : "ابنك "}عمل طلب اشتراك مستني الدفع
+          </p>
+          <div className="mt-4 flex min-w-0 flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">الباقة</p>
+              <p dir="ltr" className="break-words text-start font-semibold">{order.plan_name}</p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">المبلغ المطلوب</p>
+              <p dir="ltr" className="text-start text-2xl font-bold tracking-tight">{formatEgp(order.final_price)}</p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">رقم الطلب</p>
+              <p dir="ltr" className="select-all text-start font-mono text-lg font-bold tracking-[0.2em]">{order.ref}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold">
+            1. حوّل <span dir="ltr">{formatEgp(order.final_price)}</span> على فودافون كاش أو إنستاباي
+          </h3>
+          <div className="grid gap-3">
+            <CopyNumber label="فودافون كاش" number={VODAFONE_CASH_NUMBER} />
+            <CopyNumber label="إنستاباي" number={INSTAPAY_NUMBER} />
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold">2. ابعت صورة إيصال التحويل على واتساب</h3>
+          {receiptUrl ? (
+            <a href={receiptUrl} target="_blank" rel="noopener noreferrer" className={primaryButton}>
+              <MessageCircle className="size-5" /> ابعت إيصال الدفع على واتساب
+            </a>
+          ) : (
+            <button type="button" disabled className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-muted text-sm font-medium text-muted-foreground">
+              رقم التواصل لسه مش متحدد
+            </button>
+          )}
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            الرسالة جاهزة فيها الباقة والمبلغ ورقم الطلب ({order.ref}). ضيف صورة الإيصال وابعت. بنفعّل الاشتراك يدوياً بعد ما نتأكد من التحويل.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

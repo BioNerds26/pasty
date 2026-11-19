@@ -5,13 +5,16 @@ import Card from "../components/Card";
 import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
-import { formatDate, planOf } from "../lib/plan";
+import { normalizeOrder, useWallet } from "../lib/orders";
+import { formatDate, formatEgp, planOf } from "../lib/plan";
 
 export default function Billing() {
   const { profile, isAdmin, board } = useAuth();
   const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const [open, setOpen] = useState(false);
   const plan = planOf(profile);
+  const wallet = useWallet(!isAdmin); // a pending order shows here and can be opened again to pay or cancel
+  const pending = normalizeOrder(wallet?.pending_order);
 
   const title = isAdmin
     ? "Admin account"
@@ -56,6 +59,25 @@ export default function Billing() {
           </button>
         )}
       </Card>
+
+      {!isAdmin && pending && plan.state !== "pro" && (
+        <Card className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-primary/40 bg-primary/5 p-4 sm:p-5">
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold">You have an order waiting for payment</p>
+            <p className="mt-0.5 break-words text-xs text-muted-foreground">
+              <span dir="ltr" className="font-mono font-semibold tracking-wider text-foreground">{pending.ref}</span> ·{" "}
+              {pending.plan_name} · <span dir="ltr">{formatEgp(pending.final_price)}</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="inline-flex h-10 items-center justify-center rounded-xl border border-border/60 px-4 text-sm font-semibold transition hover:bg-muted"
+          >
+            Payment details / Cancel
+          </button>
+        </Card>
+      )}
 
       <UpgradeModal open={open} onClose={() => setOpen(false)} />
     </div>
