@@ -1,48 +1,34 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Eye, EyeOff, LoaderCircle, MessageCircle } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 
 import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayout";
-import { WHATSAPP_NUMBER, waDigits } from "../lib/plan";
-import { supabase } from "../lib/supabase";
-import { normalizeUsername, usernameToEmail } from "../lib/username";
+import { signInWithIdentifier } from "../lib/auth";
 
-function friendlyError(message = "") {
-  if (/invalid login credentials/i.test(message)) return "Incorrect username or password.";
-  return message || "Something went wrong. Please try again.";
-}
+// One generic message for a wrong username, a wrong email and a wrong password: nothing reveals which accounts exist.
+const MESSAGES = {
+  credentials: "Incorrect username, email or password. · بيانات الدخول غير صحيحة",
+  throttled: "Too many attempts. Please wait a few minutes and try again. · استنى كام دقيقة وحاول تاني",
+  network: "Check your internet connection and try again. · تأكد من الإنترنت وحاول تاني",
+  other: "Something went wrong. Please try again. · حصلت مشكلة، حاول تاني",
+};
 
 export default function Login() {
-
-  const [username, setUsername] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [forgot, setForgot] = useState(false);
-
-  // Opens WhatsApp to the admin with a password reset request already typed
-  const resetUrl = `https://wa.me/${waDigits(WHATSAPP_NUMBER)}?text=${encodeURIComponent(
-    [
-      "Hello Pasty! I forgot my password and need a reset.",
-      "",
-      `Username: ${username || "(write your username here)"}`,
-      "Full name: ",
-      "Year / school: ",
-    ].join("\n")
-  )}`;
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (submitting) return;
     setError("");
     setSubmitting(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: usernameToEmail(username),
-      password,
-    });
+    const { error: failure } = await signInWithIdentifier(identifier, password);
     setSubmitting(false);
-    if (error) {
-      setError(friendlyError(error.message));
+    if (failure) {
+      setError(MESSAGES[failure] || MESSAGES.other);
       return;
     }
     // GuestRoute now sends them on: the welcome challenge once, otherwise the dashboard (never straight into practice)
@@ -62,17 +48,19 @@ export default function Login() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <Field label="Username" id="username">
+        <Field label="Username or email · اسم المستخدم أو الإيميل" id="identifier">
           <input
-            id="username"
+            id="identifier"
             type="text"
+            dir="ltr"
             autoComplete="username"
             autoCapitalize="none"
             autoCorrect="off"
+            spellCheck={false}
             required
-            value={username}
-            onChange={(e) => setUsername(normalizeUsername(e.target.value))}
-            placeholder="your.username"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder="your.username or you@email.com"
             className={inputClass}
           />
         </Field>
@@ -101,33 +89,10 @@ export default function Login() {
         </Field>
 
         <div className="-mt-1 text-right">
-          <button
-            type="button"
-            onClick={() => setForgot((f) => !f)}
-            aria-expanded={forgot}
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            Forgot password?
-          </button>
+          <Link to="/forgot-password" className="text-sm font-medium text-primary hover:underline">
+            Forgot password? · نسيت كلمة السر؟
+          </Link>
         </div>
-
-        {forgot && (
-          <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-4">
-            <p className="text-sm font-semibold">Reset your password on WhatsApp</p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Pasty accounts use a username, not an email, so we reset passwords by hand. Send us a WhatsApp
-              message and we will send you a new temporary password.
-            </p>
-            <a
-              href={resetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-semibold text-white transition hover:bg-emerald-700"
-            >
-              <MessageCircle className="size-4" /> Reset via WhatsApp
-            </a>
-          </div>
-        )}
 
         <FormError message={error} />
 

@@ -19,6 +19,43 @@ async function fetchProfile(userId) {
   return res;
 }
 
+// ---- Log in with "username or email" ----------------------------------------------------------------------------
+// Text with "@" is an email and is used as it is. Anything else is a username: the database function login_email_for
+// turns it into the account's login email (it is throttled, and answers with a fixed fake address for unknown names,
+// so the password check that follows simply fails the same way as for a wrong password).
+//
+// Resolves to { error: null } or { error: "credentials" | "throttled" | "network" | "other" }.
+// Only "credentials" is shown for a wrong username, a wrong email or a wrong password, so nothing reveals which exist.
+const FAKE_EMAIL = "no-such-user@invalid.invalid";
+const isNetworkError = (err) =>
+  err?.name === "AuthRetryableFetchError" || /failed to fetch|network|load failed/i.test(String(err?.message || ""));
+
+export async function signInWithIdentifier(identifier, password) {
+  const ident = String(identifier ?? "").trim().toLowerCase();
+  if (!ident || !password) return { error: "credentials" };
+
+  let email = ident;
+  if (!ident.includes("@")) {
+    const { data, error } = await supabase.rpc("login_email_for", { p_identifier: ident });
+    if (error) {
+      if (error.code === "54000" || /too many attempts/i.test(error.message || "")) return { error: "throttled" };
+      return { error: isNetworkError(error) ? "network" : "other" };
+    }
+    email = typeof data === "string" && data ? data : FAKE_EMAIL;
+  }
+
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (!error) return { error: null };
+  if (error.status === 429 || /rate limit|too many/i.test(`${error.code || ""} ${error.message || ""}`)) {
+    return { error: "throttled" };
+  }
+  if (isNetworkError(error)) return { error: "network" };
+  if (error.status === 400 || error.code === "invalid_credentials" || /invalid login credentials/i.test(error.message || "")) {
+    return { error: "credentials" };
+  }
+  return { error: "other" };
+}
+
 const AuthContext = createContext({
   session: null,
   user: null,
@@ -57,6 +94,9 @@ export function AuthProvider({ children }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      // SIGNED_IN / PASSWORD_RECOVERY (the 6-digit code on /forgot-password signs the student in) only store the
+      // session here. Nothing redirects: /forgot-password is outside GuestRoute and ProtectedRoute, so the student
+      // stays on step 3 until the new password is saved.
       setSession(newSession);
     });
 

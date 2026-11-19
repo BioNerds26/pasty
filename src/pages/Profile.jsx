@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, ChevronRight, Crown, CreditCard, Download, EllipsisVertical, Eye, EyeOff, FileText, History as HistoryIcon, LoaderCircle, Lock, LogOut, Moon, Share, ShieldCheck, Sparkles, SquarePlus, Sun } from "lucide-react";
+import { Check, ChevronRight, Crown, CreditCard, Download, EllipsisVertical, Eye, EyeOff, FileText, History as HistoryIcon, LoaderCircle, Lock, LogOut, Mail, Moon, Share, ShieldCheck, Sparkles, SquarePlus, Sun } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { Field, FormError, inputClass } from "../components/AuthLayout";
@@ -16,7 +16,7 @@ import { usePWAInstall } from "../lib/usePWAInstall";
 import { supabase } from "../lib/supabase";
 import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
-import { isValidPhone, normalizePhone } from "../lib/username";
+import { isSyntheticEmail, isValidEmail, isValidPhone, normalizeEmail, normalizePhone } from "../lib/username";
 
 const YEARS = ["Year 9", "Year 10", "Year 11", "Year 12", "Other"];
 
@@ -246,6 +246,164 @@ function DetailsCard({ onSaved }) {
   );
 }
 
+/* ----------------------------- email ----------------------------- */
+
+// Legacy accounts (made before real emails) have a placeholder email, so they see "Add a recovery email".
+// Everybody else sees their email and a quiet "Change email". Both use the same call: Supabase emails a
+// confirmation link to the NEW address, and the change only counts once it is opened.
+function EmailCard({ onSaved }) {
+  const { user } = useAuth();
+  const current = user?.email ?? "";
+  const legacy = isSyntheticEmail(current);
+  const [editing, setEditing] = useState(false);
+  const [email, setEmail] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [sentTo, setSentTo] = useState(""); // the address a confirmation was just sent to
+  const pending = sentTo || user?.new_email || ""; // still waiting for the student to open the link
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    if (saving) return;
+    setError("");
+    const next = normalizeEmail(email);
+    if (!isValidEmail(next)) return setError("That email doesn't look right. · الإيميل ده شكله مش صح.");
+    if (next === current.toLowerCase()) return setError("That is already your email. · ده الإيميل الحالي بتاعك.");
+
+    setSaving(true);
+    const { data, error: authError } = await supabase.auth.updateUser(
+      { email: next },
+      { emailRedirectTo: `${window.location.origin}/profile` }
+    );
+    setSaving(false);
+
+    if (authError) {
+      const text = `${authError.code || ""} ${authError.message || ""}`;
+      if (/email_exists|already (been )?registered|already (in use|exists)/i.test(text)) {
+        setError("That email is already used by another account. · الإيميل ده مستخدم في حساب تاني.");
+      } else if (authError.status === 429 || /rate.?limit|only request this after|security purposes/i.test(text)) {
+        setError("Please wait a minute and try again. · استنى دقيقة وحاول تاني.");
+      } else if (/failed to fetch|network|load failed/i.test(text)) {
+        setError("Check your internet connection and try again. · تأكد من الإنترنت وحاول تاني.");
+      } else if (/same_email|different from the current|should be different/i.test(text)) {
+        setError("That is already your email. · ده الإيميل الحالي بتاعك.");
+      } else {
+        setError("The email could not be changed. Please try again. · الإيميل متغيّرش. حاول تاني.");
+      }
+      return;
+    }
+
+    setEditing(false);
+    setEmail("");
+    if (data?.user?.new_email) {
+      setSentTo(next); // waiting for the confirmation link
+    } else {
+      onSaved("Email updated"); // this project applied it straight away
+    }
+  }
+
+  const form = (
+    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <Field label="Email · الإيميل" id="account_email" hint="تأكد إن الإيميل صح لأنه هيوصلك عليه كود استرجاع كلمة السر">
+        <input
+          id="account_email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          dir="ltr"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+          className={inputClass}
+        />
+      </Field>
+      <FormError message={error} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={saving || !email.trim()} className={primaryButton}>
+          {saving ? <LoaderCircle className="size-4 animate-spin" /> : <Mail className="size-4" />}
+          {legacy ? "Add email · ضيف الإيميل" : "Save email · احفظ الإيميل"}
+        </button>
+        {(editing || pending) && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(false);
+              setError("");
+              setEmail("");
+            }}
+            className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+
+  const pendingNote = (
+    <div role="status" className="space-y-1.5 rounded-xl border border-border bg-accent p-4 text-sm text-accent-foreground">
+      <p dir="auto" className="leading-relaxed">
+        هنبعتلك رسالة تأكيد على الإيميل الجديد، افتحها وأكّد.
+      </p>
+      <p className="text-xs opacity-80">We sent a confirmation message to the new address. Open it to finish.</p>
+      <p dir="ltr" className="break-all text-sm font-semibold">
+        {pending}
+      </p>
+      <p dir="auto" className="text-xs opacity-80">
+        لحد ما تأكّد، كمّل دخول عادي. · Until you confirm, keep logging in as usual.
+      </p>
+    </div>
+  );
+
+  if (legacy) {
+    return (
+      <Section
+        title="Add your recovery email · ضيف إيميل لاسترجاع حسابك"
+        hint="Your account has no real email yet, so you could not reset your password by yourself. You keep logging in with your username."
+      >
+        <p dir="auto" className="text-sm leading-relaxed text-muted-foreground">
+          حسابك لسه من غير إيميل حقيقي، فمش هتقدر تسترجع كلمة السر لوحدك. ضيف إيميلك دلوقتي.
+        </p>
+        {pending && !editing ? (
+          <>
+            {pendingNote}
+            <button type="button" onClick={() => setEditing(true)} className="text-sm font-medium text-primary hover:underline">
+              Use a different email · إيميل تاني
+            </button>
+          </>
+        ) : (
+          form
+        )}
+      </Section>
+    );
+  }
+
+  return (
+    <Section title="Email · الإيميل" hint="Your password reset code is sent to this address.">
+      <div className="min-w-0">
+        <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/60 bg-muted/60 px-3.5 py-2 text-sm">
+          <Mail className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate" dir="ltr">
+            {current}
+          </span>
+        </div>
+      </div>
+      {pending && !editing && pendingNote}
+      {editing ? (
+        form
+      ) : (
+        <button type="button" onClick={() => setEditing(true)} className="text-sm font-medium text-primary hover:underline">
+          Change email · غيّر الإيميل
+        </button>
+      )}
+    </Section>
+  );
+}
+
 /* ----------------------------- study preferences ----------------------------- */
 
 function PreferencesCard({ onSaved, onError }) {
@@ -433,8 +591,9 @@ function ShortcutsCard() {
 /* ----------------------------- page ----------------------------- */
 
 export default function Profile() {
-  const { profile, profileLoading, signOut } = useAuth();
+  const { user, profile, profileLoading, signOut } = useAuth();
   const { toast, show, dismiss } = useToast();
+  const legacyEmail = isSyntheticEmail(user?.email);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
@@ -453,10 +612,12 @@ export default function Profile() {
       </div>
 
       <SubscriptionCard />
+      {legacyEmail && <EmailCard onSaved={show} />}
       <ReferralCard />
       <ParentLinkCard />
       <InstallCard />
       <DetailsCard onSaved={show} />
+      {!legacyEmail && <EmailCard onSaved={show} />}
       <PreferencesCard onSaved={show} onError={(m) => show(m, "error")} />
       <PasswordCard onSaved={show} />
       <ShortcutsCard />

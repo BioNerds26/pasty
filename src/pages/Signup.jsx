@@ -9,11 +9,12 @@ import { BOARDS, boardLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 import {
+  isValidEmail,
   isValidPhone,
   isValidUsername,
+  normalizeEmail,
   normalizePhone,
   normalizeUsername,
-  usernameToEmail,
 } from "../lib/username";
 
 const YEARS = ["Year 9", "Year 10", "Year 11", "Year 12", "Other"];
@@ -26,12 +27,61 @@ function initialBoard(fromLink) {
   return known(saved) ? saved : "";
 }
 
+const EMAIL_MESSAGES = {
+  empty: "Enter your email. · اكتب الإيميل بتاعك.",
+  invalid: "That email doesn't look right. · الإيميل ده شكله مش صح.",
+};
+
+// "" when the email is fine, otherwise a friendly message
+function emailProblem(value) {
+  const email = normalizeEmail(value);
+  if (!email) return EMAIL_MESSAGES.empty;
+  return isValidEmail(email) ? "" : EMAIL_MESSAGES.invalid;
+}
+
+// Turns a Supabase signup error into a friendly bilingual message. `kind` lets the page add helpful links.
+function signupProblem(err) {
+  const msg = String(err?.message || "");
+  const code = String(err?.code || "");
+  const text = `${code} ${msg}`;
+  if (err?.status === 429 || /rate.?limit|only request this after|security purposes/i.test(text)) {
+    return { kind: "rate", message: "Please wait a minute and try again. · استنى دقيقة وحاول تاني" };
+  }
+  if (code === "user_already_exists" || code === "email_exists" || /already (been )?registered|already exists/i.test(msg)) {
+    return {
+      kind: "email-taken",
+      message: "That email is already registered. Log in, or use Forgot password. · الإيميل ده مسجّل قبل كده. سجّل دخول أو استخدم نسيت كلمة السر.",
+    };
+  }
+  if (code === "weak_password" || (/password/i.test(msg) && /(at least|weak|too short|easy to guess|characters)/i.test(msg))) {
+    return {
+      kind: "weak",
+      message: "Choose a stronger password (at least 8 characters). · اختار كلمة سر أقوى (8 حروف على الأقل).",
+    };
+  }
+  if (code === "email_address_invalid" || /email.*(invalid|not valid)|invalid.*email/i.test(msg)) {
+    return { kind: "email", message: EMAIL_MESSAGES.invalid };
+  }
+  // The signup trigger fails with this generic text when the username is already in use
+  if (/database error saving new user/i.test(msg)) {
+    return {
+      kind: "username",
+      message: "That username is probably taken. Try another one. · اسم المستخدم ده غالبًا مستخدم، جرّب اسم تاني.",
+    };
+  }
+  if (/failed to fetch|network|load failed/i.test(msg) || err?.name === "AuthRetryableFetchError") {
+    return { kind: "network", message: "Check your internet connection and try again. · تأكد من الإنترنت وحاول تاني" };
+  }
+  return { kind: "other", message: "Something went wrong. Please try again. · حصلت مشكلة، حاول تاني" };
+}
+
 export default function Signup() {
   const [params] = useSearchParams();
   const [guestAnswers] = useState(() => guestAnswerCount()); // answers solved before signing up (saved after signup)
   const [form, setForm] = useState({
     board: initialBoard(params.get("board")),
     fullName: "",
+    email: "",
     schoolYear: "",
     school: "",
     phone: "",
@@ -43,6 +93,8 @@ export default function Signup() {
   const [agreed, setAgreed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [errorKind, setErrorKind] = useState("");
+  const [emailError, setEmailError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [needsActivation, setNeedsActivation] = useState(false);
 
@@ -51,11 +103,23 @@ export default function Signup() {
   async function onSubmit(e) {
     e.preventDefault();
     setError("");
+    setErrorKind("");
 
     const username = normalizeUsername(form.username);
+    const email = normalizeEmail(form.email);
 
     if (!BOARDS.some((b) => b.value === form.board)) {
       setError("Choose your exam board: Cambridge IGCSE 0610 or Edexcel IGCSE 4BI1.");
+      return;
+    }
+    const emailIssue = emailProblem(email);
+    if (emailIssue) {
+      setEmailError(emailIssue);
+      setError(emailIssue);
+      return;
+    }
+    if (username.includes("@")) {
+      setError("A username can't contain @. Your email goes in the Email field. · اسم المستخدم مينفعش فيه @. الإيميل بيتكتب في خانة الإيميل.");
       return;
     }
     if (!isValidUsername(username)) {
@@ -85,7 +149,7 @@ export default function Signup() {
 
     setSubmitting(true);
     const { data, error } = await supabase.auth.signUp({
-      email: usernameToEmail(username),
+      email,
       password: form.password,
       options: {
         data: {
@@ -104,17 +168,17 @@ export default function Signup() {
     setSubmitting(false);
 
     if (error) {
-      if (/already registered|already been registered/i.test(error.message)) {
-        setError("That username is already taken. Try another one.");
-      } else {
-        setError(error.message);
-      }
+      const problem = signupProblem(error);
+      setError(problem.message);
+      setErrorKind(problem.kind);
       return;
     }
 
     // Supabase returns a user with no identities when the email already exists
     if (data.user && data.user.identities?.length === 0) {
-      setError("That username is already taken. Try another one.");
+      const problem = signupProblem({ code: "user_already_exists" });
+      setError(problem.message);
+      setErrorKind(problem.kind);
       return;
     }
 
@@ -139,8 +203,8 @@ export default function Signup() {
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <p>
             Site owner: in Supabase, open Authentication, then Providers, then Email, and
-            turn off <strong>Confirm email</strong>. Since students sign up with a
-            username, no confirmation email can be sent.
+            turn off <strong>Confirm email</strong>. Students should be able to start
+            practising straight after signing up.
           </p>
         </div>
       </AuthLayout>
@@ -292,6 +356,39 @@ export default function Signup() {
           />
         </Field>
 
+        <Field
+          label="Email · الإيميل"
+          id="email"
+          hint="Make sure your email is correct: your password reset code is sent to it. · تأكد إن الإيميل صح لأنه هيوصلك عليه كود استرجاع كلمة السر"
+        >
+          <input
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            dir="ltr"
+            required
+            value={form.email}
+            onChange={(e) => {
+              const value = normalizeEmail(e.target.value);
+              setForm((f) => ({ ...f, email: value }));
+              if (emailError && !emailProblem(value)) setEmailError("");
+            }}
+            onBlur={() => setEmailError(form.email ? emailProblem(form.email) : "")}
+            aria-invalid={Boolean(emailError)}
+            placeholder="you@example.com"
+            className={inputClass}
+          />
+          {emailError && (
+            <p role="alert" className="text-xs text-destructive">
+              {emailError}
+            </p>
+          )}
+        </Field>
+
         <Field label="Username" id="username" hint="3 to 20 characters: letters, numbers, dot or underscore.">
           <input
             id="username"
@@ -367,6 +464,16 @@ export default function Signup() {
         </label>
 
         <FormError message={error} />
+        {errorKind === "email-taken" && (
+          <p className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <Link to="/login" className="font-medium text-primary hover:underline">
+              Log in · سجّل دخول
+            </Link>
+            <Link to="/forgot-password" className="font-medium text-primary hover:underline">
+              Forgot password? · نسيت كلمة السر؟
+            </Link>
+          </p>
+        )}
 
         <button
           type="submit"

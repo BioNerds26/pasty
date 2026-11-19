@@ -11,6 +11,7 @@ import Admin from "./pages/admin/Admin";
 import Billing from "./pages/Billing";
 import Bookmarks from "./pages/Bookmarks";
 import Dashboard from "./pages/Dashboard";
+import ForgotPassword from "./pages/ForgotPassword";
 import GuestPractice from "./pages/GuestPractice";
 import History from "./pages/History";
 import Home from "./pages/Home";
@@ -79,6 +80,10 @@ export default function App() {
           {/* Legal pages: public */}
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
+
+          {/* Password reset by emailed code: public, and deliberately NOT inside GuestRoute or ProtectedRoute.
+              Checking the code signs the student in, and they must stay here on step 3 until the new password is saved. */}
+          <Route path="/forgot-password" element={<ForgotPassword />} />
 
           {/* Only for logged-out visitors */}
           <Route element={<GuestRoute />}>

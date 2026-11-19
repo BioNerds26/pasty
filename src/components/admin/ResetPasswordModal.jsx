@@ -143,6 +143,10 @@ export default function ResetPasswordModal({ student, onClose, onDone }) {
           </>
         ) : (
           <form onSubmit={save} className="space-y-4">
+            <p className="rounded-xl bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
+              Students can now reset their own password from the Forgot password page. Use this only if they cannot receive
+              emails.
+            </p>
             <div className="space-y-1.5">
               <label htmlFor="new-password" className="text-sm font-medium">
                 New temporary password
