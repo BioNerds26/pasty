@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import Footer from "./components/Footer";
@@ -14,6 +15,10 @@ import GuestPractice from "./pages/GuestPractice";
 import History from "./pages/History";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
+import ParentPublicReport from "./pages/ParentPublicReport";
+import Privacy from "./pages/Privacy";
+import Terms from "./pages/Terms";
+import WelcomeChallenge from "./pages/WelcomeChallenge";
 import ParentReport from "./pages/ParentReport";
 import PracticeSession from "./pages/PracticeSession";
 import PracticeSetup from "./pages/PracticeSetup";
@@ -21,6 +26,7 @@ import Profile from "./pages/Profile";
 import Revision from "./pages/Revision";
 import Signup from "./pages/Signup";
 import { useAuth } from "./lib/auth";
+import { captureRefFromUrl } from "./lib/referral";
 import { pageWidth } from "./lib/layout";
 import { cx } from "./lib/utils";
 
@@ -34,8 +40,23 @@ function Placeholder({ title }) {
 }
 
 export default function App() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { user } = useAuth();
+
+  // Keep an invite code from any address (?ref=...) until the visitor signs up
+  useEffect(() => {
+    captureRefFromUrl(search);
+  }, [search]);
+
+  // The public parent report is its own page: no navbar, no bottom bar, no login prompts
+  if (pathname.startsWith("/p/")) {
+    return (
+      <Routes>
+        <Route path="/p/:token" element={<ParentPublicReport />} />
+      </Routes>
+    );
+  }
+
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip">
       <Navbar />
@@ -55,6 +76,10 @@ export default function App() {
           {/* Free practice for visitors without an account (a logged-in user is sent to /practice) */}
           <Route path="/try" element={<GuestPractice />} />
 
+          {/* Legal pages: public */}
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+
           {/* Only for logged-out visitors */}
           <Route element={<GuestRoute />}>
             <Route path="/login" element={<Login />} />
@@ -63,6 +88,7 @@ export default function App() {
 
           {/* Only for logged-in users; others are sent to /login */}
           <Route element={<ProtectedRoute />}>
+            <Route path="/welcome-challenge" element={<WelcomeChallenge />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/practice" element={<PracticeSetup />} />
             <Route path="/practice/session" element={<PracticeSession />} />
@@ -83,7 +109,7 @@ export default function App() {
           <Route path="*" element={<Placeholder title="Page not found" />} />
         </Routes>
       </main>
-      {pathname === "/" && <Footer />}
+      {(pathname === "/" || pathname === "/privacy" || pathname === "/terms") && <Footer />}
       <MobileBottomNav />
     </div>
   );

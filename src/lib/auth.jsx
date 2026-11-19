@@ -2,10 +2,11 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Toast, { useToast } from "../components/Toast";
 import { migrateGuestAnswers } from "./guest";
 import { planOf } from "./plan";
+import { clearStoredRef, readStoredRef } from "./referral";
 import { supabase } from "./supabase";
 
 const BASE_COLUMNS =
-  "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board, is_admin, subscription_tier, subscription_expires_at";
+  "id, full_name, role, username, school, school_year, phone, parent_phone, target_grade, board, is_admin, subscription_tier, subscription_expires_at, referral_code, referred_by, has_completed_challenge";
 const PROFILE_COLUMNS = `${BASE_COLUMNS}, practice_layout`;
 
 // Loads one profile. If the practice_layout column has not been added to the database yet
@@ -29,6 +30,7 @@ const AuthContext = createContext({
   board: null, // "cambridge_0610" or "edexcel_4bi1": the student's locked exam board
   loading: true, // true until we know whether someone is logged in
   profileLoading: false,
+  guestSettled: false, // true once guest answers and the invite code were handled for this login
   answersVersion: 0, // goes up when answers are added to the account behind the scenes (guest answers saved at signup)
   signOut: async () => {},
   patchProfile: () => {}, // update the loaded profile after the student saves changes
@@ -42,6 +44,7 @@ export function AuthProvider({ children }) {
   const [, tick] = useState(0); // bumped to re-check the plan when it runs out, or when the tab comes back
   const [answersVersion, setAnswersVersion] = useState(0);
   const { toast, show, dismiss } = useToast();
+  const [settledFor, setSettledFor] = useState(null); // user whose guest answers + invite code were handled
   const migratedFor = useRef(null); // the user whose guest answers were already handled during this visit
 
   // 1. Who is logged in?
@@ -87,14 +90,34 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!userId || profileId !== userId || migratedFor.current === userId) return;
     migratedFor.current = userId;
-    migrateGuestAnswers(userId).then(({ saved, error }) => {
+    const current = profile;
+    (async () => {
+      const { saved, error } = await migrateGuestAnswers(userId);
       if (saved > 0) {
         setAnswersVersion((n) => n + 1); // dashboard and revision reload their numbers
         show(`Your ${saved} ${saved === 1 ? "answer was" : "answers were"} saved`);
       } else if (error) {
         show("We couldn't save your practice answers yet. We'll try again next time you open Pasty.", "error");
       }
-    });
+      // Invite code: send the saved one (if any), and give everybody who has no code of their own one.
+      // An invalid code never blocks anything: it only shows a gentle message.
+      try {
+        const code = readStoredRef();
+        if (code || !current.referral_code) {
+          const { data, error: refError } = await supabase.rpc("set_my_referral", { p_referred_by: code });
+          if (!refError && data) {
+            clearStoredRef();
+            setProfile((p) => (p ? { ...p, referral_code: data.referral_code ?? p.referral_code, referred_by: data.referred_by ?? p.referred_by } : p));
+            if (code && data.referral_valid === false) {
+              setTimeout(() => show("That invite code couldn't be used, but your account is ready. · كود الدعوة مش صالح، بس حسابك جاهز"), saved > 0 ? 3400 : 0);
+            }
+          }
+        }
+      } catch {
+        /* never blocks anything */
+      }
+      setSettledFor(userId);
+    })();
   }, [userId, profileId, show]);
 
   // Reload the profile when the student returns to the tab, so a plan the admin just activated
@@ -134,6 +157,7 @@ export function AuthProvider({ children }) {
     isExpired: !profile?.is_admin && plan.state === "expired",
     loading,
     profileLoading: Boolean(userId) && !profile && !profileError,
+    guestSettled: settledFor === userId && Boolean(userId),
     answersVersion,
     signOut: () => supabase.auth.signOut(),
     patchProfile: (patch) => setProfile((p) => (p ? { ...p, ...patch } : p)),

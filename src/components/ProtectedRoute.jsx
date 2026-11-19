@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { postLoginPath } from "../lib/challenge";
 
 function FullPageMessage({ children }) {
   return (
@@ -29,10 +30,10 @@ export function AdminRoute() {
 
 // Wrap /login and /signup. Already logged in -> go to the app.
 export function GuestRoute() {
-  const { user, loading } = useAuth();
+  const { user, loading, profile, profileLoading } = useAuth();
 
-  if (loading) return <FullPageMessage>Loading…</FullPageMessage>;
-  // Always land on the dashboard first (never straight into a practice session)
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (loading || (user && profileLoading)) return <FullPageMessage>Loading…</FullPageMessage>;
+  // After signup or login: the 5-minute challenge once, otherwise the dashboard (never straight into a practice session)
+  if (user) return <Navigate to={postLoginPath(profile)} replace />;
   return <Outlet />;
 }

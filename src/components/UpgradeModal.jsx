@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Crown, MessageCircle } from "lucide-react";
 
 import { useAuth } from "../lib/auth";
+import { copyText } from "../lib/clipboard";
+import { useParentInvite } from "../lib/parentInvite";
 import {
   PLAN_FEATURES,
   PLANS,
@@ -16,29 +18,6 @@ import { cx } from "../lib/utils";
 import Modal from "./Modal";
 
 const DEFAULT_PLAN = PLANS.find((p) => p.best)?.id ?? PLANS[0].id;
-
-// Copies text. Falls back to an old-style copy for browsers that block the clipboard API.
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    try {
-      const box = document.createElement("textarea");
-      box.value = text;
-      box.setAttribute("readonly", "");
-      box.style.position = "fixed";
-      box.style.opacity = "0";
-      document.body.appendChild(box);
-      box.select();
-      const ok = document.execCommand("copy");
-      box.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-}
 
 function PlanCard({ plan, selected, onSelect }) {
   const perMonth = plan.months > 1 ? Math.round(plan.price / plan.months) : null;
@@ -94,6 +73,7 @@ export default function UpgradeModal({ open, onClose, reason }) {
   const [planId, setPlanId] = useState(DEFAULT_PLAN);
   const [copied, setCopied] = useState(""); // which number was just copied: "" | "vodafone" | "instapay"
   const timer = useRef(null);
+  const { openInvite } = useParentInvite();
 
   // Start from the best-value plan each time the pop-up opens
   useEffect(() => {
@@ -216,6 +196,19 @@ export default function UpgradeModal({ open, onClose, reason }) {
           <p className="text-center text-xs text-muted-foreground">
             The message already has your name, username, exam board, chosen plan and price. Attach the receipt
             screenshot, send it, and we switch your account to Pro.
+          </p>
+          {/* Closes this pop-up first, then opens the parent one (never two pop-ups stacked) */}
+          <p className="text-center">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                openInvite();
+              }}
+              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              اطلب من ولي أمرك يدفع · Ask your parent to pay
+            </button>
           </p>
         </section>
       </div>

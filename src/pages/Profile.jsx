@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 
 import { Field, FormError, inputClass } from "../components/AuthLayout";
 import Card from "../components/Card";
+import ParentLinkCard from "../components/ParentLinkCard";
+import ReferralCard from "../components/ReferralCard";
 import Segmented from "../components/Segmented";
 import { useTheme } from "../components/ThemeProvider";
 import Toast, { useToast } from "../components/Toast";
@@ -451,6 +453,8 @@ export default function Profile() {
       </div>
 
       <SubscriptionCard />
+      <ReferralCard />
+      <ParentLinkCard />
       <InstallCard />
       <DetailsCard onSaved={show} />
       <PreferencesCard onSaved={show} onError={(m) => show(m, "error")} />

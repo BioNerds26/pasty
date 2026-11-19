@@ -9,6 +9,7 @@ import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { AuthProvider } from "./lib/auth";
+import { ParentInviteProvider } from "./lib/parentInvite";
 import { UpgradeProvider } from "./lib/upgrade";
 import "./index.css";
 
@@ -18,9 +19,11 @@ createRoot(document.getElementById("root")).render(
       <BrowserRouter>
         <ThemeProvider defaultTheme="light">
           <AuthProvider>
-            <UpgradeProvider>
-              <App />
-            </UpgradeProvider>
+            <ParentInviteProvider>
+              <UpgradeProvider>
+                <App />
+              </UpgradeProvider>
+            </ParentInviteProvider>
           </AuthProvider>
         </ThemeProvider>
       </BrowserRouter>

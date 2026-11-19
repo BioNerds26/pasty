@@ -24,6 +24,12 @@ export default function Footer() {
           <a href="#pricing" className={linkClass}>
             Pricing
           </a>
+          <Link to="/privacy" className={linkClass}>
+            Privacy
+          </Link>
+          <Link to="/terms" className={linkClass}>
+            Terms
+          </Link>
           {user ? (
             <Link to="/dashboard" className={linkClass}>
               Dashboard

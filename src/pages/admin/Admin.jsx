@@ -4,6 +4,7 @@ import { FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
 import BulkImportModal from "../../components/admin/BulkImportModal";
 import FreeTopics from "../../components/admin/FreeTopics";
 import Modal from "../../components/Modal";
+import ParentLinks from "../../components/admin/ParentLinks";
 import QuestionForm from "../../components/admin/QuestionForm";
 import QuestionList from "../../components/admin/QuestionList";
 import ReportedQuestions, { countPendingReports } from "../../components/admin/ReportedQuestions";
@@ -101,6 +102,7 @@ export default function Admin() {
               { value: "questions", label: "Question bank" },
               { value: "reports", label: "Reported questions", badge: pending },
               { value: "students", label: "Students & subscriptions" },
+              { value: "parents", label: "Parent links" },
               { value: "free", label: "Free topics" },
             ]}
           />
@@ -120,6 +122,7 @@ export default function Admin() {
       {tab === "questions" && <QuestionBank key={jump.n} initialEditing={jump.question} />}
       {tab === "reports" && <ReportedQuestions onEdit={editFromReport} onCountChange={setPending} />}
       {tab === "students" && <StudentsManager />}
+      {tab === "parents" && <ParentLinks />}
       {tab === "free" && <FreeTopics />}
     </div>
   );

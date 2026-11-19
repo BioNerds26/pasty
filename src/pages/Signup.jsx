@@ -4,6 +4,7 @@ import { Check, Eye, EyeOff, LoaderCircle, Lock, TriangleAlert } from "lucide-re
 
 import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayout";
 import { guestAnswerCount, guestBoard } from "../lib/guest";
+import { normalizeRef, readStoredRef, storeRef } from "../lib/referral";
 import { BOARDS, boardLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -37,7 +38,9 @@ export default function Signup() {
     parentPhone: "",
     username: "",
     password: "",
+    referral: readStoredRef() ?? "", // optional invite code, prefilled from ?ref=
   });
+  const [agreed, setAgreed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -72,6 +75,14 @@ export default function Signup() {
       return;
     }
 
+    if (!agreed) {
+      setError("Please agree to the Terms and Privacy Policy to continue. · وافق على الشروط وسياسة الخصوصية للمتابعة.");
+      return;
+    }
+
+    // Keep the invite code (or forget it if it was cleared); the auth provider sends it once the account has a session
+    storeRef(form.referral);
+
     setSubmitting(true);
     const { data, error } = await supabase.auth.signUp({
       email: usernameToEmail(username),
@@ -85,6 +96,8 @@ export default function Signup() {
           parent_phone: normalizePhone(form.parentPhone),
           school: form.school.trim(),
           school_year: form.schoolYear,
+          consent_version: "2026-11",
+          consented_at: new Date().toISOString(),
         },
       },
     });
@@ -318,6 +331,40 @@ export default function Signup() {
             </button>
           </div>
         </Field>
+
+        <Field label="Referral Code (كود الدعوة، اختياري)" id="referral" hint="Optional. If a friend invited you, type their code.">
+          <input
+            id="referral"
+            type="text"
+            autoCapitalize="none"
+            autoCorrect="off"
+            value={form.referral}
+            onChange={(e) => setForm((f) => ({ ...f, referral: normalizeRef(e.target.value) }))}
+            placeholder="e.g. khaled1626"
+            className={inputClass}
+          />
+        </Field>
+
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            required
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+          />
+          <span>
+            أوافق على{" "}
+            <Link to="/terms" target="_blank" className="font-medium text-primary hover:underline">
+              الشروط
+            </Link>{" "}
+            و{" "}
+            <Link to="/privacy" target="_blank" className="font-medium text-primary hover:underline">
+              سياسة الخصوصية
+            </Link>
+            <span className="block text-xs text-muted-foreground">I agree to the Terms and the Privacy Policy</span>
+          </span>
+        </label>
 
         <FormError message={error} />
 

@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Bookmark, FileText, Flame, ListChecks, Lock, Rocket, Sparkles, Target } from "lucide-react";
 
 import Card from "../components/Card";
@@ -6,6 +6,7 @@ import ChapterMastery from "../components/dashboard/ChapterMastery";
 import DashboardSkeleton from "../components/dashboard/DashboardSkeleton";
 import KpiCard from "../components/dashboard/KpiCard";
 import QuickActions from "../components/dashboard/QuickActions";
+import NextStepCard, { useNextStep } from "../components/dashboard/NextStepCard";
 import ResumeCard from "../components/dashboard/ResumeCard";
 import WeekActivity from "../components/dashboard/WeekActivity";
 import EmptyState from "../components/EmptyState";
@@ -27,6 +28,9 @@ export default function Dashboard() {
   const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const { openUpgrade } = useUpgrade();
   const { loading, error, data } = useStudentStats();
+  const location = useLocation();
+  const notice = location.state?.notice; // e.g. the challenge had no questions yet
+  const nextStep = useNextStep(); // ONE promo card at a time
 
   if (profileLoading || loading) {
     return <DashboardSkeleton />;
@@ -80,7 +84,13 @@ export default function Dashboard() {
 
       <ResumeCard solved={stats.attempts} />
 
-      {!isPro && !isExpired && (
+      {notice && (
+        <p role="status" className="rounded-xl border border-border/60 bg-card p-4 text-sm text-muted-foreground">{notice}</p>
+      )}
+
+      {nextStep && <NextStepCard step={nextStep} />}
+
+      {!isPro && !isExpired && !nextStep && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card px-4 py-4 text-sm sm:px-6">
           <span className="min-w-0 text-muted-foreground">
             <strong className="font-semibold text-foreground">Free plan:</strong> {freeNote(freeTopics, "open as a trial")} Upgrade to unlock every

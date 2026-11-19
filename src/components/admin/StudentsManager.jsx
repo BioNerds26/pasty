@@ -21,7 +21,7 @@ import WeeklyReportModal from "./WeeklyReportModal";
 
 const LIMIT = 1000;
 const COLUMNS =
-  "id, full_name, username, board, school_year, school, phone, parent_phone, is_admin, subscription_tier, subscription_expires_at, created_at";
+  "id, full_name, username, board, school_year, school, phone, parent_phone, is_admin, subscription_tier, subscription_expires_at, created_at, referral_code, referred_by";
 
 // The three "add time" buttons. The days come from PLANS, so they always match the prices shown to students.
 const ADD_BUTTONS = [
@@ -198,7 +198,7 @@ export default function StudentsManager() {
       if (sentFilter === "todo" && sent.has(s.id)) return false;
       if (sentFilter === "inactive" && reports.get(s.id)?.solved !== 0) return false;
       if (!needle) return true;
-      return [s.full_name, s.username, s.school, s.phone, s.parent_phone]
+      return [s.full_name, s.username, s.school, s.phone, s.parent_phone, s.referral_code, s.referred_by]
         .filter(Boolean)
         .some((v) => v.toLowerCase().includes(needle));
     });
@@ -229,7 +229,7 @@ export default function StudentsManager() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, username, school or number"
+            placeholder="Search name, username, school, number or invite code"
             aria-label="Search students"
             className={cx(inputClass, "pl-10")}
           />
@@ -272,7 +272,7 @@ export default function StudentsManager() {
           <table className="w-full min-w-[78rem] text-left text-sm">
             <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
-                {["Student", "Board", "Year", "School", "WhatsApp", "Parent WhatsApp", "Last 7 Days", "Current plan", "Change plan"].map((h) => (
+                {["Student", "Board", "Year", "School", "WhatsApp", "Parent WhatsApp", "Invite code", "Referred by", "Last 7 Days", "Current plan", "Change plan"].map((h) => (
                   <th key={h || "actions"} className="px-4 py-3 font-medium">
                     {h}
                   </th>
@@ -282,7 +282,7 @@ export default function StudentsManager() {
             <tbody className="divide-y divide-border">
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={11} className="px-4 py-10 text-center text-muted-foreground">
                     No students match.
                   </td>
                 </tr>
@@ -308,6 +308,8 @@ export default function StudentsManager() {
                     <td className="px-4 py-3">{s.school || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3"><Phone value={s.phone} /></td>
                     <td className="whitespace-nowrap px-4 py-3"><Phone value={s.parent_phone} /></td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{s.referral_code || "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{s.referred_by || "—"}</td>
                     <td className="px-4 py-3">
                       {(() => {
                         const r = reports.get(s.id);
