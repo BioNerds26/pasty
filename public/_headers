@@ -1,0 +1,5 @@
+# Parent report pages (/p/<token>) must stay private: never indexed, never leak the link in the Referer header, never cached.
+/p/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
