@@ -7,7 +7,7 @@ import { useParentInvite } from "../../lib/parentInvite";
 import { fetchMyShare } from "../../lib/parentShare";
 
 const primary =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90";
+  "inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90 sm:w-auto";
 
 // Which single "next step" the dashboard shows, in priority order:
 //   1. the 5-minute challenge is not done  2. not Pro and no parent link sent yet
@@ -43,7 +43,7 @@ export default function NextStepCard({ step }) {
   const challenge = step === "challenge";
   return (
     <section className="min-w-0 rounded-2xl border border-border/60 bg-card p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             {challenge ? <Rocket className="size-5" /> : <Users className="size-5" />}
