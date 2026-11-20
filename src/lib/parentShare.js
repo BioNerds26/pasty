@@ -180,24 +180,50 @@ const short = (text, max) => {
   return t.length > max ? `${t.slice(0, max - 1).trim()}…` : t;
 };
 
+// "سؤال" / "سؤالين" / "5 أسئلة" / "12 سؤال"
+const questions = (n) => (n === 1 ? "سؤال" : n === 2 ? "سؤالين" : n <= 10 ? `${n} أسئلة` : `${n} سؤال`);
+
+// "يوم" / "يومين" / "3 أيام" / "11 يوم"
+const days = (n) => (n === 1 ? "يوم" : n === 2 ? "يومين" : n <= 10 ? `${n} أيام` : `${n} يوم`);
+
 // The Arabic message the student sends to a parent. Always under 700 characters.
+// It leads with effort (streak and questions solved), then says the report link holds this week's tip for the parent.
+// The score and the weak chapter come last, and are dropped first when the message gets long.
 export function buildWhatsappMessage(snapshot, firstName, link) {
   const totals = snapshot?.totals ?? {};
   const weak = snapshot?.weaknesses?.[0]?.title;
-  const build = (withWeak) =>
+  const answered = Number(totals.answered) || 0;
+  const week = Number(totals.weekCount) || 0;
+  const streak = Number(totals.streak) || 0;
+  const who = short(firstName, 20) || "ابنك";
+
+  const solved =
+    answered > 0
+      ? `✅ حليت ${questions(answered)}${week > 0 && week < answered ? ` (${week} منهم الأسبوع ده)` : ""}`
+      : null;
+
+  const build = (withScore, withWeak) =>
     [
       "السلام عليكم 👋",
-      `أنا ${short(firstName, 20) || "ابنك"}، حليت تحدي الأحياء على Pasty وجبت ${totals.correct ?? 0} من ${totals.answered ?? 0} (${totals.accuracy ?? 0}٪).`,
-      withWeak && weak ? `محتاج أركز على: ${short(weak, 40)}` : null,
-      "جهزتلك تقريري وخطة مذاكرة لمدة أسبوع في الرابط ده:",
+      `أنا ${who}، بذاكر الأحياء على Pasty وحبيت أطمنك على مجهودي 💪`,
+      streak > 1 ? `🔥 ${days(streak)} مذاكرة ورا بعض` : streak === 1 ? "🔥 بدأت سلسلة مذاكرة يومية" : null,
+      solved,
+      withScore && answered > 0 ? `🎯 نسبة الإجابات الصحيحة ${totals.accuracy ?? 0}٪` : null,
+      withWeak && weak ? `📌 الجزء اللي هركز عليه: ${short(weak, 40)}` : null,
+      "",
+      "جهزتلك تقريري وخطة مذاكرة لأسبوع في الرابط ده، وفيه كمان نصيحة الأسبوع: إزاي تدعمني في المذاكرة 💡",
       link,
+      "",
       "نفسي تشتركلي في Pasty عشان أكمل باقي المنهج. شكراً ❤️",
     ]
       .filter((line) => line !== null)
       .join("\n");
 
-  const full = build(true);
-  return full.length <= MAX_MESSAGE_LENGTH ? full : build(false);
+  for (const [score, weakLine] of [[true, true], [true, false], [false, false]]) {
+    const text = build(score, weakLine);
+    if (text.length <= MAX_MESSAGE_LENGTH) return text;
+  }
+  return build(false, false);
 }
 
 // https://wa.me/<number>?text=...   (or https://wa.me/?text=... when there is no parent number: WhatsApp then asks who to send to)
