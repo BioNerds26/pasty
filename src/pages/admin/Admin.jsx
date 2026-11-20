@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import BulkImportModal from "../../components/admin/BulkImportModal";
@@ -70,6 +71,7 @@ function QuestionBank({ initialEditing }) {
 }
 
 export default function Admin() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState("questions");
   const [pending, setPending] = useState(0); // reports waiting for you (badge)
   const [pendingOrders, setPendingOrders] = useState(0); // orders waiting for payment confirmation (badge)
@@ -100,7 +102,7 @@ export default function Admin() {
           <Segmented
             label="Admin sections"
             value={tab}
-            onChange={setTab}
+            onChange={(value) => (value === "ai-grading" ? navigate("/admin/ai-grading") : setTab(value))}
             options={[
               { value: "questions", label: "Question bank" },
               { value: "reports", label: "Reported questions", badge: pending },
@@ -108,6 +110,7 @@ export default function Admin() {
               { value: "students", label: "Students & subscriptions" },
               { value: "parents", label: "Parent links" },
               { value: "free", label: "Free topics" },
+              { value: "ai-grading", label: "AI grading" },
             ]}
           />
         </div>
