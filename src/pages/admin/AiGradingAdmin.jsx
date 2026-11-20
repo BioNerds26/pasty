@@ -120,13 +120,13 @@ export default function AiGradingAdmin() {
   }
 
   function failNote(res) {
-    const bits = [res.error_code, res.http_status, res.detail].filter(Boolean).join(" | ");
+    const bits = [res.error_code, res.http_status, res.detail, res.latency_ms ? `${res.latency_ms} ms` : ""].filter(Boolean).join(" | ");
     return `Failed: ${res.code ?? "error"}${res.message_en ? ` – ${res.message_en}` : ""}${bits ? ` [${bits}]` : ""}`;
   }
 
   async function testModel() {
     const res = await adminCall("test_model", { model: String(form.model ?? "").trim() });
-    setModelNote(res.ok ? "Model works ✔" : failNote(res));
+    setModelNote(res.ok ? `Model works ✔ (${res.latency_ms ?? "?"} ms)` : failNote(res));
   }
 
   /* ---------------- Try it ---------------- */

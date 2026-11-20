@@ -444,15 +444,17 @@ async function testModel(model: unknown): Promise<Response> {
   const m = typeof model === "string" ? cleanModel(model.trim()) : "";
   if (!MODEL_RE.test(m)) return fail("bad_request");
   if (!geminiKey()) return fail("not_configured");
+  const t0 = Date.now();
   const out = await callGemini(
     m,
     { contents: [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }], generationConfig: { temperature: 0 } },
-    15000
+    45000 // generous on purpose: newer models can "think" for a long time; we want to MEASURE the delay, not cut it off
   );
-  if (out.ok) return json({ ok: true, status: "ok", model: m });
+  const latency_ms = Date.now() - t0;
+  if (out.ok) return json({ ok: true, status: "ok", model: m, latency_ms });
   // admin-only action, so it is safe to show Google's HTTP status and message here
   console.log(`test_model model=${m} code=${out.errorCode} http=${out.httpStatus ?? "-"}`);
-  return fail(out.code, { error_code: out.errorCode, http_status: out.httpStatus ?? null, detail: out.detail ?? null });
+  return fail(out.code, { error_code: out.errorCode, http_status: out.httpStatus ?? null, detail: out.detail ?? null, latency_ms });
 }
 
 /* ------------------------------ the main handler ------------------------------ */
