@@ -4,6 +4,7 @@ import { CalendarCheck, Clock, FlaskConical, Lock, Pencil, Play, Sparkles, Timer
 import Card from "../components/Card";
 import EmptyState from "../components/EmptyState";
 import RevisionActions from "../components/RevisionActions";
+import StudyPlanner from "../components/StudyPlanner";
 import TodayTasksCard from "../components/TodayTasksCard";
 import { chapterLabel, toneFor } from "../lib/analytics";
 import { COMMAND_WORDS, EXAM_TIPS } from "../lib/examTips";
@@ -204,6 +205,8 @@ export default function Revision() {
       </div>
 
       <RevisionActions missedCount={stats.missedCount} bookmarkCount={bookmarkCount} />
+
+      <StudyPlanner board={board} topics={topics} stats={stats} />
 
       {!ready ? (
         <EmptyState
