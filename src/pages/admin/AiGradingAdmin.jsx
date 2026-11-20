@@ -53,6 +53,30 @@ function Chips({ title, map }) {
   );
 }
 
+// The Edge Function writes "via:<provider>|<failed attempts>" into error_code on success,
+// and "g:<reason>,c:<reason>,q:<reason>" (Gemini, Cerebras, Groq) on failure. No SQL change needed.
+const PROVIDER_LABEL = { gemini: "Gemini", cerebras: "Cerebras", groq: "Groq" };
+function providerOf(log) {
+  const m = /^via:(gemini|cerebras|groq)(?:\|(.*))?$/.exec(log.error_code ?? "");
+  if (m) return { name: PROVIDER_LABEL[m[1]], fallbackTrail: m[2] ?? "", error: "" };
+  return { name: "—", fallbackTrail: "", error: log.error_code ?? "" };
+}
+
+function AttemptsNote({ res }) {
+  if (!res?.provider) return null;
+  const failed = (res.attempts ?? []).filter((a) => a.error_code !== "no_key");
+  return (
+    <p className="rounded-xl border border-border/60 bg-background p-3 text-xs" dir="ltr">
+      Graded by <strong>{PROVIDER_LABEL[res.provider] ?? res.provider}</strong> ({res.model_used})
+      {failed.length > 0 && (
+        <span className="text-muted-foreground">
+          {" "}after fallback: {failed.map((a) => `${PROVIDER_LABEL[a.provider]} ${a.error_code}`).join(", ")}
+        </span>
+      )}
+    </p>
+  );
+}
+
 const inputCls =
   "h-10 w-full min-w-0 rounded-xl border border-border/60 bg-background px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/25";
 const primaryBtn =
@@ -126,7 +150,14 @@ export default function AiGradingAdmin() {
 
   async function testModel() {
     const res = await adminCall("test_model", { model: String(form.model ?? "").trim() });
-    setModelNote(res.ok ? `Model works ✔ (${res.latency_ms ?? "?"} ms)` : failNote(res));
+    setModelNote(res.ok ? `Gemini model works ✔ (${res.latency_ms ?? "?"} ms)` : failNote(res));
+  }
+
+  // fallback providers: tests the server's default model (secrets CEREBRAS_MODEL / GROQ_MODEL can change it)
+  async function testProvider(provider) {
+    const res = await adminCall("test_model", { provider });
+    const label = PROVIDER_LABEL[provider];
+    setModelNote(res.ok ? `${label} works ✔ (${res.model}, ${res.latency_ms ?? "?"} ms)` : `${label}: ${failNote(res)}`);
   }
 
   /* ---------------- Try it ---------------- */
@@ -198,6 +229,15 @@ export default function AiGradingAdmin() {
                 ))}
               </select>
             )}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button type="button" className={outlineBtn} onClick={() => testProvider("cerebras")} disabled={!!modelBusy}>
+                {modelBusy === "test_model" && <LoaderCircle className="size-4 animate-spin" />} Test Cerebras (2nd)
+              </button>
+              <button type="button" className={outlineBtn} onClick={() => testProvider("groq")} disabled={!!modelBusy}>
+                {modelBusy === "test_model" && <LoaderCircle className="size-4 animate-spin" />} Test Groq (3rd)
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground">Order: Gemini → Cerebras → Groq. A provider with no key is skipped.</p>
             {modelNote && <p className="text-xs text-muted-foreground">{modelNote}</p>}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -240,10 +280,10 @@ export default function AiGradingAdmin() {
         <Card className="min-w-0 space-y-3">
           <h2 className="font-semibold">Last 50 requests</h2>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-xs">
+            <table className="w-full min-w-[720px] text-left text-xs">
               <thead className="text-muted-foreground">
                 <tr>
-                  {["Time", "Student", "Question", "Tier", "Status", "Marks", "Chars", "ms", "Error"].map((h) => (
+                  {["Time", "Student", "Question", "Tier", "Status", "Provider", "Marks", "Chars", "ms", "Error"].map((h) => (
                     <th key={h} className="px-2 py-1.5 font-medium">{h}</th>
                   ))}
                 </tr>
@@ -256,10 +296,14 @@ export default function AiGradingAdmin() {
                     <td className="px-2 py-1.5">{l.source_code || (l.question_id ? String(l.question_id).slice(0, 8) : "—")}</td>
                     <td className="px-2 py-1.5">{l.tier}</td>
                     <td className="px-2 py-1.5">{l.status}</td>
+                    <td className="px-2 py-1.5" title={providerOf(l).fallbackTrail ? `Fallback: ${providerOf(l).fallbackTrail}` : ""}>
+                      {providerOf(l).name}
+                      {providerOf(l).fallbackTrail && <span className="text-amber-600"> ↩</span>}
+                    </td>
                     <td className="px-2 py-1.5">{l.awarded ?? "—"}{l.max_marks != null ? ` / ${l.max_marks}` : ""}</td>
                     <td className="px-2 py-1.5">{l.answer_chars}</td>
                     <td className="px-2 py-1.5">{l.latency_ms ?? "—"}</td>
-                    <td className="px-2 py-1.5">{l.error_code ?? ""}</td>
+                    <td className="px-2 py-1.5">{providerOf(l).error}</td>
                   </tr>
                 ))}
               </tbody>
@@ -297,7 +341,8 @@ export default function AiGradingAdmin() {
             <button type="button" className={outlineBtn} onClick={runTry} disabled={running || sample.trim().length < 10}>
               {running ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Run
             </button>
-            {tryRes && !tryRes.ok && <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">{tryRes.code}: {tryRes.message_en ?? ""}</p>}
+            {tryRes && !tryRes.ok && <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">{tryRes.code}: {tryRes.message_en ?? ""}{tryRes.attempts?.length ? ` [${tryRes.attempts.map((a) => `${PROVIDER_LABEL[a.provider]}: ${a.error_code}`).join(" | ")}]` : ""}</p>}
+            {tryRes?.ok && <AttemptsNote res={tryRes} />}
             <div className="grid min-w-0 gap-4 lg:grid-cols-2">
               {tryRes?.ok && (
                 <div dir="rtl" lang="ar" className="min-w-0">
