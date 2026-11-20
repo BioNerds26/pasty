@@ -344,7 +344,7 @@ export function sanitizeResult(raw: any, answer: string, maxMarks: number): Grad
 
 type GeminiOutcome =
   | { ok: true; text: string }
-  | { ok: false; code: "rate_limited" | "model_unavailable" | "upstream_error"; errorCode: string };
+  | { ok: false; code: "rate_limited" | "model_unavailable" | "upstream_error"; errorCode: string; httpStatus?: number; detail?: string };
 
 function cleanModel(model: string): string {
   return model.replace(/^models\//, "");
@@ -362,21 +362,32 @@ async function callGemini(model: string, body: unknown, timeoutMs: number): Prom
       body: JSON.stringify(body),
       signal: controller.signal,
     });
-    if (res.status === 429) return { ok: false, code: "rate_limited", errorCode: "google_429" };
-    if (res.status === 404) return { ok: false, code: "model_unavailable", errorCode: "google_404" };
     if (!res.ok) {
-      // 400 can mean "API key not valid" or a model that does not support this call; 403 = key not allowed
-      let kind = `google_${res.status}`;
+      // Read Google's error text ONCE. It is only ever shown to admins (test_model); students never see it.
+      let raw = "";
       try {
-        const t = (await res.text()).toLowerCase();
-        if (t.includes("api key")) kind = "bad_api_key";
-        else if (t.includes("not found") || t.includes("not supported")) {
-          return { ok: false, code: "model_unavailable", errorCode: "model_not_supported" };
-        }
+        raw = await res.text();
       } catch {
         // ignore
       }
-      return { ok: false, code: "upstream_error", errorCode: kind };
+      let msg = raw;
+      try {
+        msg = JSON.parse(raw)?.error?.message ?? raw;
+      } catch {
+        // keep raw
+      }
+      const detail = String(msg).replace(/\s+/g, " ").slice(0, 300);
+      const lower = detail.toLowerCase();
+      const base = { httpStatus: res.status, detail };
+      if (res.status === 429) return { ok: false, code: "rate_limited", errorCode: "google_429", ...base };
+      if (res.status === 404) return { ok: false, code: "model_unavailable", errorCode: "google_404", ...base };
+      if (lower.includes("api key") || lower.includes("leaked")) {
+        return { ok: false, code: "upstream_error", errorCode: "bad_api_key", ...base };
+      }
+      if (res.status === 400 && (lower.includes("not found") || lower.includes("not supported"))) {
+        return { ok: false, code: "model_unavailable", errorCode: "model_not_supported", ...base };
+      }
+      return { ok: false, code: "upstream_error", errorCode: `google_${res.status}`, ...base };
     }
     const data: any = await res.json();
     if (data?.promptFeedback?.blockReason) return { ok: false, code: "upstream_error", errorCode: "blocked" };
@@ -413,7 +424,7 @@ async function listModels(): Promise<Response> {
     for (let page = 0; page < 3; page++) {
       const url = `${GEMINI_BASE}/models?pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
       const res = await fetch(url, { headers: { "x-goog-api-key": geminiKey() } });
-      if (!res.ok) return fail(res.status === 429 ? "rate_limited" : "upstream_error");
+      if (!res.ok) return fail(res.status === 429 ? "rate_limited" : "upstream_error", { http_status: res.status });
       const data: any = await res.json();
       for (const m of data?.models ?? []) {
         const name = String(m?.name ?? "");
@@ -439,7 +450,9 @@ async function testModel(model: unknown): Promise<Response> {
     15000
   );
   if (out.ok) return json({ ok: true, status: "ok", model: m });
-  return fail(out.code, { error_code: out.errorCode });
+  // admin-only action, so it is safe to show Google's HTTP status and message here
+  console.log(`test_model model=${m} code=${out.errorCode} http=${out.httpStatus ?? "-"}`);
+  return fail(out.code, { error_code: out.errorCode, http_status: out.httpStatus ?? null, detail: out.detail ?? null });
 }
 
 /* ------------------------------ the main handler ------------------------------ */
