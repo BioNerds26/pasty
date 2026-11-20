@@ -6,7 +6,12 @@
 //
 // Environment (Supabase provides the first three automatically; you add only GEMINI_API_KEY):
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY  -> provided by Supabase
-//   GEMINI_API_KEY                                               -> a secret YOU add (Edge Functions > Secrets)
+//   GEMINI_API_KEY                                               -> 1st provider (secret YOU add)
+//   CEREBRAS_API_KEY                                             -> 2nd provider (fallback, secret YOU add)
+//   GROQ_API_KEY                                                 -> 3rd provider (fallback, secret YOU add)
+//   CEREBRAS_MODEL / GROQ_MODEL                                  -> optional overrides of the fallback model names
+// Waterfall: Gemini (model from ai_grading_settings) -> Cerebras -> Groq. A provider without a key is skipped.
+// All three get the SAME examiner prompt and the SAME sanitizeResult() (marks clamped, evidence checked).
 // No key is ever written in this file, sent to the browser or printed in the logs.
 //
 // What the browser may send:
@@ -22,11 +27,19 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 // Read on every request (not at start-up), so a secret added after deploying is picked up
 const geminiKey = (): string => Deno.env.get("GEMINI_API_KEY") ?? "";
+const cerebrasKey = (): string => Deno.env.get("CEREBRAS_API_KEY") ?? "";
+const groqKey = (): string => Deno.env.get("GROQ_API_KEY") ?? "";
+const cerebrasModel = (): string => Deno.env.get("CEREBRAS_MODEL") || "gpt-oss-120b";
+const groqModel = (): string => Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const MAX_BODY_CHARS = 20000; // the whole request; the real answer limit comes from the settings
 const MIN_ANSWER_CHARS = 10;
 const GEMINI_TIMEOUT_MS = 25000;
+const FALLBACK_TIMEOUT_MS = 15000; // Cerebras and Groq are fast; do not wait long
+const TOTAL_BUDGET_MS = 55000; // all providers together
+const CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions";
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MODEL_RE = /^[A-Za-z0-9._:/-]{1,100}$/;
 
@@ -414,6 +427,88 @@ function gradingRequestBody(userPrompt: string) {
   };
 }
 
+/* ------------------------------ Cerebras and Groq (OpenAI-style chat API) ------------------------------ */
+
+type Provider = "gemini" | "cerebras" | "groq";
+type Attempt = { provider: Provider; model: string; code: string; error_code: string; latency_ms: number };
+
+const hasKey = (p: Provider): boolean => (p === "gemini" ? !!geminiKey() : p === "cerebras" ? !!cerebrasKey() : !!groqKey());
+const anyKey = (): boolean => hasKey("gemini") || hasKey("cerebras") || hasKey("groq");
+const modelFor = (p: Provider, geminiModel: string): string =>
+  p === "gemini" ? cleanModel(geminiModel) : p === "cerebras" ? cerebrasModel() : groqModel();
+
+// Gemini enforces RESULT_SCHEMA itself. The other two get the exact same schema written out in words,
+// and every answer then goes through the same sanitizeResult(), so the marks are calculated identically.
+const JSON_SHAPE_NOTE = `
+
+OUTPUT FORMAT (return ONLY one JSON object, no markdown, no extra text):
+{"awarded_marks": number, "max_marks": number,
+ "matched_points": [{"point": string, "evidence": string}],
+ "missing_points": [{"point": string, "keywords": [string]}],
+ "advice_ar": string, "advice_en": string,
+ "confidence": "high" | "medium" | "low", "needs_human_review": boolean}`;
+
+async function callOpenAiStyle(
+  provider: "cerebras" | "groq",
+  model: string,
+  system: string,
+  user: string,
+  timeoutMs: number
+): Promise<GeminiOutcome> {
+  const key = provider === "cerebras" ? cerebrasKey() : groqKey();
+  if (!key) return { ok: false, code: "upstream_error", errorCode: "no_api_key" };
+  const url = provider === "cerebras" ? CEREBRAS_URL : GROQ_URL;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      let raw = "";
+      try {
+        raw = await res.text();
+      } catch {
+        // ignore
+      }
+      const detail = raw.replace(/\s+/g, " ").slice(0, 300);
+      const lower = detail.toLowerCase();
+      const base = { httpStatus: res.status, detail };
+      if (res.status === 429) return { ok: false, code: "rate_limited", errorCode: "http_429", ...base };
+      if (res.status === 401 || res.status === 403) return { ok: false, code: "upstream_error", errorCode: "bad_api_key", ...base };
+      if (res.status === 404 || (res.status === 400 && lower.includes("model") && (lower.includes("not found") || lower.includes("does not exist") || lower.includes("decommission")))) {
+        return { ok: false, code: "model_unavailable", errorCode: "model_unavailable", ...base };
+      }
+      return { ok: false, code: "upstream_error", errorCode: `http_${res.status}`, ...base };
+    }
+    const data: any = await res.json();
+    const text = data?.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || !text.trim()) return { ok: false, code: "upstream_error", errorCode: "empty_response" };
+    return { ok: true, text };
+  } catch (e) {
+    const aborted = (e as Error)?.name === "AbortError";
+    return { ok: false, code: "upstream_error", errorCode: aborted ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callProvider(p: Provider, model: string, userPrompt: string, timeoutMs: number): Promise<GeminiOutcome> {
+  if (p === "gemini") return await callGemini(model, gradingRequestBody(userPrompt), timeoutMs);
+  return await callOpenAiStyle(p, model, SYSTEM_PROMPT + JSON_SHAPE_NOTE, userPrompt, timeoutMs);
+}
+
 /* ------------------------------ admin actions ------------------------------ */
 
 async function listModels(): Promise<Response> {
@@ -440,21 +535,25 @@ async function listModels(): Promise<Response> {
   return json({ ok: true, models: [...new Set(names)].sort() });
 }
 
-async function testModel(model: unknown): Promise<Response> {
-  const m = typeof model === "string" ? cleanModel(model.trim()) : "";
+async function testModel(model: unknown, providerRaw: unknown): Promise<Response> {
+  const provider: Provider = providerRaw === "cerebras" || providerRaw === "groq" ? providerRaw : "gemini";
+  const m = typeof model === "string" && model.trim() ? cleanModel(model.trim()) : provider === "gemini" ? "" : modelFor(provider, "");
   if (!MODEL_RE.test(m)) return fail("bad_request");
-  if (!geminiKey()) return fail("not_configured");
+  if (!hasKey(provider)) return fail("not_configured", { provider });
   const t0 = Date.now();
-  const out = await callGemini(
-    m,
-    { contents: [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }], generationConfig: { temperature: 0 } },
-    45000 // generous on purpose: newer models can "think" for a long time; we want to MEASURE the delay, not cut it off
-  );
+  const out =
+    provider === "gemini"
+      ? await callGemini(
+          m,
+          { contents: [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }], generationConfig: { temperature: 0 } },
+          45000 // generous on purpose: newer models can "think" for a long time; we want to MEASURE the delay, not cut it off
+        )
+      : await callOpenAiStyle(provider, m, "Reply with the single word OK.", "Say OK.", 30000);
   const latency_ms = Date.now() - t0;
-  if (out.ok) return json({ ok: true, status: "ok", model: m, latency_ms });
-  // admin-only action, so it is safe to show Google's HTTP status and message here
-  console.log(`test_model model=${m} code=${out.errorCode} http=${out.httpStatus ?? "-"}`);
-  return fail(out.code, { error_code: out.errorCode, http_status: out.httpStatus ?? null, detail: out.detail ?? null, latency_ms });
+  if (out.ok) return json({ ok: true, status: "ok", provider, model: m, latency_ms });
+  // admin-only action, so it is safe to show the provider's HTTP status and message here
+  console.log(`test_model provider=${provider} model=${m} code=${out.errorCode} http=${out.httpStatus ?? "-"}`);
+  return fail(out.code, { provider, error_code: out.errorCode, http_status: out.httpStatus ?? null, detail: out.detail ?? null, latency_ms });
 }
 
 /* ------------------------------ the main handler ------------------------------ */
@@ -501,7 +600,7 @@ async function handle(req: Request): Promise<Response> {
   // admin-only actions
   if (body.action === "list_models" || body.action === "test_model") {
     if (!(await isAdmin(userId))) return fail("not_allowed", {}, 403);
-    return body.action === "list_models" ? await listModels() : await testModel(body.model);
+    return body.action === "list_models" ? await listModels() : await testModel(body.model, body.provider);
   }
 
   // grading
@@ -513,7 +612,7 @@ async function handle(req: Request): Promise<Response> {
     await logRefusal(userId, questionId, "too_short", answer.length);
     return fail("too_short");
   }
-  if (!geminiKey()) return fail("not_configured");
+  if (!anyKey()) return fail("not_configured");
 
   // 2. read the question AS THE STUDENT (row-level security decides whether they may see it)
   let q: any = null;
@@ -582,41 +681,65 @@ async function handle(req: Request): Promise<Response> {
   };
 
   try {
-    // 4-6. ask the model, check what it says, retry ONCE if the JSON is unusable
+    // 4-6. WATERFALL: Gemini -> Cerebras -> Groq. Same prompt, same checks (sanitizeResult) for all three.
+    //      A provider moves on to the next one on ANY failure: rate limit / quota, missing model, timeout,
+    //      network or 5xx, bad API key, blocked or empty answer, or JSON that cannot be used.
     const nonce = crypto.randomUUID().replace(/-/g, "");
-    const requestBody = gradingRequestBody(buildUserPrompt(q, scheme, answer, nonce));
-
+    const userPrompt = buildUserPrompt(q, scheme, answer, nonce);
+    const attempts: Attempt[] = [];
     let result: GradeResult | null = null;
-    let lastError: { code: "rate_limited" | "model_unavailable" | "upstream_error"; errorCode: string } | null = null;
+    let usedProvider: Provider | null = null;
+    let usedModel = "";
 
-    for (let attempt = 0; attempt < 2 && !result; attempt++) {
-      const left = 50000 - (Date.now() - started);
-      if (attempt > 0 && left < 8000) break;
-      const out = await callGemini(model, requestBody, Math.min(GEMINI_TIMEOUT_MS, Math.max(left, 5000)));
-      if (!out.ok) {
-        lastError = { code: out.code, errorCode: out.errorCode };
-        // rate limit / missing model will not get better by asking again right now
-        if (out.code !== "upstream_error") break;
-        // a timeout or 5xx may work on the second try
-        if (attempt === 0 && (out.errorCode === "timeout" || out.errorCode.startsWith("google_5"))) continue;
-        break;
+    for (const p of ["gemini", "cerebras", "groq"] as Provider[]) {
+      const m = modelFor(p, model);
+      if (!hasKey(p)) {
+        attempts.push({ provider: p, model: m, code: "upstream_error", error_code: "no_key", latency_ms: 0 });
+        continue;
       }
-      result = sanitizeResult(parseModelJson(out.text), answer, maxMarks);
-      if (!result) lastError = { code: "upstream_error", errorCode: "bad_json" };
+      const left = TOTAL_BUDGET_MS - (Date.now() - started);
+      if (left < 4000) {
+        attempts.push({ provider: p, model: m, code: "upstream_error", error_code: "no_time", latency_ms: 0 });
+        continue;
+      }
+      const t0 = Date.now();
+      const out = await callProvider(p, m, userPrompt, Math.min(p === "gemini" ? GEMINI_TIMEOUT_MS : FALLBACK_TIMEOUT_MS, left));
+      if (!out.ok) {
+        attempts.push({ provider: p, model: m, code: out.code, error_code: out.errorCode, latency_ms: Date.now() - t0 });
+        continue;
+      }
+      const checked = sanitizeResult(parseModelJson(out.text), answer, maxMarks);
+      if (!checked) {
+        attempts.push({ provider: p, model: m, code: "upstream_error", error_code: "bad_json", latency_ms: Date.now() - t0 });
+        continue;
+      }
+      result = checked;
+      usedProvider = p;
+      usedModel = m;
+      break;
     }
 
-    if (!result) {
-      const e = lastError ?? { code: "upstream_error" as const, errorCode: "bad_json" };
-      await close("failed", null, null, e.errorCode);
-      console.log(`grade failed code=${e.errorCode} latency=${Date.now() - started}ms`);
-      return fail(e.code);
+    // short trail for the log, e.g. "g:google_429,c:timeout" (the log column holds 60 characters)
+    const trail = attempts.map((a) => `${a.provider[0]}:${a.error_code}`).join(",");
+
+    if (!result || !usedProvider) {
+      // report the most useful reason: the last provider that really answered with an error
+      const real = attempts.filter((a) => a.error_code !== "no_key");
+      const last = real[real.length - 1];
+      const code = (last?.code ?? "upstream_error") as "rate_limited" | "model_unavailable" | "upstream_error";
+      await close("failed", null, null, trail.slice(0, 60) || "bad_json");
+      console.log(`grade failed trail=${trail} latency=${Date.now() - started}ms`);
+      const admin = await isAdmin(userId);
+      return fail(code, admin ? { attempts } : {});
     }
 
-    const fin = await close("success", result.awarded_marks, result, null);
-    console.log(`grade ok latency=${Date.now() - started}ms marks=${result.awarded_marks}/${result.max_marks}`);
+    const note = attempts.length ? `via:${usedProvider}|${trail}` : `via:${usedProvider}`;
+    const fin = await close("success", result.awarded_marks, result, note.slice(0, 60));
+    console.log(`grade ok provider=${usedProvider} model=${usedModel} fallbacks=${attempts.length} latency=${Date.now() - started}ms marks=${result.awarded_marks}/${result.max_marks}`);
     const used = fin.ok && fin.data?.ok ? fin.data.used_today : Number(slot.used_today ?? 0) + 1;
     const limit = fin.ok && fin.data?.ok ? fin.data.daily_limit : (slot.daily_limit ?? null);
-    return json({ ok: true, result, used_today: used, daily_limit: limit, tier: slot.tier });
+    const extra = (await isAdmin(userId)) ? { provider: usedProvider, model_used: usedModel, attempts } : {};
+    return json({ ok: true, result, used_today: used, daily_limit: limit, tier: slot.tier, ...extra });
   } catch (e) {
     console.log(`grade crashed name=${(e as Error)?.name ?? "error"}`);
     if (!closed) await close("failed", null, null, "server_error");
