@@ -19,6 +19,7 @@ import { useMediaQuery } from "../lib/useMediaQuery";
 import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
+import AiGraderBox from "./AiGraderBox";
 import Collapse from "./Collapse";
 import KeywordText from "./KeywordText";
 import ReportModal from "./ReportModal";
@@ -465,6 +466,8 @@ export default function QuestionCard({
                 className="w-full rounded-xl border border-border/60 bg-background px-4 py-3 text-sm leading-relaxed outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25 read-only:opacity-80"
               />
             </div>
+
+            <AiGraderBox question={question} mode={mode} guest={guest} answer={answerText} />
 
             {!exam && !revealed && (
               <button
