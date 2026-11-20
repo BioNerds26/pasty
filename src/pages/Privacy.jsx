@@ -21,6 +21,9 @@ export default function Privacy() {
           <Section title="رابط تقرير ولي الأمر">
             <P>لما الطالب يضغط "ابعت على واتساب"، بيتعمل رابط خاص فيه تقرير بنتايجه وخطة مذاكرة. أي حد معاه الرابط يقدر يشوف التقرير من غير تسجيل دخول. التقرير مفيهوش رقم تليفون ولا اسم مستخدم ولا المدرسة، وبيظهر فيه الاسم الأول بس. الرابط بينتهي بعد 30 يوم، والطالب يقدر يوقف المشاركة في أي وقت من صفحة الحساب (Profile)، والرابط القديم بيقف فوراً.</P>
           </Section>
+          <Section title="التصحيح بالذكاء الاصطناعي">
+            <P>في الأسئلة المقالية في وضع Tutor، لو ضغطت زرار التصحيح بالذكاء الاصطناعي، بنبعت لخدمة Google Gemini: المنهج والورقة، نص السؤال، الدرجة، المارك سكيم، ونص إجابتك. مش بنبعت اسمك ولا اسم المستخدم ولا أرقام التليفون ولا المدرسة. ما تكتبش بياناتك الشخصية جوه الإجابة. نص الإجابة والنتيجة بيتحفظوا 30 يوم عندنا عشان نراقب الاستخدام ونصلح المشاكل، وبعدها بيتمسحوا. التقييم استرشادي مش رسمي، ومش بيتحفظ في إجاباتك ومش بيأثر على إحصائياتك ولا خطة المذاكرة ولا تقارير ولي الأمر. على الباقة المجانية من Google ممكن تستخدم المحتوى ده لتحسين خدماتها.</P>
+          </Section>
           <Section title="الدفع">
             <P>الدفع بيتم يدوياً بفودافون كاش أو إنستاباي، وإيصال التحويل بيتبعت على واتساب. Pasty مش بتخزن أي بيانات كروت.</P>
           </Section>
@@ -45,6 +48,9 @@ export default function Privacy() {
           </Section>
           <Section title="The parent report link">
             <P>When a student presses "Send on WhatsApp", a private link is created that shows a report of their results and a study plan. Anyone who has the link can open the report without logging in. The report never shows a phone number, username or school, only the first name. The link expires after 30 days, and the student can stop sharing at any time from Profile; the old link then stops working immediately.</P>
+          </Section>
+          <Section title="AI grading">
+            <P>On written questions in Tutor mode, if you press the AI grading button, we send Google Gemini: the exam board and paper, the question text, the marks, the mark scheme and the text of your answer. We do not send your name, username, phone numbers or school. Please do not write personal details inside your answer. The answer text and the result are kept for 30 days so we can monitor usage and fix problems, and then they are erased. The result is guidance only, not official; it is not saved with your answers and does not affect your statistics, study plan or parent reports. On Google's free plan, Google may use this content to improve its services.</P>
           </Section>
           <Section title="Payments">
             <P>Payments are made manually by Vodafone Cash or InstaPay and the receipt is sent on WhatsApp. Pasty does not store card data.</P>
