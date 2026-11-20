@@ -8,6 +8,7 @@ import OfflineBanner from "./components/OfflineBanner";
 import PlanBanner from "./components/PlanBanner";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
 import Admin from "./pages/admin/Admin";
+import AiGradingAdmin from "./pages/admin/AiGradingAdmin";
 import Billing from "./pages/Billing";
 import Bookmarks from "./pages/Bookmarks";
 import Dashboard from "./pages/Dashboard";
@@ -108,6 +109,7 @@ export default function App() {
             {/* Admins only; everyone else is sent to /dashboard */}
             <Route element={<AdminRoute />}>
               <Route path="/admin" element={<Admin />} />
+              <Route path="/admin/ai-grading" element={<AiGradingAdmin />} />
             </Route>
           </Route>
 
