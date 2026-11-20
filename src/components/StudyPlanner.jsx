@@ -1,0 +1,370 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { CalendarClock, ChevronRight, Clock, GraduationCap, Plus, Settings2, Trash2 } from "lucide-react";
+
+import Card from "./Card";
+import Modal from "./Modal";
+import Toast, { useToast } from "./Toast";
+import { buildSchedule, toISO, validateSettings } from "../lib/studyPlanner";
+import { buildUnits } from "../lib/syllabus";
+import { useStudyPlan } from "../lib/useStudyPlan";
+import { cx } from "../lib/utils";
+
+// Egypt's week: Saturday first. `d` matches Date.getDay() (0 = Sunday).
+const WEEK = [
+  { d: 6, label: "Saturday" },
+  { d: 0, label: "Sunday" },
+  { d: 1, label: "Monday" },
+  { d: 2, label: "Tuesday" },
+  { d: 3, label: "Wednesday" },
+  { d: 4, label: "Thursday" },
+  { d: 5, label: "Friday" },
+];
+
+const PHASE = {
+  learn: { label: "Learning", tone: "bg-accent text-accent-foreground" },
+  revise: { label: "Revision", tone: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
+  final: { label: "Final week", tone: "bg-red-500/15 text-red-700 dark:text-red-300" },
+  exam_day: { label: "Exam day", tone: "bg-red-500 text-white" },
+};
+
+const inputCls =
+  "h-10 w-full min-w-0 rounded-xl border border-border/60 bg-background px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/25";
+const primaryBtn =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50";
+const outlineBtn =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border/60 bg-transparent px-4 text-sm font-medium transition hover:bg-muted disabled:opacity-50";
+
+/* ------------------------------ form <-> settings ------------------------------ */
+
+const DEFAULT_SCHOOL = [0, 1, 2, 3, 4]; // Sunday to Thursday
+
+function toForm(settings, units) {
+  const schoolByDay = new Map((settings?.school ?? []).map((b) => [Number(b.day), b]));
+  const first = Math.min(Math.max(Number(settings?.current_unit) || 1, 1), Math.max(units.length, 1));
+  return {
+    unit: first,
+    days_per_unit: settings?.days_per_unit ?? 7,
+    unit_started_on: settings?.unit_started_on ?? toISO(new Date()),
+    school: Object.fromEntries(
+      WEEK.map(({ d }) => {
+        const b = schoolByDay.get(d);
+        const on = settings ? Boolean(b) : DEFAULT_SCHOOL.includes(d);
+        return [d, { on, start: b?.start ?? "08:00", end: b?.end ?? "14:00" }];
+      })
+    ),
+    lessons: (settings?.lessons ?? []).map((l) => ({ day: Number(l.day), start: l.start, end: l.end, label: l.label ?? "" })),
+    exams: (settings?.exams ?? []).map((e) => ({ date: e.date, label: e.label ?? "" })),
+  };
+}
+
+function toSettings(form) {
+  return {
+    school: WEEK.filter(({ d }) => form.school[d].on).map(({ d }) => ({
+      day: d,
+      start: form.school[d].start,
+      end: form.school[d].end,
+    })),
+    lessons: form.lessons.map((l) => ({ day: Number(l.day), start: l.start, end: l.end, label: l.label.trim().slice(0, 40) })),
+    exams: form.exams.map((e) => ({ date: e.date, label: e.label.trim().slice(0, 40) })),
+    current_unit: Number(form.unit),
+    unit_started_on: form.unit_started_on,
+    days_per_unit: Number(form.days_per_unit),
+  };
+}
+
+/* ------------------------------ setup pop-up ------------------------------ */
+
+function Section({ title, hint, children }) {
+  return (
+    <section className="space-y-3">
+      <div>
+        <h3 className="font-semibold tracking-tight">{title}</h3>
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function SetupModal({ open, onClose, units, settings, onSave, saving }) {
+  const [form, setForm] = useState(() => toForm(settings, units));
+  const [error, setError] = useState("");
+
+  const setSchool = (d, patch) => setForm((f) => ({ ...f, school: { ...f.school, [d]: { ...f.school[d], ...patch } } }));
+  const setLesson = (i, patch) => setForm((f) => ({ ...f, lessons: f.lessons.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
+  const setExam = (i, patch) => setForm((f) => ({ ...f, exams: f.exams.map((e, j) => (j === i ? { ...e, ...patch } : e)) }));
+
+  async function submit() {
+    const next = toSettings(form);
+    const problem = validateSettings(next);
+    if (problem) return setError(problem);
+    setError("");
+    await onSave(next);
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Set up your study plan" maxWidth="max-w-2xl">
+      <div className="space-y-7">
+        <Section
+          title="Where are you in the syllabus?"
+          hint="Pick the unit you are studying now. After the number of days below, Pasty moves you to the next unit by itself, so you never have to update it."
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="min-w-0 space-y-1 text-sm sm:col-span-2">
+              <span className="font-medium">I am now studying</span>
+              <select
+                className={inputCls}
+                value={form.unit}
+                onChange={(e) => setForm({ ...form, unit: Number(e.target.value), unit_started_on: toISO(new Date()) })}
+              >
+                {units.map((u) => (
+                  <option key={u.n} value={u.n}>
+                    {u.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="min-w-0 space-y-1 text-sm">
+              <span className="font-medium">I usually finish one unit in (days)</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={60}
+                className={inputCls}
+                value={form.days_per_unit}
+                onChange={(e) => setForm({ ...form, days_per_unit: e.target.value })}
+              />
+            </label>
+            <label className="min-w-0 space-y-1 text-sm">
+              <span className="font-medium">I started this unit on</span>
+              <input
+                type="date"
+                className={inputCls}
+                value={form.unit_started_on}
+                onChange={(e) => setForm({ ...form, unit_started_on: e.target.value })}
+              />
+            </label>
+          </div>
+        </Section>
+
+        <Section title="School" hint="Tick the days you go to school and the hours you are there.">
+          <div className="space-y-2">
+            {WEEK.map(({ d, label }) => (
+              <div key={d} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 sm:grid-cols-[9rem_1fr_1fr]">
+                <label className="flex min-w-0 items-center gap-2 text-sm">
+                  <input type="checkbox" checked={form.school[d].on} onChange={(e) => setSchool(d, { on: e.target.checked })} className="size-4" />
+                  <span className="truncate">{label}</span>
+                </label>
+                <input type="time" disabled={!form.school[d].on} className={cx(inputCls, "w-28 sm:w-full")} value={form.school[d].start} onChange={(e) => setSchool(d, { start: e.target.value })} aria-label={`${label} school start`} />
+                <input type="time" disabled={!form.school[d].on} className={cx(inputCls, "w-28 sm:w-full")} value={form.school[d].end} onChange={(e) => setSchool(d, { end: e.target.value })} aria-label={`${label} school end`} />
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section title="Private lessons" hint="Weekly lessons (any subject). Pasty keeps study time away from them.">
+          <div className="space-y-2">
+            {form.lessons.map((l, i) => (
+              <div key={i} className="grid grid-cols-2 gap-2 rounded-xl border border-border/60 p-2.5 sm:grid-cols-[8rem_1fr_1fr_1fr_auto]">
+                <select className={inputCls} value={l.day} onChange={(e) => setLesson(i, { day: Number(e.target.value) })} aria-label="Lesson day">
+                  {WEEK.map(({ d, label }) => (
+                    <option key={d} value={d}>{label}</option>
+                  ))}
+                </select>
+                <input type="time" className={inputCls} value={l.start} onChange={(e) => setLesson(i, { start: e.target.value })} aria-label="Lesson start" />
+                <input type="time" className={inputCls} value={l.end} onChange={(e) => setLesson(i, { end: e.target.value })} aria-label="Lesson end" />
+                <input className={inputCls} placeholder="Name (optional)" maxLength={40} value={l.label} onChange={(e) => setLesson(i, { label: e.target.value })} />
+                <button type="button" className={cx(outlineBtn, "px-3")} aria-label="Remove lesson" onClick={() => setForm({ ...form, lessons: form.lessons.filter((_, j) => j !== i) })}>
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+            ))}
+            {form.lessons.length < 30 && (
+              <button type="button" className={outlineBtn} onClick={() => setForm({ ...form, lessons: [...form.lessons, { day: 6, start: "17:00", end: "18:30", label: "" }] })}>
+                <Plus className="size-4" /> Add a lesson
+              </button>
+            )}
+          </div>
+        </Section>
+
+        <Section title="Exams" hint="Add every exam date. The closer an exam is, the more revision Pasty puts in your plan.">
+          <div className="space-y-2">
+            {form.exams.map((e, i) => (
+              <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-border/60 p-2.5 sm:grid-cols-[10rem_1fr_auto]">
+                <input type="date" className={inputCls} value={e.date} onChange={(ev) => setExam(i, { date: ev.target.value })} aria-label="Exam date" />
+                <input className={cx(inputCls, "col-span-2 sm:col-span-1 sm:col-start-2")} placeholder="e.g. Paper 4" maxLength={40} value={e.label} onChange={(ev) => setExam(i, { label: ev.target.value })} />
+                <button type="button" className={cx(outlineBtn, "px-3 sm:col-start-3 sm:row-start-1")} aria-label="Remove exam" onClick={() => setForm({ ...form, exams: form.exams.filter((_, j) => j !== i) })}>
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+            ))}
+            {form.exams.length < 20 && (
+              <button type="button" className={outlineBtn} onClick={() => setForm({ ...form, exams: [...form.exams, { date: "", label: "" }] })}>
+                <Plus className="size-4" /> Add an exam
+              </button>
+            )}
+          </div>
+        </Section>
+
+        {error && <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">{error}</p>}
+
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+          <button type="button" className={outlineBtn} onClick={onClose}>Cancel</button>
+          <button type="button" className={primaryBtn} onClick={submit} disabled={saving}>
+            {saving ? "Saving…" : "Save plan"}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ------------------------------ the schedule ------------------------------ */
+
+function DayCard({ day, isToday }) {
+  const phase = PHASE[day.phase] ?? PHASE.learn;
+  const date = day.date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return (
+    <Card className={cx("flex flex-col", isToday && "border-primary/50")}>
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="rounded-full bg-muted px-2.5 py-1 font-semibold">{isToday ? `Today · ${date}` : date}</span>
+        <span className={cx("rounded-full px-2.5 py-1 font-semibold", phase.tone)}>{phase.label}</span>
+      </div>
+      <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
+        <Clock className="size-3.5" /> {day.minutes} min of biology
+        {day.examInDays != null && day.examInDays > 0 && ` · exam in ${day.examInDays} ${day.examInDays === 1 ? "day" : "days"}`}
+      </p>
+
+      <ul className="mt-3 flex-1 space-y-3">
+        {day.sessions.map((s, i) => (
+          <li key={i} className="rounded-xl border border-border/60 p-3">
+            <p className="text-xs font-semibold text-primary">
+              {s.start ? `${s.start} – ${s.end}` : "Any free time (before bed)"} · {s.minutes} min
+            </p>
+            <p className="mt-1 text-sm font-semibold leading-snug">{s.title}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{s.text}</p>
+            <Link to={s.link} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+              {s.linkLabel} <ChevronRight className="size-3.5" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/* ------------------------------ the section on the Revision page ------------------------------ */
+
+// board: the student's locked board; topics + stats: from useStudentStats
+export default function StudyPlanner({ board, topics, stats }) {
+  const { loading, settings, unavailable, save } = useStudyPlan();
+  const { toast, show, dismiss } = useToast();
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const units = useMemo(() => buildUnits(board, topics), [board, topics]);
+  const schedule = useMemo(
+    () => (settings && units.length ? buildSchedule(settings, units, stats, board) : null),
+    [settings, units, stats, board]
+  );
+
+  async function onSave(next) {
+    setSaving(true);
+    const { error } = await save(next);
+    setSaving(false);
+    if (error) return show("Couldn't save your plan. Check your connection and try again.", "error");
+    setOpen(false);
+    show("Study plan saved");
+  }
+
+  // "I finished this unit early": jump to the next one starting today
+  async function nextUnitNow() {
+    if (!settings || !schedule?.now.nextUnit) return;
+    const { error } = await save({ ...settings, current_unit: schedule.now.nextUnit.n, unit_started_on: toISO(new Date()) });
+    if (error) show("Couldn't update your plan.", "error");
+  }
+
+  if (loading || units.length === 0) return null;
+  if (unavailable) return null; // the SQL migration has not been run yet: stay out of the way
+
+  const now = schedule?.now;
+  const exam = schedule?.nextExam;
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <CalendarClock className="size-5 text-primary" /> Your study schedule
+          </h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Built around your school, lessons and exams. You always get at least a short biology task, even on a busy day.
+          </p>
+        </div>
+        <button type="button" className={settings ? outlineBtn : primaryBtn} onClick={() => setOpen(true)}>
+          <Settings2 className="size-4" /> {settings ? "Edit my plan" : "Set up my plan"}
+        </button>
+      </div>
+
+      {!settings ? (
+        <Card className="text-center text-sm text-muted-foreground">
+          Tell Pasty your school hours, lessons, exam dates and how far you got in the syllabus, and it will plan your study
+          time, add more revision before exams and move you to the next unit by itself.
+        </Card>
+      ) : (
+        schedule && (
+          <>
+            <Card className="flex flex-wrap items-center gap-x-8 gap-y-3 p-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                  <GraduationCap className="size-5" />
+                </span>
+                <div className="min-w-0 text-sm">
+                  {now.finished ? (
+                    <>
+                      <p className="font-semibold">You have finished the syllabus</p>
+                      <p className="text-xs text-muted-foreground">Now it is all revision and exam practice.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="truncate font-semibold">Now: {now.unit?.label}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {now.nextUnit
+                          ? `Next: ${now.nextUnit.label} in ${now.daysLeft} ${now.daysLeft === 1 ? "day" : "days"}`
+                          : "This is the last unit."}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+              {exam && (
+                <div className="text-sm">
+                  <p className="font-semibold">{exam.label}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {exam.daysTo === 0 ? "Today" : `In ${exam.daysTo} ${exam.daysTo === 1 ? "day" : "days"}`}
+                  </p>
+                </div>
+              )}
+              {now.nextUnit && (
+                <button type="button" className={cx(outlineBtn, "ml-auto h-9 text-xs")} onClick={nextUnitNow}>
+                  I finished this unit, go to the next
+                </button>
+              )}
+            </Card>
+
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {schedule.days.map((d, i) => (
+                <DayCard key={d.iso} day={d} isToday={i === 0} />
+              ))}
+            </div>
+          </>
+        )
+      )}
+
+      {open && <SetupModal open={open} onClose={() => setOpen(false)} units={units} settings={settings} onSave={onSave} saving={saving} />}
+      <Toast toast={toast} onClose={dismiss} />
+    </section>
+  );
+}
