@@ -160,7 +160,7 @@ export default function WeeklyReportModal({ student, report, period, sent, onClo
         <div className="rounded-xl border border-border bg-muted/60 p-2 sm:p-3">
           <div ref={previewBox} className="mx-auto w-full" style={{ maxWidth: A4_WIDTH }}>
             <div
-              className="overflow-hidden rounded-md border border-border bg-white"
+              className="overflow-hidden rounded-xl border border-border bg-white shadow-sm"
               style={{ width: A4_WIDTH * scale, height: A4_HEIGHT * scale }}
             >
               <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: A4_WIDTH, height: A4_HEIGHT }}>
@@ -178,8 +178,7 @@ export default function WeeklyReportModal({ student, report, period, sent, onClo
 
         {digits ? (
           <p className="text-xs text-muted-foreground">
-            WhatsApp opens a chat with the parent (+{digits}) and the summary already typed. Attach the downloaded PDF
-            and press send.
+            WhatsApp opens a chat with the parent (+{digits}) and a short, effort-first summary already typed (streak, questions solved and a note about the weekly parent tip). Attach the downloaded PDF and press send.
           </p>
         ) : (
           <p className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
@@ -212,7 +211,7 @@ export default function WeeklyReportModal({ student, report, period, sent, onClo
             type="button"
             onClick={downloadAndOpen}
             disabled={working}
-            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
+            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
           >
             {busy === "send" ? <LoaderCircle className="size-4 animate-spin" /> : <MessageCircle className="size-4" />}
             {busy === "send" ? "Making the PDF…" : digits ? "Download PDF & Open Parent WhatsApp" : "Download PDF"}
@@ -222,7 +221,7 @@ export default function WeeklyReportModal({ student, report, period, sent, onClo
               type="button"
               onClick={sharePdf}
               disabled={working}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 text-sm font-semibold transition hover:border-primary hover:text-primary disabled:opacity-60"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
             >
               {busy === "share" ? <LoaderCircle className="size-4 animate-spin" /> : <Share2 className="size-4" />}
               Share PDF…
@@ -233,7 +232,7 @@ export default function WeeklyReportModal({ student, report, period, sent, onClo
               type="button"
               onClick={downloadOnly}
               disabled={working}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 text-sm font-semibold transition hover:border-primary hover:text-primary disabled:opacity-60"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-semibold transition hover:bg-muted disabled:opacity-60"
             >
               {busy === "pdf" ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
               PDF only
