@@ -1,40 +1,57 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, MessageCircle, Printer } from "lucide-react";
+import { ArrowLeft, Flame, Lightbulb, ListChecks, MessageCircle, Printer, Target } from "lucide-react";
 
 import Card from "../components/Card";
-import { chapterLabel, toneFor } from "../lib/analytics";
+import { chapterLabel } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
 import { boardLabel } from "../lib/practice";
-import { buildReport, buildSummaryText, whatsAppUrl } from "../lib/report";
+import { SUPPORT_TITLE, buildReport, buildSummaryText, buildSupportTip, cleanMeta, scoreStatus, whatsAppUrl } from "../lib/report";
 import { useStudentStats } from "../lib/useStudentStats";
 
-function Metric({ label, value }) {
+// Effort-first summary card. tone: "gold" (streak), "blue" (questions), "calm" (score)
+const CARD_TONES = {
+  gold: "border-amber-500/30 bg-amber-500/10",
+  blue: "border-primary/25 bg-accent",
+  calm: "border-border bg-background",
+};
+
+function Metric({ label, value, sub, icon: Icon, tone = "calm", iconClass = "text-primary" }) {
   return (
-    <div className="rounded-xl border border-border bg-background p-4">
-      <div className="text-2xl font-semibold tracking-tight">{value}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{label}</div>
+    <div className={`print-exact rounded-xl border p-4 ${CARD_TONES[tone]}`}>
+      <div className="flex items-center gap-2">
+        {Icon && <Icon className={`size-5 shrink-0 ${iconClass}`} aria-hidden="true" />}
+        <div className="text-2xl font-semibold tracking-tight">{value}</div>
+      </div>
+      <div className="mt-1 text-xs font-medium text-muted-foreground">{label}</div>
+      {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
 }
 
-function ChapterList({ title, items, empty }) {
+// Calm colours only: strengths are green, chapters needing work are amber. Never red, whatever the percentage.
+const LIST_TONES = {
+  strong: "text-emerald-600 dark:text-emerald-400",
+  work: "text-amber-600 dark:text-amber-400",
+};
+
+function ChapterList({ title, items, empty, tone, note }) {
   return (
     <div>
       <h3 className="text-sm font-semibold">{title}</h3>
       {items.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="mt-2 space-y-2">
-          {items.map((c) => {
-            const tone = toneFor(c.accuracy);
-            return (
+        <>
+          <ul className="mt-2 space-y-2">
+            {items.map((c) => (
               <li key={c.topic.id} className="flex items-baseline justify-between gap-3 text-sm">
                 <span>{chapterLabel(c.topic)}</span>
-                <span className={`shrink-0 font-semibold ${tone.text}`}>{c.accuracy}%</span>
+                <span className={`shrink-0 font-semibold ${LIST_TONES[tone]}`}>{c.accuracy}%</span>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+          {note && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{note}</p>}
+        </>
       )}
     </div>
   );
@@ -59,6 +76,23 @@ export default function ParentReport() {
   const report = buildReport(stats);
   const whatsapp = whatsAppUrl(profile.parent_phone, buildSummaryText(profile, stats, report));
   const today = new Date().toLocaleDateString(undefined, { dateStyle: "long" });
+  const status = scoreStatus(stats.accuracy);
+  const school = cleanMeta(profile.school, { needsLetter: true });
+  const year = cleanMeta(profile.school_year);
+  // Only meaningful details are shown: empty, null, "Other" and placeholder text are left out
+  const meta = [
+    ["Student", profile.full_name],
+    school && ["School", school],
+    year && ["Year", year],
+    ["Exam board", boardLabel(profile.board)],
+  ].filter((row) => row && row[1]);
+  const tip = buildSupportTip({
+    streak: stats.streak,
+    weekCount: stats.weekCount,
+    accuracy: stats.accuracy,
+    answered: stats.attempts,
+    board: profile.board,
+  });
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -116,25 +150,40 @@ export default function ParentReport() {
         </header>
 
         <div className="space-y-8 px-6 py-7 sm:px-8">
-          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ["Student", profile.full_name],
-              ["School", profile.school || "—"],
-              ["Year", profile.school_year || "—"],
-              ["Exam board", boardLabel(profile.board) || "—"],
-            ].map(([label, value]) => (
-              <div key={label}>
+          <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {meta.map(([label, value]) => (
+              <div key={label} className="min-w-0">
                 <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
-                <dd className="mt-1 font-semibold">{value}</dd>
+                <dd className="mt-1 break-words font-semibold">{value}</dd>
               </div>
             ))}
           </dl>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Metric label={`Overall score${stats.maxMarks ? ` (${stats.marks} / ${stats.maxMarks} marks)` : ""}`} value={stats.accuracy == null ? "—" : `${stats.accuracy}%`} />
-            <Metric label="Solved in the last 7 days" value={stats.weekCount} />
-            <Metric label="Total questions solved" value={stats.attempts} />
-            <Metric label="Day streak" value={stats.streak} />
+          {/* Effort first (streak, questions), then the score with a reassuring label */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Metric
+              tone="gold"
+              icon={Flame}
+              iconClass="text-amber-500"
+              label="Day streak"
+              value={stats.streak}
+              sub={stats.streak > 0 ? "Practising day after day" : "A new streak starts with one question"}
+            />
+            <Metric
+              tone="blue"
+              icon={ListChecks}
+              label="Questions solved"
+              value={stats.attempts}
+              sub={`${stats.weekCount} in the last 7 days`}
+            />
+            <div className="col-span-2 sm:col-span-1">
+              <Metric
+                icon={Target}
+                label={`Overall score${stats.maxMarks ? ` (${stats.marks} / ${stats.maxMarks} marks)` : ""}`}
+                value={stats.accuracy == null ? "—" : `${stats.accuracy}%`}
+                sub={status ? status.en : "Starts with the first answers"}
+              />
+            </div>
           </div>
 
           {stats.attempts === 0 ? (
@@ -148,11 +197,14 @@ export default function ParentReport() {
                 title="Strongest chapters"
                 items={report.strongest}
                 empty="Not enough answers yet."
+                tone="strong"
               />
               <ChapterList
                 title="Chapters needing work"
                 items={report.weakest}
                 empty="Nothing urgent. Results are strong."
+                tone="work"
+                note="Step-by-step video explanations are available on Pasty for every missed question."
               />
             </div>
           )}
@@ -160,6 +212,27 @@ export default function ParentReport() {
           <div className="print-exact rounded-xl border border-primary/30 bg-accent p-4">
             <h3 className="text-sm font-semibold text-accent-foreground">Recommended focus</h3>
             <p className="mt-1.5 text-sm leading-relaxed">{report.focus}</p>
+          </div>
+
+          {/* Weekly parent tip, in Arabic (right to left) */}
+          <div
+            dir="rtl"
+            lang="ar"
+            className="print-exact rounded-xl border border-amber-500/30 bg-amber-500/10 p-4"
+          >
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <Lightbulb className="size-4 shrink-0 text-amber-500" aria-hidden="true" />
+              {SUPPORT_TITLE} 💡
+            </h3>
+            <div className="mt-2 space-y-2 text-sm leading-relaxed">
+              {tip.paragraphs.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
+            </div>
+            <div className="mt-3 rounded-lg border border-amber-500/30 bg-background/70 p-3">
+              <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">جملة تقدر تقولها له:</p>
+              <p className="mt-1 text-sm font-medium leading-relaxed">«{tip.phrase}»</p>
+            </div>
           </div>
         </div>
 

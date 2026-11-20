@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Check, Clock, Copy, MessageCircle, Play, ShieldCheck } from "lucide-react";
+import { Check, Clock, Copy, Flame, Lightbulb, ListChecks, MessageCircle, Play, ShieldCheck, Target } from "lucide-react";
 
 import BrandLogo from "../components/BrandLogo";
 import Skeleton from "../components/Skeleton";
 import ThemeToggle from "../components/ThemeToggle";
-import { toneFor } from "../lib/analytics";
 import { copyText } from "../lib/clipboard";
 import { MIN_ATTEMPTS } from "../lib/planner";
 import { INSTAPAY_NUMBER, PLANS, VODAFONE_CASH_NUMBER, WHATSAPP_NUMBER, formatEgp, waDigits } from "../lib/plan";
 import { boardLabel } from "../lib/practice";
+import { SUPPORT_TITLE, buildSupportTip, scoreStatus } from "../lib/report";
 import { TEACHER_BIO, TEACHER_NAME, TEACHER_VIDEO_URL } from "../lib/site";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -85,6 +85,8 @@ function cleanSnapshot(raw) {
       marks: num(t.marks),
       maxMarks: num(t.maxMarks),
       activeDays: Math.round(num(t.activeDays, 7)),
+      streak: t.streak == null ? null : Math.round(num(t.streak, 3650)),
+      weekCount: t.weekCount == null ? null : Math.round(num(t.weekCount)),
     },
     topics: list(s.topics, 25),
     strengths: list(s.strengths, 3),
@@ -135,24 +137,40 @@ function Section({ title, children, className }) {
   );
 }
 
-function Stat({ label, value, sub, wide }) {
+// Summary card. tone: "gold" (streak), "blue" (questions), "calm" (everything else)
+const STAT_TONES = {
+  gold: "border-amber-500/30 bg-amber-500/10",
+  blue: "border-primary/25 bg-accent",
+  calm: "border-border/60 bg-card",
+};
+
+function Stat({ label, value, sub, wide, icon: Icon, tone = "calm", iconClass = "text-primary" }) {
   return (
-    <div className={cx("rounded-2xl border border-border/60 bg-card p-4", wide && "col-span-2")}>
-      <div className="text-2xl font-semibold tracking-tight">{value}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{label}</div>
+    <div className={cx("rounded-2xl border p-4", STAT_TONES[tone], wide && "col-span-2")}>
+      <div className="flex items-center gap-2">
+        {Icon && <Icon className={cx("size-5 shrink-0", iconClass)} aria-hidden="true" />}
+        <div className="text-2xl font-semibold tracking-tight">{value}</div>
+      </div>
+      <div className="mt-1 text-xs font-medium text-muted-foreground">{label}</div>
       {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
 }
 
+// Calm colours only: strengths are green, chapters needing work are amber. Never red, whatever the percentage.
+const TOPIC_COLORS = {
+  strong: { text: "text-emerald-600 dark:text-emerald-400", bar: "bg-emerald-500" },
+  work: { text: "text-amber-600 dark:text-amber-400", bar: "bg-amber-500" },
+  neutral: { text: "text-primary", bar: "bg-primary" },
+};
+
 // Topic name with an accuracy bar (CSS only)
-function TopicBar({ topic }) {
-  const tone = toneFor(topic.accuracy);
+function TopicBar({ topic, color }) {
   return (
     <li>
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <bdi className="min-w-0 font-medium">{topic.title}</bdi>
-        <span dir="ltr" className={cx("shrink-0 font-semibold", tone.text)}>
+        <span dir="ltr" className={cx("shrink-0 font-semibold", color.text)}>
           {topic.accuracy}%
         </span>
       </div>
@@ -161,7 +179,7 @@ function TopicBar({ topic }) {
         aria-label={`${topic.accuracy}%`}
         className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted"
       >
-        <div className={cx("h-full rounded-full", tone.bar)} style={{ width: `${Math.max(topic.accuracy, 2)}%` }} />
+        <div className={cx("h-full rounded-full", color.bar)} style={{ width: `${Math.max(topic.accuracy, 2)}%` }} />
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
         اتحل {topic.attempts} سؤال
@@ -170,15 +188,38 @@ function TopicBar({ topic }) {
   );
 }
 
-function TopicList({ title, topics, tone }) {
+function TopicList({ title, topics, tone, kind = "neutral", note }) {
+  const color = TOPIC_COLORS[kind];
   return (
     <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
       <h3 className={cx("text-sm font-semibold", tone)}>{title}</h3>
       <ul className="mt-4 space-y-4">
         {topics.map((t) => (
-          <TopicBar key={`${t.code}-${t.title}`} topic={t} />
+          <TopicBar key={`${t.code}-${t.title}`} topic={t} color={color} />
         ))}
       </ul>
+      {note && <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{note}</p>}
+    </div>
+  );
+}
+
+// The weekly parent tip (Egyptian Arabic), chosen from the numbers in the snapshot
+function SupportCard({ tip }) {
+  return (
+    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+      <h3 className="flex items-center gap-2 text-base font-semibold">
+        <Lightbulb className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+        {SUPPORT_TITLE} 💡
+      </h3>
+      <div className="mt-3 space-y-2.5 text-sm leading-relaxed">
+        {tip.paragraphs.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+      </div>
+      <div className="mt-4 rounded-xl border border-amber-500/30 bg-background/70 p-3.5">
+        <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">جملة تقدر تقولها له:</p>
+        <p className="mt-1 text-sm font-medium leading-relaxed">«{tip.phrase}»</p>
+      </div>
     </div>
   );
 }
@@ -496,14 +537,55 @@ function Report({ report }) {
   const hasTeacher = Boolean(TEACHER_NAME || TEACHER_BIO || videoUrl);
   const hasBars = snap.strengths.length > 0 || snap.weaknesses.length > 0;
 
-  const stats = [
-    { label: "سؤال اتحل", value: totals.answered },
-    { label: "نسبة الإجابات الصحيحة", value: <span dir="ltr">{totals.accuracy}%</span> },
-    { label: "إجابة صحيحة", value: totals.correct },
-    { label: "أيام مذاكرة الأسبوع ده", value: <span dir="ltr">{totals.activeDays} / 7</span> },
-  ];
+  const status = scoreStatus(totals.accuracy);
+  const tip = buildSupportTip({
+    streak: totals.streak,
+    weekCount: totals.weekCount,
+    accuracy: totals.answered > 0 ? totals.accuracy : null,
+    answered: totals.answered,
+    board: report.board,
+  });
+
+  // Effort first: streak, then questions solved (total + last 7 days in one card), then the score with a reassuring label.
+  // The streak card is left out of old snapshots that did not record a streak.
+  const lead = [];
+  if (totals.streak != null) {
+    lead.push(
+      <Stat
+        key="streak"
+        tone="gold"
+        icon={Flame}
+        iconClass="text-amber-500"
+        label="أيام متتالية"
+        value={totals.streak}
+        sub={totals.streak > 0 ? "مذاكرة يوم ورا يوم" : "بداية السلسلة بسؤال واحد"}
+      />
+    );
+  }
+  lead.push(
+    <Stat
+      key="solved"
+      tone="blue"
+      icon={ListChecks}
+      label="سؤال اتحل"
+      value={totals.answered}
+      sub={totals.weekCount != null ? `${totals.weekCount} في آخر 7 أيام` : `${totals.correct} إجابة صحيحة`}
+    />
+  );
+  lead.push(
+    <Stat
+      key="score"
+      wide
+      icon={Target}
+      label="النتيجة الإجمالية"
+      value={<span dir="ltr">{totals.accuracy}%</span>}
+      sub={status ? status.ar : undefined}
+    />
+  );
+
+  const more = [{ label: "أيام مذاكرة الأسبوع ده", value: <span dir="ltr">{totals.activeDays} / 7</span> }];
   if (totals.maxMarks > 0) {
-    stats.push({
+    more.push({
       label: "الدرجات",
       value: (
         <span dir="ltr">
@@ -513,7 +595,7 @@ function Report({ report }) {
     });
   }
   if (snap.challenge) {
-    stats.push({
+    more.push({
       label: "تحدي الـ 5 دقايق",
       value: (
         <span dir="ltr">
@@ -545,10 +627,13 @@ function Report({ report }) {
             لسه مفيش أسئلة اتحلت.
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {stats.map((s, i) => (
-              <Stat key={s.label} label={s.label} value={s.value} wide={stats.length % 2 === 1 && i === stats.length - 1} />
-            ))}
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">{lead}</div>
+            <div className="grid grid-cols-2 gap-3">
+              {more.map((s, i) => (
+                <Stat key={s.label} label={s.label} value={s.value} wide={more.length % 2 === 1 && i === more.length - 1} />
+              ))}
+            </div>
           </div>
         )}
       </Section>
@@ -559,10 +644,21 @@ function Report({ report }) {
           {hasBars ? (
             <div className="space-y-3">
               {snap.strengths.length > 0 && (
-                <TopicList title="نقط القوة 💪" topics={snap.strengths} tone="text-emerald-600 dark:text-emerald-400" />
+                <TopicList
+                  title="نقط القوة 💪"
+                  topics={snap.strengths}
+                  kind="strong"
+                  tone="text-emerald-600 dark:text-emerald-400"
+                />
               )}
               {snap.weaknesses.length > 0 && (
-                <TopicList title="محتاج تركيز على" topics={snap.weaknesses} tone="text-amber-600 dark:text-amber-400" />
+                <TopicList
+                  title="محتاج تركيز على"
+                  topics={snap.weaknesses}
+                  kind="work"
+                  tone="text-amber-600 dark:text-amber-400"
+                  note="ولا تقلق، على Pasty فيه شرح بالفيديو خطوة بخطوة لكل سؤال اتغلط فيه."
+                />
               )}
             </div>
           ) : snap.topics.length > 0 ? (
@@ -574,6 +670,9 @@ function Report({ report }) {
           )}
         </Section>
       )}
+
+      {/* (3b) how a parent can help this week */}
+      {(totals.answered > 0 || totals.weekCount != null) && <SupportCard tip={tip} />}
 
       {/* (4) the 7-day plan */}
       <Section title="خطة المذاكرة لمدة أسبوع">
