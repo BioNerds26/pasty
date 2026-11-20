@@ -109,6 +109,9 @@ export function buildWeeklyReport(student, stat, topicById) {
     solved,
     accuracy,
     activeDays: num(stat?.active_days),
+    // Optional: only set when the weekly stats ever include them (the current SQL function does not)
+    streak: stat?.streak == null ? null : num(stat.streak),
+    total: stat?.total_solved == null ? null : num(stat.total_solved),
     track: trackOf(accuracy),
     papers,
     strongest,
@@ -158,29 +161,36 @@ export const reportFileName = (name) => {
 
 const firstName = (name) => String(name || "your child").trim().split(/\s+/)[0];
 
+// Leads with positive effort (streak, questions solved), then the score, then the weekly parenting tip.
 export function buildWhatsAppText(student, report, range) {
   const name = student.full_name || "your child";
+  const who = firstName(name);
+  const tipLine = "💡 The PDF also has this week's tip for parents: how to support " + who + " (in Arabic).";
   if (report.solved === 0) {
     return [
       "Hello, this is Pasty 👋",
       "",
-      `A friendly reminder for ${name} (${range}):`,
-      `${firstName(name)} has not completed any practice sessions on Pasty this week. A quick 15-minute review session would help keep the momentum going.`,
+      `A friendly note about ${name} (${range}):`,
+      `${who} has not practised on Pasty this week. A quick 15-minute review session on one chapter is a great way to restart and keep the momentum going.`,
       "",
+      tipLine,
       "The weekly report is attached. Thank you!",
     ].join("\n");
   }
+  const streak = report.streak ?? null;
   const lines = [
     "Hello, this is Pasty 👋",
     "",
-    `Here is ${name}'s weekly Biology progress (${range}):`,
-    `• Questions solved: ${report.solved}`,
-    `• Accuracy: ${report.accuracy}%`,
-    `• Active study days: ${report.activeDays} / 7`,
+    `Here is ${name}'s weekly Biology progress (${range}). ${who} is putting in real effort 💪`,
+    streak != null && streak > 0
+      ? `🔥 Day streak: ${streak}`
+      : `🔥 Practised on ${report.activeDays} of the last 7 days`,
+    `✅ Questions solved: ${report.solved} this week${report.total != null && report.total > report.solved ? ` (${report.total} in total)` : ""}`,
   ];
-  if (report.strongest) lines.push(`• Strongest chapter: ${chapterName(report.strongest.topic)}`);
-  if (report.weakest) lines.push(`• Needs revision: ${chapterName(report.weakest.topic)}`);
-  lines.push("", "The full report is attached as a PDF. Thank you!");
+  if (report.accuracy != null) lines.push(`🎯 Overall score: ${report.accuracy}%`);
+  if (report.strongest) lines.push(`🌱 Strongest chapter: ${chapterName(report.strongest.topic)}`);
+  if (report.weakest) lines.push(`📌 Chapter to work on: ${chapterName(report.weakest.topic)} (step-by-step video explanations are on Pasty)`);
+  lines.push("", tipLine, "The full report is attached as a PDF. Thank you!");
   return lines.join("\n");
 }
 
