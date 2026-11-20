@@ -269,11 +269,11 @@ export default function StudentsManager() {
 
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[78rem] text-left text-sm">
+          <table className="w-full min-w-[84rem] text-left text-sm">
             <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
                 {["Student", "Board", "Year", "School", "WhatsApp", "Parent WhatsApp", "Invite code", "Referred by", "Last 7 Days", "Current plan", "Change plan"].map((h) => (
-                  <th key={h || "actions"} className="px-4 py-3 font-medium">
+                  <th key={h || "actions"} className={cx("px-4 py-3 font-medium", h === "Last 7 Days" && "min-w-[17rem]")}>
                     {h}
                   </th>
                 ))}
@@ -310,7 +310,7 @@ export default function StudentsManager() {
                     <td className="whitespace-nowrap px-4 py-3"><Phone value={s.parent_phone} /></td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{s.referral_code || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{s.referred_by || "—"}</td>
-                    <td className="px-4 py-3">
+                    <td className="min-w-[17rem] px-4 py-3">
                       {(() => {
                         const r = reports.get(s.id);
                         if (!r) {
@@ -334,9 +334,9 @@ export default function StudentsManager() {
                               <button
                                 type="button"
                                 onClick={() => setReportOf(s)}
-                                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary/40 bg-accent px-2.5 text-xs font-semibold text-accent-foreground transition hover:border-primary"
+                                className="inline-flex h-9 min-w-[11.5rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-primary/40 bg-accent px-4 py-1.5 text-xs font-semibold leading-none text-accent-foreground transition hover:border-primary"
                               >
-                                <FileText className="size-3.5" /> Send Weekly Report
+                                <FileText className="size-3.5 shrink-0" /> Send Weekly Report
                               </button>
                               {done && (
                                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
