@@ -302,7 +302,6 @@ function Panel({ question, answer }) {
   const text = String(answer ?? "").trim();
   const key = `${question.id}:${hashText(text)}`;
   const result = RESULTS.get(key) ?? null;
-  const hasImage = Array.isArray(question.stem_image_urls) && question.stem_image_urls.length > 0;
 
   useEffect(() => {
     let off = false;
@@ -313,7 +312,6 @@ function Panel({ question, answer }) {
   }, [user?.id]);
 
   if (!status?.visible) return null; // the owner has not opened it for this user: nothing at all
-  if (hasImage) return <Notice>التصحيح بالذكاء الاصطناعي مش متاح للأسئلة اللي فيها صور لسه.</Notice>;
   if (text.length < MIN_CHARS && !result) return null;
 
   const limit = status.daily_limit ?? null; // null = admin, no daily limit
