@@ -205,7 +205,7 @@ export function buildWhatsappMessage(snapshot, firstName, link) {
   const build = (withScore, withWeak) =>
     [
       "السلام عليكم 👋",
-      `أنا ${who}، بذاكر الأحياء على Pasty وحبيت أطمنك على مجهودي 💪`,
+      `أنا ${who}، بذاكر OL Biology على Pasty وحبيت أطمنك على مجهودي 💪`,
       streak > 1 ? `🔥 ${days(streak)} مذاكرة ورا بعض` : streak === 1 ? "🔥 بدأت سلسلة مذاكرة يومية" : null,
       solved,
       withScore && answered > 0 ? `🎯 نسبة الإجابات الصحيحة ${totals.accuracy ?? 0}٪` : null,
