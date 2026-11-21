@@ -6,11 +6,11 @@
 //
 // Environment (Supabase provides the first three automatically; you add only GEMINI_API_KEY):
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY  -> provided by Supabase
-//   GEMINI_API_KEY                                               -> 1st provider (secret YOU add)
-//   CEREBRAS_API_KEY                                             -> 2nd provider (fallback, secret YOU add)
-//   GROQ_API_KEY                                                 -> 3rd provider (fallback, secret YOU add)
-//   CEREBRAS_MODEL / GROQ_MODEL                                  -> optional overrides of the fallback model names
-// Waterfall: Gemini (model from ai_grading_settings) -> Cerebras -> Groq. A provider without a key is skipped.
+//   CEREBRAS_API_KEY, GROQ_API_KEY, GEMINI_API_KEY               -> provider secrets YOU add (a provider without a key is skipped)
+//   CEREBRAS_MODEL / GROQ_MODEL                                  -> optional overrides of the Cerebras / Groq model names
+// Waterfall: the order is ai_grading_settings.provider_order (default 'cerebras,groq,gemini'; the admin page changes it).
+// Every request walks the chain on its own. On HTTP 429 / 503 (rate limit, burst, overload) or any other failure
+// the NEXT provider is called immediately: no retry, no sleep, so simultaneous students never wait.
 // All three get the SAME examiner prompt and the SAME sanitizeResult() (marks clamped, evidence checked).
 // No key is ever written in this file, sent to the browser or printed in the logs.
 //
@@ -41,6 +41,8 @@ const TOTAL_BUDGET_MS = 55000; // all providers together
 const CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type Provider = "gemini" | "cerebras" | "groq";
+const DEFAULT_ORDER: Provider[] = ["cerebras", "groq", "gemini"];
 const MODEL_RE = /^[A-Za-z0-9._:/-]{1,100}$/;
 
 const CORS: Record<string, string> = {
@@ -225,7 +227,7 @@ export function buildUserPrompt(
     `Maximum marks: ${Number(q.max_marks)}`,
     "",
     "QUESTION:",
-    String(q.stem ?? "").trim(),
+    String(q.stem ?? "").trim() || "(Refer to question diagram)",
     "",
     "OFFICIAL MARK SCHEME:",
     scheme,
@@ -235,7 +237,7 @@ export function buildUserPrompt(
     answer,
     mark,
     "",
-    "Mark it now and return the JSON.",
+    "Mark it now and reply with valid JSON only.",
   ]
     .filter((line, i, all) => !(line === "" && all[i - 1] === ""))
     .join("\n");
@@ -392,7 +394,8 @@ async function callGemini(model: string, body: unknown, timeoutMs: number): Prom
       const detail = String(msg).replace(/\s+/g, " ").slice(0, 300);
       const lower = detail.toLowerCase();
       const base = { httpStatus: res.status, detail };
-      if (res.status === 429) return { ok: false, code: "rate_limited", errorCode: "google_429", ...base };
+      // 429 (rate limit) and 503 (overloaded): report at once; the caller falls back to the next provider with no delay
+      if (res.status === 429 || res.status === 503) return { ok: false, code: "rate_limited", errorCode: `google_${res.status}`, ...base };
       if (res.status === 404) return { ok: false, code: "model_unavailable", errorCode: "google_404", ...base };
       if (lower.includes("api key") || lower.includes("leaked")) {
         return { ok: false, code: "upstream_error", errorCode: "bad_api_key", ...base };
@@ -429,7 +432,6 @@ function gradingRequestBody(userPrompt: string) {
 
 /* ------------------------------ Cerebras and Groq (OpenAI-style chat API) ------------------------------ */
 
-type Provider = "gemini" | "cerebras" | "groq";
 type Attempt = { provider: Provider; model: string; code: string; error_code: string; latency_ms: number };
 
 const hasKey = (p: Provider): boolean => (p === "gemini" ? !!geminiKey() : p === "cerebras" ? !!cerebrasKey() : !!groqKey());
@@ -441,7 +443,7 @@ const modelFor = (p: Provider, geminiModel: string): string =>
 // and every answer then goes through the same sanitizeResult(), so the marks are calculated identically.
 const JSON_SHAPE_NOTE = `
 
-OUTPUT FORMAT (return ONLY one JSON object, no markdown, no extra text):
+OUTPUT FORMAT (reply with valid JSON: return ONLY one JSON object, no markdown, no extra text):
 {"awarded_marks": number, "max_marks": number,
  "matched_points": [{"point": string, "evidence": string}],
  "missing_points": [{"point": string, "keywords": [string]}],
@@ -455,6 +457,10 @@ async function callOpenAiStyle(
   user: string,
   timeoutMs: number
 ): Promise<GeminiOutcome> {
+  // Groq (and OpenAI-style APIs) reject response_format json_object unless the messages contain the word "JSON".
+  // Guarantee it in BOTH messages, whatever text the caller passes.
+  if (!/json/i.test(system)) system += "\n\nRespond with valid JSON only.";
+  if (!/json/i.test(user)) user += "\n\nReturn valid JSON only.";
   const key = provider === "cerebras" ? cerebrasKey() : groqKey();
   if (!key) return { ok: false, code: "upstream_error", errorCode: "no_api_key" };
   const url = provider === "cerebras" ? CEREBRAS_URL : GROQ_URL;
@@ -485,7 +491,8 @@ async function callOpenAiStyle(
       const detail = raw.replace(/\s+/g, " ").slice(0, 300);
       const lower = detail.toLowerCase();
       const base = { httpStatus: res.status, detail };
-      if (res.status === 429) return { ok: false, code: "rate_limited", errorCode: "http_429", ...base };
+      // 429 (rate limit / burst) and 503 (overloaded): report at once; the caller falls back to the next provider with no delay
+      if (res.status === 429 || res.status === 503) return { ok: false, code: "rate_limited", errorCode: `http_${res.status}`, ...base };
       if (res.status === 401 || res.status === 403) return { ok: false, code: "upstream_error", errorCode: "bad_api_key", ...base };
       if (res.status === 404 || (res.status === 400 && lower.includes("model") && (lower.includes("not found") || lower.includes("does not exist") || lower.includes("decommission")))) {
         return { ok: false, code: "model_unavailable", errorCode: "model_unavailable", ...base };
@@ -501,6 +508,30 @@ async function callOpenAiStyle(
     return { ok: false, code: "upstream_error", errorCode: aborted ? "timeout" : "network" };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+// "cerebras,groq,gemini" -> ["cerebras","groq","gemini"]. Unknown names and repeats are dropped; empty -> default.
+export function parseProviderOrder(v: unknown): Provider[] {
+  const out: Provider[] = [];
+  for (const part of String(v ?? "").split(",")) {
+    const p = part.trim().toLowerCase();
+    if ((p === "gemini" || p === "cerebras" || p === "groq") && !out.includes(p)) out.push(p);
+  }
+  return out.length ? out : [...DEFAULT_ORDER];
+}
+
+// Read the owner's chosen order (service role; any failure -> the default order)
+async function loadProviderOrder(): Promise<Provider[]> {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/ai_grading_settings?id=eq.1&select=provider_order`, {
+      headers: { ...serviceHeaders(), Accept: "application/json" },
+    });
+    if (!r.ok) return [...DEFAULT_ORDER];
+    const rows: any[] = await r.json();
+    return parseProviderOrder(rows?.[0]?.provider_order);
+  } catch {
+    return [...DEFAULT_ORDER];
   }
 }
 
@@ -548,7 +579,7 @@ async function testModel(model: unknown, providerRaw: unknown): Promise<Response
           { contents: [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }], generationConfig: { temperature: 0 } },
           45000 // generous on purpose: newer models can "think" for a long time; we want to MEASURE the delay, not cut it off
         )
-      : await callOpenAiStyle(provider, m, "Reply with the single word OK.", "Say OK.", 30000);
+      : await callOpenAiStyle(provider, m, 'Reply with valid JSON: {"ok": true}', 'Reply with valid JSON: {"ok": true}', 30000);
   const latency_ms = Date.now() - t0;
   if (out.ok) return json({ ok: true, status: "ok", provider, model: m, latency_ms });
   // admin-only action, so it is safe to show the provider's HTTP status and message here
@@ -641,10 +672,8 @@ async function handle(req: Request): Promise<Response> {
     await logRefusal(userId, questionId, "no_mark_scheme", answer.length);
     return fail("no_mark_scheme");
   }
-  if (Array.isArray(q.stem_image_urls) && q.stem_image_urls.length > 0) {
-    await logRefusal(userId, questionId, "has_image", answer.length);
-    return fail("has_image");
-  }
+  // Questions with a diagram in stem_image_urls are allowed: the image is part of the question the student sees,
+  // the answer is text, and the marking uses the text mark scheme only (the model never receives the image).
   const maxMarks = Number(q.max_marks);
   if (!Number.isFinite(maxMarks) || maxMarks <= 0) {
     await logRefusal(userId, questionId, "not_eligible", answer.length);
@@ -681,9 +710,10 @@ async function handle(req: Request): Promise<Response> {
   };
 
   try {
-    // 4-6. WATERFALL: Gemini -> Cerebras -> Groq. Same prompt, same checks (sanitizeResult) for all three.
-    //      A provider moves on to the next one on ANY failure: rate limit / quota, missing model, timeout,
-    //      network or 5xx, bad API key, blocked or empty answer, or JSON that cannot be used.
+    // 4-6. WATERFALL in the order saved in ai_grading_settings.provider_order (default Cerebras -> Groq -> Gemini).
+    //      Same prompt, same checks (sanitizeResult) for every provider. A provider moves on to the next one
+    //      INSTANTLY on ANY failure (429 / 503 rate limit or overload, missing model, timeout, network or 5xx,
+    //      bad API key, blocked or empty answer, unusable JSON). There is no retry and no waiting between providers.
     const nonce = crypto.randomUUID().replace(/-/g, "");
     const userPrompt = buildUserPrompt(q, scheme, answer, nonce);
     const attempts: Attempt[] = [];
@@ -691,7 +721,8 @@ async function handle(req: Request): Promise<Response> {
     let usedProvider: Provider | null = null;
     let usedModel = "";
 
-    for (const p of ["gemini", "cerebras", "groq"] as Provider[]) {
+    const order = await loadProviderOrder();
+    for (const p of order) {
       const m = modelFor(p, model);
       if (!hasKey(p)) {
         attempts.push({ provider: p, model: m, code: "upstream_error", error_code: "no_key", latency_ms: 0 });
@@ -719,8 +750,8 @@ async function handle(req: Request): Promise<Response> {
       break;
     }
 
-    // short trail for the log, e.g. "g:google_429,c:timeout" (the log column holds 60 characters)
-    const trail = attempts.map((a) => `${a.provider[0]}:${a.error_code}`).join(",");
+    // short trail for the log, e.g. "c:http_429,g:timeout" (the log column holds 60 characters)
+    const trail = attempts.map((a) => `${a.provider === "groq" ? "q" : a.provider[0]}:${a.error_code}`).join(",");
 
     if (!result || !usedProvider) {
       // report the most useful reason: the last provider that really answered with an error
