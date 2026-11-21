@@ -27,6 +27,14 @@ const AUDIENCE = [
   { value: "everyone", label: "Everyone" },
 ];
 
+const PROVIDER_ORDERS = [
+  { value: "cerebras,groq,gemini", label: "Cerebras → Groq → Gemini", note: "Recommended: 120B speed first, Gemini high-capacity backup" },
+  { value: "cerebras,gemini,groq", label: "Cerebras → Gemini → Groq", note: "" },
+  { value: "gemini,cerebras,groq", label: "Gemini → Cerebras → Groq", note: "Highest daily quota first" },
+  { value: "groq,cerebras,gemini", label: "Groq → Cerebras → Gemini", note: "" },
+];
+const DEFAULT_ORDER = PROVIDER_ORDERS[0].value;
+
 function Tile({ label, value }) {
   return (
     <div className="min-w-0 rounded-xl border border-border/60 bg-background p-3">
@@ -102,7 +110,7 @@ export default function AiGradingAdmin() {
     }
     setLoadError("");
     setOverview(data);
-    setForm((f) => f ?? { ...data.settings });
+    setForm((f) => f ?? { ...data.settings, provider_order: data.settings?.provider_order || DEFAULT_ORDER });
   }, []);
 
   useEffect(() => {
@@ -117,7 +125,7 @@ export default function AiGradingAdmin() {
     const model = String(form.model ?? "").trim();
     if (!model || /\s/.test(model)) return show("Model name is empty or has spaces", "error");
     setSaving(true);
-    const patch = { audience: form.audience, model };
+    const patch = { audience: form.audience, model, provider_order: form.provider_order || DEFAULT_ORDER };
     for (const [k] of FIELDS) patch[k] = Number(form[k]);
     const { error } = await supabase.rpc("admin_update_ai_grading_settings", { p_patch: patch });
     setSaving(false);
@@ -231,14 +239,27 @@ export default function AiGradingAdmin() {
             )}
             <div className="flex flex-col gap-2 sm:flex-row">
               <button type="button" className={outlineBtn} onClick={() => testProvider("cerebras")} disabled={!!modelBusy}>
-                {modelBusy === "test_model" && <LoaderCircle className="size-4 animate-spin" />} Test Cerebras (2nd)
+                {modelBusy === "test_model" && <LoaderCircle className="size-4 animate-spin" />} Test Cerebras
               </button>
               <button type="button" className={outlineBtn} onClick={() => testProvider("groq")} disabled={!!modelBusy}>
-                {modelBusy === "test_model" && <LoaderCircle className="size-4 animate-spin" />} Test Groq (3rd)
+                {modelBusy === "test_model" && <LoaderCircle className="size-4 animate-spin" />} Test Groq
               </button>
             </div>
-            <p className="text-xs text-muted-foreground">Order: Gemini → Cerebras → Groq. A provider with no key is skipped.</p>
             {modelNote && <p className="text-xs text-muted-foreground">{modelNote}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="ai-provider-order">Provider priority order</label>
+            <select
+              id="ai-provider-order"
+              className={inputCls}
+              value={form.provider_order || DEFAULT_ORDER}
+              onChange={(e) => setForm({ ...form, provider_order: e.target.value })}
+            >
+              {PROVIDER_ORDERS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}{o.note ? ` — ${o.note}` : ""}</option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">Each request starts with the first provider. On a rate limit (429) or overload (503) it moves to the next one instantly. A provider with no key is skipped.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {FIELDS.map(([k, label, lo, hi]) => (
