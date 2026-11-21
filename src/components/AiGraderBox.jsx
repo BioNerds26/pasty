@@ -274,7 +274,10 @@ export function GradeResult({ result, answer }) {
       )}
 
       <p className="text-xs text-muted-foreground">
-        تقييم استرشادي مش رسمي · <span dir="ltr">Guidance only, not official</span>
+        تم التصحيح بواسطة <strong className="font-semibold text-foreground">Pasty AI ✨</strong> ·{" "}
+        <span dir="ltr">
+          Graded by <strong className="font-semibold text-foreground">Pasty AI ✨</strong>
+        </span>
       </p>
     </div>
   );
