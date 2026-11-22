@@ -194,9 +194,13 @@ export default function PracticeSession() {
         return setQuestions(data);
       }
 
+      // Classified sets are mixed and cut to size here. Only ids are loaded for every match;
+      // full rows are loaded afterwards for the chosen ones.
+      const classified = mode === "classified";
+
       let q = supabase
         .from("questions")
-        .select("*")
+        .select(classified ? "id" : "*")
         .eq("is_published", true)
         .eq("board", board);
 
@@ -217,12 +221,21 @@ export default function PracticeSession() {
           .order("question_number", { ascending: true });
       }
 
-      // Classified sets are mixed and cut to size here, after loading every match
-      const classified = mode === "classified";
       const { data, error } = await q.limit(classified ? MAX_FETCH : 200);
       if (cancelled) return;
       if (error) return setError(true);
-      setQuestions(classified ? buildSet(data, { shuffle, limit }) : data);
+      if (!classified) return setQuestions(data);
+
+      const picked = buildSet(data, { shuffle, limit });
+      const fullById = new Map();
+      for (let i = 0; i < picked.length; i += 100) {
+        const ids = picked.slice(i, i + 100).map((r) => r.id);
+        const { data: full, error: fullError } = await supabase.from("questions").select("*").in("id", ids);
+        if (cancelled) return;
+        if (fullError) return setError(true);
+        for (const row of full) fullById.set(row.id, row);
+      }
+      setQuestions(picked.map((r) => fullById.get(r.id)).filter(Boolean));
     }
     load();
     return () => {
