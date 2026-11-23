@@ -326,32 +326,9 @@ export default function QuestionCard({
             )}
           </div>
 
-          {/* Quiet actions, top right */}
-          <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-0.5">
-            {!guest && (
-              <IconButton
-                icon={bookmarked ? BookmarkCheck : Bookmark}
-                label={bookmarked ? "Remove bookmark" : "Bookmark"}
-                active={bookmarked}
-                aria-pressed={bookmarked}
-                onClick={() => onToggleBookmark(question.id)}
-              />
-            )}
-            {mode === "tutor" && (
-              <IconButton icon={Lightbulb} label="Hint" active={hintOpen} aria-pressed={hintOpen} onClick={toggleHint} />
-            )}
-            {!guest && <IconButton icon={Flag} label="Report a problem" onClick={() => setReportOpen(true)} />}
-          </div>
+
         </div>
 
-        {mode === "tutor" && hintOpen && (
-          <div className="mt-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
-            <p className="mb-1 flex items-center gap-1.5 font-semibold">
-              <Lightbulb className="size-4" /> Hint
-            </p>
-            {question.hint || "There's no hint for this question."}
-          </div>
-        )}
 
         {question.stem?.trim() && (
           <p className="mt-6 whitespace-pre-wrap text-base leading-relaxed sm:text-lg">
@@ -372,7 +349,31 @@ export default function QuestionCard({
             ))}
           </div>
         )}
+{/* Quiet actions, right above the video button */}
+        <div className="mt-5 flex items-center justify-end gap-0.5">
+          {!guest && (
+            <IconButton
+              icon={bookmarked ? BookmarkCheck : Bookmark}
+              label={bookmarked ? "Remove bookmark" : "Bookmark"}
+              active={bookmarked}
+              aria-pressed={bookmarked}
+              onClick={() => onToggleBookmark(question.id)}
+            />
+          )}
+          {mode === "tutor" && (
+            <IconButton icon={Lightbulb} label="Hint" active={hintOpen} aria-pressed={hintOpen} onClick={toggleHint} />
+          )}
+          {!guest && <IconButton icon={Flag} label="Report a problem" onClick={() => setReportOpen(true)} />}
+        </div>
 
+        {mode === "tutor" && hintOpen && (
+          <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+            <p className="mb-1 flex items-center gap-1.5 font-semibold">
+              <Lightbulb className="size-4" /> Hint
+            </p>
+            {question.hint || "There's no hint for this question."}
+          </div>
+        )}
         {/* The video button sits under the question and diagram. On a phone the video opens right here;
             on a wide screen it opens in a panel beside the question. */}
         {!exam && (
