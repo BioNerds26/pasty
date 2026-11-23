@@ -425,12 +425,7 @@ function Panel({ question, answer }) {
             </>
           )}
 
-          <div className="space-y-0.5 border-t border-border/60 pt-3 text-xs leading-relaxed text-muted-foreground">
-            <p>الإجابة بتتبعت لخدمة ذكاء اصطناعي (Google Gemini) للتصحيح. ما تكتبش بياناتك الشخصية. التقييم استرشادي مش رسمي.</p>
-            <p dir="ltr" className="text-start">
-              Your answer is sent to an AI service (Google Gemini) for grading. Don't write personal details. The result is guidance only, not official.
-            </p>
-          </div>
+          
         </div>
       )}
     </section>
