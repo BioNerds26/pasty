@@ -30,13 +30,26 @@ insert into public.topics (board, code, chapter_number, title, sort_order) value
   ('cambridge_0610', '21', 21, 'Biotechnology and genetic modification', 21)
 on conflict (board, code) do nothing;
 
--- ---------- Edexcel 4BI1 topics ----------
-insert into public.topics (board, code, chapter_number, title, sort_order) values
-  ('edexcel_4bi1', '1', 1, 'The nature and variety of living organisms', 1),
-  ('edexcel_4bi1', '2', 2, 'Structures and functions in living organisms', 2),
-  ('edexcel_4bi1', '3', 3, 'Reproduction and inheritance', 3),
-  ('edexcel_4bi1', '4', 4, 'Ecology and the environment', 4),
-  ('edexcel_4bi1', '5', 5, 'Use of biological resources', 5)
+-- ---------- Edexcel 4BI1 topics (16 chapters, CH01 to CH16) ----------
+-- Already-running databases: use migrations/2026-11-23_10_edexcel-16-chapters.sql instead
+-- (it converts the old 5 sections in place). CH01 is the free trial chapter.
+insert into public.topics (board, code, chapter_number, title, sort_order, is_free_topic) values
+  ('edexcel_4bi1', 'CH01',  1, 'The nature and variety of living organisms',                1,  true),
+  ('edexcel_4bi1', 'CH02',  2, 'Cell structure and levels of organisation',                 2,  false),
+  ('edexcel_4bi1', 'CH03',  3, 'Biological molecules',                                      3,  false),
+  ('edexcel_4bi1', 'CH04',  4, 'Movement of substances into and out of cells',              4,  false),
+  ('edexcel_4bi1', 'CH05',  5, 'Nutrition',                                                 5,  false),
+  ('edexcel_4bi1', 'CH06',  6, 'Respiration',                                               6,  false),
+  ('edexcel_4bi1', 'CH07',  7, 'Gas exchange',                                              7,  false),
+  ('edexcel_4bi1', 'CH08',  8, 'Transport',                                                 8,  false),
+  ('edexcel_4bi1', 'CH09',  9, 'Excretion',                                                 9,  false),
+  ('edexcel_4bi1', 'CH10', 10, 'Co-ordination and response',                                10, false),
+  ('edexcel_4bi1', 'CH11', 11, 'Reproduction',                                              11, false),
+  ('edexcel_4bi1', 'CH12', 12, 'Inheritance',                                               12, false),
+  ('edexcel_4bi1', 'CH13', 13, 'The organism in the environment and feeding relationships', 13, false),
+  ('edexcel_4bi1', 'CH14', 14, 'Cycles within ecosystems and human influences',             14, false),
+  ('edexcel_4bi1', 'CH15', 15, 'Food production and selective breeding',                    15, false),
+  ('edexcel_4bi1', 'CH16', 16, 'Genetic modification and cloning',                          16, false)
 on conflict (board, code) do nothing;
 
 -- ---------- Sample questions (skipped if already inserted) ----------

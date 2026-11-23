@@ -233,7 +233,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
                   >
                     {t.chapter_number}
                   </span>
-                  <span className={cx("flex-1 text-sm font-medium leading-snug", locked && "text-muted-foreground")}>
+                  <span className={cx("min-w-0 flex-1 break-words text-sm font-medium leading-snug", locked && "text-muted-foreground")}>
                     {t.title}
                     {!isPro && t.is_free_topic && (
                       <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
