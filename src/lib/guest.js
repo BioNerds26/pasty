@@ -16,7 +16,7 @@ import { supabase } from "./supabase";
 // first 20 answers before the visitor registers.
 
 export const GUEST_KEY = "pasty_guest_v1";
-export const GUEST_SET_SIZE = 20;
+export const GUEST_SET_SIZE = 5;
 export const GUEST_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; // entries older than 14 days are discarded
 const MAX_ENTRIES = 400; // safety limit on how many answers are kept / migrated
 const CHUNK = 50; // rows per insert when saving to the account
