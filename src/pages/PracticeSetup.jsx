@@ -67,6 +67,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
   const [selected, setSelected] = useState(() => new Set()); // chosen chapter ids
   const [shuffle, setShuffle] = useState(false);
   const [size, setSize] = useState("all");
+  const [custom, setCustom] = useState(""); // the student's own number; "" = a preset (or All) is in use
   const [count, setCount] = useState({ state: "idle", n: 0 }); // idle | loading | ok | error
 
   useEffect(() => {
@@ -133,6 +134,26 @@ function Classified({ board, isPro, onStart, onLocked }) {
       cancelled = true;
     };
   }, [board, idsKey, paper]);
+
+  function pickSize(value) {
+    setSize(value);
+    setCustom("");
+  }
+
+  // Digits only, no leading zeros; an empty box goes back to "All"
+  function onCustomChange(e) {
+    const digits = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 4);
+    setCustom(digits);
+    setSize(digits || "all");
+  }
+
+  // Never ask for more questions than the chosen chapters have
+  function onCustomBlur() {
+    if (custom && count.state === "ok" && count.n > 0 && Number(custom) > count.n) {
+      setCustom(String(count.n));
+      setSize(String(count.n));
+    }
+  }
 
   const limit = size === "all" ? null : Number(size);
   const willPlay = count.state === "ok" ? (limit ? Math.min(limit, count.n) : count.n) : null;
@@ -299,14 +320,14 @@ function Classified({ board, isPro, onStart, onLocked }) {
               <div role="radiogroup" aria-labelledby="set-size-label" className="mt-2 flex flex-wrap gap-2">
                 {SET_SIZES.map((n) => {
                   const value = String(n);
-                  const active = size === value;
+                  const active = size === value && !custom;
                   return (
                     <button
                       key={value}
                       type="button"
                       role="radio"
                       aria-checked={active}
-                      onClick={() => setSize(value)}
+                      onClick={() => pickSize(value)}
                       className={cx(
                         "h-11 min-w-16 rounded-full border px-5 text-sm font-semibold transition",
                         active
@@ -318,7 +339,28 @@ function Classified({ board, isPro, onStart, onLocked }) {
                     </button>
                   );
                 })}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={custom}
+                  onChange={onCustomChange}
+                  onBlur={onCustomBlur}
+                  placeholder="Custom"
+                  aria-label="Custom number of questions"
+                  className={cx(
+                    "h-11 w-28 rounded-full border bg-background px-4 text-center text-sm font-semibold outline-none transition placeholder:font-medium placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/25",
+                    custom ? "border-primary ring-2 ring-primary/25" : "border-border"
+                  )}
+                />
               </div>
+              {custom && count.state === "ok" && count.n > 0 && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {Number(custom) > count.n
+                    ? `Only ${count.n} available, so you'll get ${count.n}.`
+                    : `Up to ${count.n} available for your chapters.`}
+                </p>
+              )}
             </div>
           </div>
 
