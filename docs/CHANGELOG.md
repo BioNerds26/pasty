@@ -1,3 +1,8 @@
+## 2026-11-24 | Claude (code)
+- Changes: src/pages/PracticeSetup.jsx: "Questions per session" now has a Custom box next to 10 / 20 / 40 / All. The student types any number; digits only, capped at the number of questions available for the chosen chapters (clamped on blur, with a small hint under the row). Picking a preset clears the box, clearing the box goes back to All.
+- Decisions: no change needed in PracticeSession or questionSet.js, limitFromParam already accepts any positive integer in ?limit=. supabase/src copy left untouched.
+- Status: not run (no vite build or browser check, no node_modules, no network).
+
 ## 2026-11-23 | Claude (code + database)
 - Changes: Edexcel 4BI1 syllabus changed from 5 sections to 16 chapters, CH01 to CH16 (chapter_number 1 to 16). New supabase/migrations/2026-11-23_10_edexcel-16-chapters.sql renames the old topics (ids 22 to 26, codes '1' to '5') in place to CH01 to CH05, adds CH06 to CH16, and adds the check constraint topics_edexcel_code_format (code must be CH01..CH16 and match chapter_number). It refuses to run if any Edexcel question or revision plan still points at the old topics. CH01 stays the free trial chapter.
 - Changes: supabase/seed.sql has the 16 Edexcel chapters. src/lib/syllabus.js: the planner now uses one unit per chapter for both boards (the hard-coded 22 Edexcel sub-topics are gone, because each chapter can now be practised directly). PracticeSetup.jsx: chapter card title gets min-w-0 + break-words so the longest title cannot overflow.
