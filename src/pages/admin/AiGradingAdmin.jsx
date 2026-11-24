@@ -359,7 +359,7 @@ export default function AiGradingAdmin() {
             {!eligible && <p className="text-sm text-amber-600">Not eligible: needs format "written" and a text mark scheme.</p>}
             <textarea rows={5} className={`${inputCls} h-auto py-2`} placeholder="Sample student answer…" value={sample} onChange={(e) => setSample(e.target.value)} />
             <p className="text-xs text-muted-foreground" dir="ltr">{sample.trim().length} / {form?.max_answer_chars ?? 1500}</p>
-            <button type="button" className={outlineBtn} onClick={runTry} disabled={running || sample.trim().length < 10}>
+            <button type="button" className={outlineBtn} onClick={runTry} disabled={running || sample.trim().length < 4}>
               {running ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Run
             </button>
             {tryRes && !tryRes.ok && <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">{tryRes.code}: {tryRes.message_en ?? ""}{tryRes.attempts?.length ? ` [${tryRes.attempts.map((a) => `${PROVIDER_LABEL[a.provider]}: ${a.error_code}`).join(" | ")}]` : ""}</p>}

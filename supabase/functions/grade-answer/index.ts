@@ -34,7 +34,7 @@ const groqModel = (): string => Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-ver
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const MAX_BODY_CHARS = 20000; // the whole request; the real answer limit comes from the settings
-const MIN_ANSWER_CHARS = 10;
+const MIN_ANSWER_CHARS = 4;
 const GEMINI_TIMEOUT_MS = 25000;
 const FALLBACK_TIMEOUT_MS = 15000; // Cerebras and Groq are fast; do not wait long
 const TOTAL_BUDGET_MS = 55000; // all providers together
@@ -62,7 +62,7 @@ const MESSAGES: Record<string, { ar: string; en: string }> = {
   unauthorized: { ar: "سجّل دخول الأول وجرّب تاني.", en: "Please log in and try again." },
   bad_request: { ar: "الطلب مش مظبوط.", en: "The request is not valid." },
   too_large: { ar: "الإجابة كبيرة قوي.", en: "The request is too large." },
-  too_short: { ar: "اكتب إجابتك الأول (10 حروف على الأقل).", en: "Write your answer first (at least 10 characters)." },
+  too_short: { ar: "اكتب إجابتك الأول (4 حروف على الأقل).", en: "Write your answer first (at least 4 characters)." },
   too_long: { ar: "الإجابة أطول من الحد المسموح.", en: "The answer is longer than the allowed limit." },
   not_allowed: { ar: "التصحيح بالذكاء الاصطناعي مش متاح لك دلوقتي.", en: "AI grading is not available to you right now." },
   off: { ar: "التصحيح بالذكاء الاصطناعي مقفول دلوقتي.", en: "AI grading is switched off right now." },
