@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, ChevronRight, Clock, GraduationCap, Plus, Settings2, Trash2 } from "lucide-react";
+import { CalendarCheck2, CalendarClock, ChevronDown, ChevronRight, ChevronUp, Clock, GraduationCap, Plus, Settings2, Sparkles, Trash2 } from "lucide-react";
 
 import Card from "./Card";
 import Modal from "./Modal";
@@ -10,7 +10,6 @@ import { buildUnits } from "../lib/syllabus";
 import { useStudyPlan } from "../lib/useStudyPlan";
 import { cx } from "../lib/utils";
 
-// Egypt's week: Saturday first. `d` matches Date.getDay() (0 = Sunday).
 const WEEK = [
   { d: 6, label: "Saturday" },
   { d: 0, label: "Sunday" },
@@ -35,9 +34,7 @@ const primaryBtn =
 const outlineBtn =
   "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border/60 bg-transparent px-4 text-sm font-medium transition hover:bg-muted disabled:opacity-50";
 
-/* ------------------------------ form <-> settings ------------------------------ */
-
-const DEFAULT_SCHOOL = [0, 1, 2, 3, 4]; // Sunday to Thursday
+const DEFAULT_SCHOOL = [0, 1, 2, 3, 4];
 
 function toForm(settings, units) {
   const schoolByDay = new Map((settings?.school ?? []).map((b) => [Number(b.day), b]));
@@ -55,6 +52,11 @@ function toForm(settings, units) {
     ),
     lessons: (settings?.lessons ?? []).map((l) => ({ day: Number(l.day), start: l.start, end: l.end, label: l.label ?? "" })),
     exams: (settings?.exams ?? []).map((e) => ({ date: e.date, label: e.label ?? "" })),
+    weekly_quiz: {
+      enabled: Boolean(settings?.weekly_quiz?.enabled),
+      day: Number(settings?.weekly_quiz?.day ?? 6),
+      topic_id: settings?.weekly_quiz?.topic_id ?? (units[0]?.topicId ?? ""),
+    },
   };
 }
 
@@ -70,10 +72,13 @@ function toSettings(form) {
     current_unit: Number(form.unit),
     unit_started_on: form.unit_started_on,
     days_per_unit: Number(form.days_per_unit),
+    weekly_quiz: {
+      enabled: Boolean(form.weekly_quiz?.enabled),
+      day: Number(form.weekly_quiz?.day ?? 6),
+      topic_id: form.weekly_quiz?.topic_id ? Number(form.weekly_quiz.topic_id) : null,
+    },
   };
 }
-
-/* ------------------------------ setup pop-up ------------------------------ */
 
 function Section({ title, hint, children }) {
   return (
@@ -104,15 +109,15 @@ function SetupModal({ open, onClose, units, settings, onSave, saving }) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Set up your study plan" maxWidth="max-w-2xl">
+    <Modal open={open} onClose={onClose} title="Edit your study plan" maxWidth="max-w-2xl">
       <div className="space-y-7">
         <Section
           title="Where are you in the syllabus?"
-          hint="Pick the unit you are studying now. After the number of days below, Pasty moves you to the next unit by itself, so you never have to update it."
+          hint="Pasty moves you to the next chapter automatically after the number of days below."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="min-w-0 space-y-1 text-sm sm:col-span-2">
-              <span className="font-medium">I am now studying</span>
+              <span className="font-medium">Current chapter</span>
               <select
                 className={inputCls}
                 value={form.unit}
@@ -126,7 +131,7 @@ function SetupModal({ open, onClose, units, settings, onSave, saving }) {
               </select>
             </label>
             <label className="min-w-0 space-y-1 text-sm">
-              <span className="font-medium">I usually finish one unit in (days)</span>
+              <span className="font-medium">Days per chapter</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -138,7 +143,7 @@ function SetupModal({ open, onClose, units, settings, onSave, saving }) {
               />
             </label>
             <label className="min-w-0 space-y-1 text-sm">
-              <span className="font-medium">I started this unit on</span>
+              <span className="font-medium">Started this chapter on</span>
               <input
                 type="date"
                 className={inputCls}
@@ -149,47 +154,7 @@ function SetupModal({ open, onClose, units, settings, onSave, saving }) {
           </div>
         </Section>
 
-        <Section title="School" hint="Tick the days you go to school and the hours you are there.">
-          <div className="space-y-2">
-            {WEEK.map(({ d, label }) => (
-              <div key={d} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 sm:grid-cols-[9rem_1fr_1fr]">
-                <label className="flex min-w-0 items-center gap-2 text-sm">
-                  <input type="checkbox" checked={form.school[d].on} onChange={(e) => setSchool(d, { on: e.target.checked })} className="size-4" />
-                  <span className="truncate">{label}</span>
-                </label>
-                <input type="time" disabled={!form.school[d].on} className={cx(inputCls, "w-28 sm:w-full")} value={form.school[d].start} onChange={(e) => setSchool(d, { start: e.target.value })} aria-label={`${label} school start`} />
-                <input type="time" disabled={!form.school[d].on} className={cx(inputCls, "w-28 sm:w-full")} value={form.school[d].end} onChange={(e) => setSchool(d, { end: e.target.value })} aria-label={`${label} school end`} />
-              </div>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="Private lessons" hint="Weekly lessons (any subject). Pasty keeps study time away from them.">
-          <div className="space-y-2">
-            {form.lessons.map((l, i) => (
-              <div key={i} className="grid grid-cols-2 gap-2 rounded-xl border border-border/60 p-2.5 sm:grid-cols-[8rem_1fr_1fr_1fr_auto]">
-                <select className={inputCls} value={l.day} onChange={(e) => setLesson(i, { day: Number(e.target.value) })} aria-label="Lesson day">
-                  {WEEK.map(({ d, label }) => (
-                    <option key={d} value={d}>{label}</option>
-                  ))}
-                </select>
-                <input type="time" className={inputCls} value={l.start} onChange={(e) => setLesson(i, { start: e.target.value })} aria-label="Lesson start" />
-                <input type="time" className={inputCls} value={l.end} onChange={(e) => setLesson(i, { end: e.target.value })} aria-label="Lesson end" />
-                <input className={inputCls} placeholder="Name (optional)" maxLength={40} value={l.label} onChange={(e) => setLesson(i, { label: e.target.value })} />
-                <button type="button" className={cx(outlineBtn, "px-3")} aria-label="Remove lesson" onClick={() => setForm({ ...form, lessons: form.lessons.filter((_, j) => j !== i) })}>
-                  <Trash2 className="size-4" />
-                </button>
-              </div>
-            ))}
-            {form.lessons.length < 30 && (
-              <button type="button" className={outlineBtn} onClick={() => setForm({ ...form, lessons: [...form.lessons, { day: 6, start: "17:00", end: "18:30", label: "" }] })}>
-                <Plus className="size-4" /> Add a lesson
-              </button>
-            )}
-          </div>
-        </Section>
-
-        <Section title="Exams" hint="Add every exam date. The closer an exam is, the more revision Pasty puts in your plan.">
+        <Section title="Exams" hint="Add your exam dates. Closer exams automatically boost revision.">
           <div className="space-y-2">
             {form.exams.map((e, i) => (
               <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-border/60 p-2.5 sm:grid-cols-[10rem_1fr_auto]">
@@ -208,6 +173,46 @@ function SetupModal({ open, onClose, units, settings, onSave, saving }) {
           </div>
         </Section>
 
+        <Section title="Busy days & private lessons (other subjects)" hint="Pasty lightens Biology on heavy lesson/quiz days in other subjects.">
+          <div className="space-y-2">
+            {form.lessons.map((l, i) => (
+              <div key={i} className="grid grid-cols-2 gap-2 rounded-xl border border-border/60 p-2.5 sm:grid-cols-[8rem_1fr_1fr_1fr_auto]">
+                <select className={inputCls} value={l.day} onChange={(e) => setLesson(i, { day: Number(e.target.value) })} aria-label="Lesson day">
+                  {WEEK.map(({ d, label }) => (
+                    <option key={d} value={d}>{label}</option>
+                  ))}
+                </select>
+                <input type="time" className={inputCls} value={l.start} onChange={(e) => setLesson(i, { start: e.target.value })} aria-label="Lesson start" />
+                <input type="time" className={inputCls} value={l.end} onChange={(e) => setLesson(i, { end: e.target.value })} aria-label="Lesson end" />
+                <input className={inputCls} placeholder="e.g. Physics quiz" maxLength={40} value={l.label} onChange={(e) => setLesson(i, { label: e.target.value })} />
+                <button type="button" className={cx(outlineBtn, "px-3")} aria-label="Remove lesson" onClick={() => setForm({ ...form, lessons: form.lessons.filter((_, j) => j !== i) })}>
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+            ))}
+            {form.lessons.length < 30 && (
+              <button type="button" className={outlineBtn} onClick={() => setForm({ ...form, lessons: [...form.lessons, { day: 6, start: "17:00", end: "19:00", label: "" }] })}>
+                <Plus className="size-4" /> Add busy slot / lesson
+              </button>
+            )}
+          </div>
+        </Section>
+
+        <Section title="School hours" hint="Tick school days so study sessions fit your free afternoon/evening windows.">
+          <div className="space-y-2">
+            {WEEK.map(({ d, label }) => (
+              <div key={d} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 sm:grid-cols-[9rem_1fr_1fr]">
+                <label className="flex min-w-0 items-center gap-2 text-sm">
+                  <input type="checkbox" checked={form.school[d].on} onChange={(e) => setSchool(d, { on: e.target.checked })} className="size-4" />
+                  <span className="truncate">{label}</span>
+                </label>
+                <input type="time" disabled={!form.school[d].on} className={cx(inputCls, "w-28 sm:w-full")} value={form.school[d].start} onChange={(e) => setSchool(d, { start: e.target.value })} aria-label={`${label} school start`} />
+                <input type="time" disabled={!form.school[d].on} className={cx(inputCls, "w-28 sm:w-full")} value={form.school[d].end} onChange={(e) => setSchool(d, { end: e.target.value })} aria-label={`${label} school end`} />
+              </div>
+            ))}
+          </div>
+        </Section>
+
         {error && <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">{error}</p>}
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
@@ -221,8 +226,6 @@ function SetupModal({ open, onClose, units, settings, onSave, saving }) {
   );
 }
 
-/* ------------------------------ the schedule ------------------------------ */
-
 function DayCard({ day, isToday }) {
   const phase = PHASE[day.phase] ?? PHASE.learn;
   const date = day.date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -233,15 +236,15 @@ function DayCard({ day, isToday }) {
         <span className={cx("rounded-full px-2.5 py-1 font-semibold", phase.tone)}>{phase.label}</span>
       </div>
       <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
-        <Clock className="size-3.5" /> {day.minutes} min of biology
-        {day.examInDays != null && day.examInDays > 0 && ` · exam in ${day.examInDays} ${day.examInDays === 1 ? "day" : "days"}`}
+        <Clock className="size-3.5" /> ~{day.minutes} min · {day.targetQuestions} Qs
+        {day.examInDays != null && day.examInDays > 0 && ` · exam in ${day.examInDays}d`}
       </p>
 
-      <ul className="mt-3 flex-1 space-y-3">
+      <ul className="mt-3 flex-1 space-y-2.5">
         {day.sessions.map((s, i) => (
           <li key={i} className="rounded-xl border border-border/60 p-3">
             <p className="text-xs font-semibold text-primary">
-              {s.start ? `${s.start} – ${s.end}` : "Any free time (before bed)"} · {s.minutes} min
+              {s.start ? `${s.start} – ${s.end}` : "Flexible time"} · {s.minutes} min
             </p>
             <p className="mt-1 text-sm font-semibold leading-snug">{s.title}</p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{s.text}</p>
@@ -255,14 +258,170 @@ function DayCard({ day, isToday }) {
   );
 }
 
-/* ------------------------------ the section on the Revision page ------------------------------ */
+// Step 1 Progressive Onboarding: just ONE question ("When is your next exam?")
+function QuickOnboardingCard({ units, onQuickStart, saving }) {
+  const [examDate, setExamDate] = useState("2027-05-15");
+  const [currentUnit, setCurrentUnit] = useState(1);
 
-// board: the student's locked board; topics + stats: from useStudentStats
-export default function StudyPlanner({ board, topics, stats }) {
+  return (
+    <Card className="space-y-4 border-primary/40 p-5 sm:p-6">
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <Sparkles className="size-5" />
+        </span>
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">Build your personal plan in 10 seconds</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Just tell us when your next exam is — you can customize school hours and weekly quizzes anytime later.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="space-y-1 text-sm">
+          <span className="font-medium">When is your next exam?</span>
+          <input
+            type="date"
+            value={examDate}
+            onChange={(e) => setExamDate(e.target.value)}
+            className={inputCls}
+          />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="font-medium">Chapter you're studying now</span>
+          <select
+            value={currentUnit}
+            onChange={(e) => setCurrentUnit(Number(e.target.value))}
+            className={inputCls}
+          >
+            {units.map((u) => (
+              <option key={u.n} value={u.n}>
+                {u.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onQuickStart(examDate, currentUnit)}
+          disabled={saving || !examDate}
+          className={primaryBtn}
+        >
+          {saving ? "Creating plan…" : "Create my study plan"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setExamDate("2027-05-15")}
+          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          May/June 2027
+        </button>
+        <button
+          type="button"
+          onClick={() => setExamDate("2027-10-15")}
+          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          Oct/Nov 2027
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+// Weekly Quiz Radar Card (simple recurring weekly quiz day + chapter)
+function WeeklyQuizCard({ units, settings, onSave, saving }) {
+  const wq = settings?.weekly_quiz ?? { enabled: false, day: 6, topic_id: units[0]?.topicId ?? "" };
+  const [enabled, setEnabled] = useState(Boolean(wq.enabled));
+  const [day, setDay] = useState(Number(wq.day ?? 6));
+  const [topicId, setTopicId] = useState(wq.topic_id || (units[0]?.topicId ?? ""));
+
+  async function saveQuiz(nextEnabled, nextDay, nextTopic) {
+    setEnabled(nextEnabled);
+    setDay(nextDay);
+    setTopicId(nextTopic);
+    await onSave({
+      ...settings,
+      weekly_quiz: {
+        enabled: nextEnabled,
+        day: Number(nextDay),
+        topic_id: nextTopic ? Number(nextTopic) : null,
+      },
+    });
+  }
+
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+            <CalendarCheck2 className="size-4" />
+          </span>
+          <div>
+            <h3 className="text-sm font-semibold tracking-tight">Weekly Biology Quiz</h3>
+            <p className="text-xs text-muted-foreground">
+              Have a recurring quiz with your teacher? Pasty boosts that chapter 2 days before.
+            </p>
+          </div>
+        </div>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={saving}
+            onChange={(e) => saveQuiz(e.target.checked, day, topicId)}
+            className="size-4 accent-primary"
+          />
+          {enabled ? "Active" : "Enable"}
+        </label>
+      </div>
+
+      {enabled && (
+        <div className="mt-3.5 grid gap-2.5 border-t border-border/60 pt-3.5 sm:grid-cols-2">
+          <label className="space-y-1 text-xs">
+            <span className="font-medium text-muted-foreground">Quiz day every week</span>
+            <select
+              value={day}
+              disabled={saving}
+              onChange={(e) => saveQuiz(true, Number(e.target.value), topicId)}
+              className={inputCls}
+            >
+              {WEEK.map((w) => (
+                <option key={w.d} value={w.d}>
+                  Every {w.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-1 text-xs">
+            <span className="font-medium text-muted-foreground">This week's quiz chapter</span>
+            <select
+              value={topicId}
+              disabled={saving}
+              onChange={(e) => saveQuiz(true, day, e.target.value)}
+              className={inputCls}
+            >
+              {units.map((u) => (
+                <option key={u.topicId} value={u.topicId}>
+                  {u.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export default function StudyPlanner({ board, topics, stats, onScheduleReady = null }) {
   const { loading, settings, unavailable, save } = useStudyPlan();
   const { toast, show, dismiss } = useToast();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showWeek, setShowWeek] = useState(false);
 
   const units = useMemo(() => buildUnits(board, topics), [board, topics]);
   const schedule = useMemo(
@@ -270,53 +429,58 @@ export default function StudyPlanner({ board, topics, stats }) {
     [settings, units, stats, board]
   );
 
+  // Notify parent Plan page of computed today schedule so TodayTasksCard uses the exact personalized target
+  useMemo(() => {
+    if (onScheduleReady) onScheduleReady(schedule);
+  }, [schedule, onScheduleReady]);
+
+  async function handleQuickStart(examDate, currentUnit) {
+    setSaving(true);
+    const next = {
+      school: DEFAULT_SCHOOL.map((d) => ({ day: d, start: "08:00", end: "14:00" })),
+      lessons: [],
+      exams: examDate ? [{ date: examDate, label: "Biology Exam" }] : [],
+      current_unit: Number(currentUnit) || 1,
+      unit_started_on: toISO(new Date()),
+      days_per_unit: 7,
+      weekly_quiz: { enabled: false, day: 6, topic_id: units[0]?.topicId ?? null },
+    };
+    const { error } = await save(next);
+    setSaving(false);
+    if (error) return show("Couldn't save your plan. Check your connection.", "error");
+    show("Your study plan is ready!");
+  }
+
   async function onSave(next) {
     setSaving(true);
     const { error } = await save(next);
     setSaving(false);
     if (error) return show("Couldn't save your plan. Check your connection and try again.", "error");
     setOpen(false);
-    show("Study plan saved");
+    show("Study plan updated");
   }
 
-  // "I finished this unit early": jump to the next one starting today
   async function nextUnitNow() {
     if (!settings || !schedule?.now.nextUnit) return;
     const { error } = await save({ ...settings, current_unit: schedule.now.nextUnit.n, unit_started_on: toISO(new Date()) });
     if (error) show("Couldn't update your plan.", "error");
+    else show(`Moved to ${schedule.now.nextUnit.label}`);
   }
 
-  if (loading || units.length === 0) return null;
-  if (unavailable) return null; // the SQL migration has not been run yet: stay out of the way
+  if (loading || units.length === 0 || unavailable) return null;
 
   const now = schedule?.now;
   const exam = schedule?.nextExam;
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <CalendarClock className="size-5 text-primary" /> Your study schedule
-          </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Built around your school, lessons and exams. You always get at least a short biology task, even on a busy day.
-          </p>
-        </div>
-        <button type="button" className={settings ? outlineBtn : primaryBtn} onClick={() => setOpen(true)}>
-          <Settings2 className="size-4" /> {settings ? "Edit my plan" : "Set up my plan"}
-        </button>
-      </div>
-
       {!settings ? (
-        <Card className="text-center text-sm text-muted-foreground">
-          Tell Pasty your school hours, lessons, exam dates and how far you got in the syllabus, and it will plan your study
-          time, add more revision before exams and move you to the next unit by itself.
-        </Card>
+        <QuickOnboardingCard units={units} onQuickStart={handleQuickStart} saving={saving} />
       ) : (
         schedule && (
           <>
-            <Card className="flex flex-wrap items-center gap-x-8 gap-y-3 p-4">
+            {/* Compact header strip (keeps the setup form tucked inside the Edit modal) */}
+            <Card className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
                   <GraduationCap className="size-5" />
@@ -324,21 +488,22 @@ export default function StudyPlanner({ board, topics, stats }) {
                 <div className="min-w-0 text-sm">
                   {now.finished ? (
                     <>
-                      <p className="font-semibold">You have finished the syllabus</p>
-                      <p className="text-xs text-muted-foreground">Now it is all revision and exam practice.</p>
+                      <p className="font-semibold">Syllabus complete</p>
+                      <p className="text-xs text-muted-foreground">Focused on revision & past papers</p>
                     </>
                   ) : (
                     <>
-                      <p className="truncate font-semibold">Now: {now.unit?.label}</p>
+                      <p className="truncate font-semibold">Current: {now.unit?.label}</p>
                       <p className="text-xs text-muted-foreground">
                         {now.nextUnit
-                          ? `Next: ${now.nextUnit.label} in ${now.daysLeft} ${now.daysLeft === 1 ? "day" : "days"}`
-                          : "This is the last unit."}
+                          ? `Next: ${now.nextUnit.label} in ${now.daysLeft}d`
+                          : "Final chapter"}
                       </p>
                     </>
                   )}
                 </div>
               </div>
+
               {exam && (
                 <div className="text-sm">
                   <p className="font-semibold">{exam.label}</p>
@@ -347,17 +512,41 @@ export default function StudyPlanner({ board, topics, stats }) {
                   </p>
                 </div>
               )}
-              {now.nextUnit && (
-                <button type="button" className={cx(outlineBtn, "ml-auto h-9 text-xs")} onClick={nextUnitNow}>
-                  I finished this unit, go to the next
+
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {now.nextUnit && (
+                  <button type="button" className={cx(outlineBtn, "h-9 px-3 text-xs")} onClick={nextUnitNow}>
+                    Finished chapter →
+                  </button>
+                )}
+                <button type="button" className={cx(outlineBtn, "h-9 px-3 text-xs")} onClick={() => setOpen(true)}>
+                  <Settings2 className="size-3.5" /> Edit plan
                 </button>
-              )}
+              </div>
             </Card>
 
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {schedule.days.map((d, i) => (
-                <DayCard key={d.iso} day={d} isToday={i === 0} />
-              ))}
+            {/* Weekly Quiz Card */}
+            <WeeklyQuizCard units={units} settings={settings} onSave={onSave} saving={saving} />
+
+            {/* Collapsible 7-day schedule so the page stays short & focused on today */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowWeek((v) => !v)}
+                className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
+              >
+                <CalendarClock className="size-4 text-primary" />
+                {showWeek ? "Hide 7-day schedule" : "View full 7-day schedule"}
+                {showWeek ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+              </button>
+
+              {showWeek && (
+                <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {schedule.days.map((d, i) => (
+                    <DayCard key={d.iso} day={d} isToday={i === 0} />
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )
