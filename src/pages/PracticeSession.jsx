@@ -20,7 +20,7 @@ import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { EXAM_MINUTES, formatTime, paperShort, sessionLabel } from "../lib/practice";
-import { buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
+import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 
@@ -222,7 +222,7 @@ export default function PracticeSession() {
       const { data, error } = await q.limit(classified ? MAX_FETCH : 200);
       if (cancelled) return;
       if (error) return setError(true);
-      setQuestions(classified ? buildSet(data, { shuffle, limit }) : data);
+      setQuestions(classified ? buildSet(data, { shuffle, limit }) : arrangeGroups(data));
     }
     load();
     return () => {
