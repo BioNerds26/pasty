@@ -1,24 +1,20 @@
 import { supabase } from "./supabase";
 
-const PAGE = 1000; // Supabase returns at most 1000 rows per request
+const PAGE = 1000;
 const MAX_ROWS = 5000;
 
-// Chapter ranking only (not the percentages shown): a chapter with very few marks of evidence
-// shouldn't look "perfect" or "hopeless", so the ranking blends the real result with an assumed
-// 70% worth 2 marks.
 const PRIOR = 0.7;
 const PRIOR_WEIGHT = 2;
 
 /* ---------------------------- fetching ---------------------------- */
 
-// Every answer the student has given on THEIR board, newest first.
 export async function fetchAnswers(board) {
   const rows = [];
   for (let from = 0; from < MAX_ROWS; from += PAGE) {
     const { data, error } = await supabase
       .from("user_answers")
       .select(
-        "id, question_id, is_correct, marks_awarded, attempted_at, question:questions(board, paper, topic_id, max_marks)"
+        "id, question_id, selected_option, is_correct, marks_awarded, attempted_at, question:questions(board, paper, topic_id, max_marks)"
       )
       .order("attempted_at", { ascending: false })
       .range(from, from + PAGE - 1);
@@ -26,11 +22,9 @@ export async function fetchAnswers(board) {
     rows.push(...data);
     if (data.length < PAGE) break;
   }
-  // Board filter on top of the database rule, so another board can never leak into the numbers
   return rows.filter((a) => a.question?.board === board);
 }
 
-// Only the chapters of the student's own syllabus
 export async function fetchTopics(board) {
   const { data, error } = await supabase
     .from("topics")
@@ -52,7 +46,6 @@ export async function fetchBookmarkCount(board) {
 
 /* ---------------------------- scoring ---------------------------- */
 
-// How well one answer went, from 0 to 1. Written answers count partial marks.
 export function scoreOf(answer) {
   const max = answer.question?.max_marks;
   if (answer.marks_awarded != null && max > 0) {
@@ -61,8 +54,6 @@ export function scoreOf(answer) {
   return answer.is_correct ? 1 : 0;
 }
 
-// Marks earned and marks available for one answer. A multiple-choice question is 1 mark.
-// Older rows with no marks_awarded fall back to right or wrong.
 export function marksOf(answer) {
   const max = Number(answer.question?.max_marks) > 0 ? Number(answer.question.max_marks) : 1;
   const got =
@@ -76,14 +67,11 @@ export function marksOf(answer) {
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
-// "correct" = full marks, "partial" = some marks, "wrong" = none
 export function resultOf(answer) {
   if (answer.is_correct) return "correct";
   return Number(answer.marks_awarded) > 0 ? "partial" : "wrong";
 }
 
-// True when an attempt was not full marks: marked wrong, or fewer marks than the question is worth.
-// (Rows that include the question's max_marks are checked against it.)
 export function isMissed(answer) {
   if (answer.is_correct === false) return true;
   const max = Number(answer.question?.max_marks);
@@ -91,7 +79,6 @@ export function isMissed(answer) {
   return !answer.is_correct;
 }
 
-// Questions whose most recent attempt was not full marks. Rows must be newest first.
 export function latestMissedIds(rows) {
   const seen = new Set();
   const ids = [];
@@ -107,25 +94,56 @@ export function latestMissedIds(rows) {
 
 const pad = (n) => String(n).padStart(2, "0");
 
-// "2026-11-14" in the student's own time zone
 export function dayKey(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-// Consecutive days with at least one answer. A streak stays alive until the end of today.
+// Consecutive days with at least one answer, allowing 1 single-day freeze per 7-day window
+// so a single busy exam day in another subject doesn't wipe out a student's momentum.
 function computeStreak(keys, now) {
   const d = new Date(now);
   d.setHours(12, 0, 0, 0);
+  let frozen = false;
+
   if (!keys.has(dayKey(d))) {
-    d.setDate(d.getDate() - 1);
-    if (!keys.has(dayKey(d))) return 0;
+    const yesterday = new Date(d);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const twoDaysAgo = new Date(d);
+    twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+
+    if (keys.has(dayKey(yesterday))) {
+      d.setDate(d.getDate() - 1);
+    } else if (keys.has(dayKey(twoDaysAgo))) {
+      // Yesterday was skipped: use the weekly streak freeze to bridge 1 missed day
+      d.setDate(d.getDate() - 2);
+      frozen = true;
+    } else {
+      return { streak: 0, streakFrozen: false };
+    }
   }
+
   let n = 0;
-  while (keys.has(dayKey(d))) {
-    n += 1;
-    d.setDate(d.getDate() - 1);
+  let daysSinceLastFreeze = frozen ? 0 : 7;
+  while (true) {
+    if (keys.has(dayKey(d))) {
+      n += 1;
+      daysSinceLastFreeze += 1;
+      d.setDate(d.getDate() - 1);
+    } else {
+      // Allow bridging at most 1 missed day every 7 streak days
+      const prev = new Date(d);
+      prev.setDate(prev.getDate() - 1);
+      if (daysSinceLastFreeze >= 7 && keys.has(dayKey(prev))) {
+        frozen = true;
+        daysSinceLastFreeze = 0;
+        d.setDate(d.getDate() - 1);
+      } else {
+        break;
+      }
+    }
   }
-  return n;
+
+  return { streak: n, streakFrozen: frozen };
 }
 
 /* ---------------------------- the big summary ---------------------------- */
@@ -137,8 +155,8 @@ export function computeStats(answers, topics, now = new Date()) {
   const perDay = {};
   const dayKeys = new Set();
   const weekAgo = now.getTime() - 7 * 86400000;
-  let totalGot = 0; // marks the student earned, across every attempt
-  let totalMax = 0; // marks that were available
+  let totalGot = 0;
+  let totalMax = 0;
   let weekCount = 0;
 
   for (const a of answers) {
@@ -167,7 +185,6 @@ export function computeStats(answers, topics, now = new Date()) {
   const chapters = [...byTopic.values()].map((e) => ({
     topic: e.topic,
     attempts: e.attempts,
-    // true weighted exam percentage: marks earned / marks available
     accuracy: Math.round((e.got / e.max) * 100),
     marks: round1(e.got),
     maxMarks: e.max,
@@ -175,7 +192,6 @@ export function computeStats(answers, topics, now = new Date()) {
     lastAt: e.lastAt,
   }));
 
-  // last 7 days, oldest first, for the activity chart
   const week = [];
   for (let i = 6; i >= 0; i -= 1) {
     const d = new Date(now);
@@ -188,16 +204,24 @@ export function computeStats(answers, topics, now = new Date()) {
     });
   }
 
+  const todayKey = dayKey(now);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayCount = perDay[dayKey(yesterday)] || 0;
+  const { streak, streakFrozen } = computeStreak(dayKeys, now);
+
   return {
     attempts: answers.length,
     unique: latestByQuestion.size,
-    // SUM(marks_awarded) / SUM(max_marks) x 100
     accuracy: totalMax ? Math.round((totalGot / totalMax) * 100) : null,
     marks: round1(totalGot),
     maxMarks: totalMax,
     weekCount,
-    streak: computeStreak(dayKeys, now),
-    practisedToday: dayKeys.has(dayKey(now)),
+    todayCount: perDay[todayKey] || 0,
+    yesterdayCount,
+    streak,
+    streakFrozen,
+    practisedToday: dayKeys.has(todayKey),
     missedCount: latestMissedIds(answers).length,
     week,
     byTopic: chapters,
@@ -206,7 +230,6 @@ export function computeStats(answers, topics, now = new Date()) {
 
 /* ---------------------------- display helpers ---------------------------- */
 
-// Colour and label for an accuracy percentage
 export function toneFor(accuracy) {
   if (accuracy >= 80)
     return { label: "Strong", bar: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400" };

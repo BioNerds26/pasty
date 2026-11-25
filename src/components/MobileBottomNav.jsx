@@ -1,4 +1,4 @@
-import { Bookmark, BookOpenCheck, CalendarCheck, LayoutDashboard } from "lucide-react";
+import { BookOpenCheck, CalendarCheck, CalendarClock, LayoutDashboard } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
 import { useAuth } from "../lib/auth";
@@ -8,13 +8,9 @@ const TABS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/practice", label: "Practice", icon: BookOpenCheck },
   { to: "/revision", label: "Revision", icon: CalendarCheck },
-  { to: "/bookmarks", label: "Bookmarks", icon: Bookmark },
+  { to: "/plan", label: "Plan", icon: CalendarClock },
 ];
 
-
-// App-style tab bar for phones, on every page a logged-in student can open (practice sessions included).
-// Hidden from tablets up, where the top navigation is used. The page keeps pb-24 free beneath its content
-// so this bar never covers a Next, Submit or Finish button.
 export default function MobileBottomNav() {
   const { user } = useAuth();
   if (!user) return null;

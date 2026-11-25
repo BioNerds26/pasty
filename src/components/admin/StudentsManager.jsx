@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, FileText, KeyRound, LoaderCircle, MessageCircle, RotateCcw, Search } from "lucide-react";
+import { Check, FileText, KeyRound, LoaderCircle, MessageCircle, RotateCcw, Search, Users } from "lucide-react";
 
 import { inputClass } from "../AuthLayout";
 import Card from "../Card";
+import Modal from "../Modal";
 import Skeleton from "../Skeleton";
 import Toast, { useToast } from "../Toast";
 import { PLANS, formatDate, planOf, waDigits } from "../../lib/plan";
@@ -23,7 +24,6 @@ const LIMIT = 1000;
 const COLUMNS =
   "id, full_name, username, board, school_year, school, phone, parent_phone, is_admin, subscription_tier, subscription_expires_at, created_at, referral_code, referred_by";
 
-// The three "add time" buttons. The days come from PLANS, so they always match the prices shown to students.
 const ADD_BUTTONS = [
   { label: "+1 Month", plan: "monthly" },
   { label: "+3 Months", plan: "quarter" },
@@ -43,7 +43,6 @@ function daysLeft(date) {
   return days <= 1 ? "1 day left" : `${days} days left`;
 }
 
-// "Last 7 Days" badge: green with activity, amber for a thin week, red for none
 function WeekBadge({ report }) {
   if (report.solved === 0) {
     return (
@@ -78,20 +77,85 @@ function Phone({ value }) {
   );
 }
 
+function ReferralsModal({ student, invited, onClose }) {
+  if (!student) return null;
+  const subscribed = invited.filter((f) => planOf(f).state === "pro").length;
+
+  return (
+    <Modal open={Boolean(student)} onClose={onClose} title={`Referrals by ${student.full_name}`} maxWidth="max-w-xl">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-muted/40 p-3 text-xs">
+          <span>
+            Invite code: <strong className="font-mono">{student.referral_code}</strong>
+          </span>
+          <span>·</span>
+          <span>
+            Total signed up: <strong>{invited.length}</strong>
+          </span>
+          <span>·</span>
+          <span className="text-emerald-700 dark:text-emerald-300">
+            Subscribed (Pro): <strong>{subscribed}</strong>
+          </span>
+        </div>
+
+        {invited.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            No friends have signed up with this student's invite code yet.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-border/60">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-3.5 py-2.5">Account / Name</th>
+                  <th className="px-3.5 py-2.5">Joined</th>
+                  <th className="px-3.5 py-2.5">Subscription</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {invited.map((friend) => {
+                  const p = planOf(friend);
+                  return (
+                    <tr key={friend.id}>
+                      <td className="px-3.5 py-2.5">
+                        <div className="font-medium">{friend.full_name}</div>
+                        <div className="text-xs text-muted-foreground">@{friend.username}</div>
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2.5 text-xs text-muted-foreground">
+                        {formatDate(friend.created_at)}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2.5">
+                        <span className={cx("rounded-full px-2.5 py-0.5 text-xs font-semibold", STATUS_STYLE[p.state])}>
+                          {p.state === "pro" ? "Subscribed (Pro)" : p.state === "expired" ? "Expired" : "Free"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 export default function StudentsManager() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [board, setBoard] = useState("");
   const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(null); // { id, action } while a button is working
-  const [weekly, setWeekly] = useState(null); // { from, to, weekStart, byStudent } once loaded
+  const [busy, setBusy] = useState(null);
+  const [weekly, setWeekly] = useState(null);
   const [weeklyError, setWeeklyError] = useState("");
-  const [sent, setSent] = useState(new Map()); // students already sent this week
+  const [sent, setSent] = useState(new Map());
   const [topicById, setTopicById] = useState(new Map());
   const [sentFilter, setSentFilter] = useState("");
-  const [reportOf, setReportOf] = useState(null); // student whose report pop-up is open
-  const [resetOf, setResetOf] = useState(null); // student whose password is being reset
+  const [reportOf, setReportOf] = useState(null);
+  const [resetOf, setResetOf] = useState(null);
+  const [referralsOf, setReferralsOf] = useState(null);
   const { toast, show, dismiss } = useToast();
 
   useEffect(() => {
@@ -112,7 +176,6 @@ export default function StudentsManager() {
     };
   }, []);
 
-  // Last-7-days numbers, the "sent this week" ticks and chapter names for the weekly reports
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -142,7 +205,18 @@ export default function StudentsManager() {
     };
   }, []);
 
-  // Everything the table and pop-up need for one student's week
+  // Group invited friends by referrer's normalized referral_code
+  const referralsByCode = useMemo(() => {
+    const map = new Map();
+    for (const s of rows ?? []) {
+      const ref = String(s.referred_by ?? "").trim().toLowerCase();
+      if (!ref) continue;
+      if (!map.has(ref)) map.set(ref, []);
+      map.get(ref).push(s);
+    }
+    return map;
+  }, [rows]);
+
   const reports = useMemo(() => {
     const map = new Map();
     if (!weekly || !rows) return map;
@@ -165,7 +239,6 @@ export default function StudentsManager() {
     }
   }
 
-  // Runs one of the four buttons: add days, or set Free
   async function change(student, action) {
     if (busy) return;
     const free = action === "free";
@@ -197,12 +270,16 @@ export default function StudentsManager() {
       if (sentFilter === "sent" && !sent.has(s.id)) return false;
       if (sentFilter === "todo" && sent.has(s.id)) return false;
       if (sentFilter === "inactive" && reports.get(s.id)?.solved !== 0) return false;
+      if (sentFilter === "referrals") {
+        const code = String(s.referral_code ?? "").trim().toLowerCase();
+        if (!code || !(referralsByCode.get(code)?.length > 0)) return false;
+      }
       if (!needle) return true;
       return [s.full_name, s.username, s.school, s.phone, s.parent_phone, s.referral_code, s.referred_by]
         .filter(Boolean)
         .some((v) => v.toLowerCase().includes(needle));
     });
-  }, [rows, search, board, status, sentFilter, sent, reports]);
+  }, [rows, search, board, status, sentFilter, sent, reports, referralsByCode]);
 
   const proCount = (rows ?? []).filter((s) => planOf(s).active).length;
 
@@ -248,10 +325,11 @@ export default function StudentsManager() {
           <option value="free">Free</option>
           <option value="expired">Expired</option>
         </select>
-        <select aria-label="Filter by weekly report" value={sentFilter} onChange={(e) => setSentFilter(e.target.value)} className={cx(inputClass, "w-auto")}>
-          <option value="">All weekly reports</option>
-          <option value="todo">Not sent this week</option>
-          <option value="sent">Sent this week</option>
+        <select aria-label="Filter by activity or referrals" value={sentFilter} onChange={(e) => setSentFilter(e.target.value)} className={cx(inputClass, "w-auto")}>
+          <option value="">All students</option>
+          <option value="referrals">Has referrals</option>
+          <option value="todo">Report not sent this week</option>
+          <option value="sent">Report sent this week</option>
           <option value="inactive">Inactive (0 Qs)</option>
         </select>
       </div>
@@ -269,10 +347,10 @@ export default function StudentsManager() {
 
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[84rem] text-left text-sm">
+          <table className="w-full min-w-[90rem] text-left text-sm">
             <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
-                {["Student", "Board", "Year", "School", "WhatsApp", "Parent WhatsApp", "Invite code", "Referred by", "Last 7 Days", "Current plan", "Change plan"].map((h) => (
+                {["Student", "Board", "Year", "School", "WhatsApp", "Parent WhatsApp", "Invite code", "Referrals", "Referred by", "Last 7 Days", "Current plan", "Change plan"].map((h) => (
                   <th key={h || "actions"} className={cx("px-4 py-3 font-medium", h === "Last 7 Days" && "min-w-[17rem]")}>
                     {h}
                   </th>
@@ -282,7 +360,7 @@ export default function StudentsManager() {
             <tbody className="divide-y divide-border">
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={11} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={12} className="px-4 py-10 text-center text-muted-foreground">
                     No students match.
                   </td>
                 </tr>
@@ -290,6 +368,10 @@ export default function StudentsManager() {
               {shown.map((s) => {
                 const plan = planOf(s);
                 const working = busy?.id === s.id;
+                const code = String(s.referral_code ?? "").trim().toLowerCase();
+                const invited = code ? referralsByCode.get(code) ?? [] : [];
+                const subscribedCount = invited.filter((f) => planOf(f).state === "pro").length;
+
                 return (
                   <tr key={s.id} className="align-middle">
                     <td className="px-4 py-3">
@@ -309,6 +391,20 @@ export default function StudentsManager() {
                     <td className="whitespace-nowrap px-4 py-3"><Phone value={s.phone} /></td>
                     <td className="whitespace-nowrap px-4 py-3"><Phone value={s.parent_phone} /></td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{s.referral_code || "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {invited.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setReferralsOf(s)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-primary/20"
+                        >
+                          <Users className="size-3.5" />
+                          {invited.length} invited · {subscribedCount} Pro
+                        </button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">0</span>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{s.referred_by || "—"}</td>
                     <td className="min-w-[17rem] px-4 py-3">
                       {(() => {
@@ -412,6 +508,15 @@ export default function StudentsManager() {
           </table>
         </div>
       </Card>
+      <ReferralsModal
+        student={referralsOf}
+        invited={
+          referralsOf?.referral_code
+            ? referralsByCode.get(String(referralsOf.referral_code).trim().toLowerCase()) ?? []
+            : []
+        }
+        onClose={() => setReferralsOf(null)}
+      />
       <WeeklyReportModal
         student={reportOf}
         report={reportOf ? reports.get(reportOf.id) : null}

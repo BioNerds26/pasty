@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
+import { BellPlus, FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
 
+import AnnouncementsManager from "../../components/admin/AnnouncementsManager";
 import BulkImportModal from "../../components/admin/BulkImportModal";
 import FreeTopics from "../../components/admin/FreeTopics";
 import OrdersManager, { countPendingOrders } from "../../components/admin/OrdersManager";
@@ -24,7 +25,6 @@ function QuestionBank({ initialEditing }) {
 
   return (
     <div className="space-y-8">
-      {/* Edit pop-up. It sits first in the page so its fields (which share ids with the add form) win while it is open. */}
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit question" maxWidth="max-w-4xl">
         {editing && (
           <QuestionForm
@@ -73,16 +73,15 @@ function QuestionBank({ initialEditing }) {
 export default function Admin() {
   const navigate = useNavigate();
   const [tab, setTab] = useState("questions");
-  const [pending, setPending] = useState(0); // reports waiting for you (badge)
-  const [pendingOrders, setPendingOrders] = useState(0); // orders waiting for payment confirmation (badge)
-  const [jump, setJump] = useState({ question: null, n: 0 }); // question to open in the editor
+  const [pending, setPending] = useState(0);
+  const [pendingOrders, setPendingOrders] = useState(0);
+  const [jump, setJump] = useState({ question: null, n: 0 });
 
   useEffect(() => {
     countPendingReports().then(setPending);
     countPendingOrders().then(setPendingOrders);
   }, []);
 
-  // "Edit question" on a report: switch to the question bank with that question loaded in the form
   const editFromReport = useCallback((question) => {
     setJump((j) => ({ question, n: j.n + 1 }));
     setTab("questions");
@@ -96,24 +95,34 @@ export default function Admin() {
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
             <ShieldCheck className="size-6 text-primary" /> Admin panel
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Add questions, manage student plans and choose the free topics.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Add questions, manage student plans, send messages & weekly quizzes.</p>
         </div>
-        <div className="max-w-full overflow-x-auto">
-          <Segmented
-            label="Admin sections"
-            value={tab}
-            onChange={(value) => (value === "ai-grading" ? navigate("/admin/ai-grading") : setTab(value))}
-            options={[
-              { value: "questions", label: "Question bank" },
-              { value: "reports", label: "Reported questions", badge: pending },
-              { value: "orders", label: "Orders", badge: pendingOrders },
-              { value: "students", label: "Students & subscriptions" },
-              { value: "parents", label: "Parent links" },
-              { value: "free", label: "Free topics" },
-              { value: "ai-grading", label: "AI grading" },
-            ]}
-          />
-        </div>
+
+        <button
+          type="button"
+          onClick={() => setTab("messages")}
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+        >
+          <BellPlus className="size-4" /> Send Message / Weekly Quiz
+        </button>
+      </div>
+
+      <div className="max-w-full overflow-x-auto">
+        <Segmented
+          label="Admin sections"
+          value={tab}
+          onChange={(value) => (value === "ai-grading" ? navigate("/admin/ai-grading") : setTab(value))}
+          options={[
+            { value: "questions", label: "Question bank" },
+            { value: "reports", label: "Reported questions", badge: pending },
+            { value: "orders", label: "Orders", badge: pendingOrders },
+            { value: "students", label: "Students & referrals" },
+            { value: "messages", label: "Messages & quizzes" },
+            { value: "parents", label: "Parent links" },
+            { value: "free", label: "Free topics" },
+            { value: "ai-grading", label: "AI grading" },
+          ]}
+        />
       </div>
 
       {!isConfigured && (
@@ -130,6 +139,7 @@ export default function Admin() {
       {tab === "reports" && <ReportedQuestions onEdit={editFromReport} onCountChange={setPending} />}
       {tab === "orders" && <OrdersManager onCountChange={setPendingOrders} />}
       {tab === "students" && <StudentsManager />}
+      {tab === "messages" && <AnnouncementsManager />}
       {tab === "parents" && <ParentLinks />}
       {tab === "free" && <FreeTopics />}
     </div>

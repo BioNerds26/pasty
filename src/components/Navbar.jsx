@@ -1,19 +1,20 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { BookOpenCheck, CalendarCheck, LayoutDashboard, LogIn, ShieldCheck, Sparkles, User } from "lucide-react";
+import { BookOpenCheck, CalendarCheck, CalendarClock, LayoutDashboard, LogIn, ShieldCheck, Sparkles, User } from "lucide-react";
 
 import { useAuth } from "../lib/auth";
 import { pageWidth } from "../lib/layout";
 import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
 import BrandLogo from "./BrandLogo";
+import NotificationBell from "./NotificationBell";
 import ThemeToggle from "./ThemeToggle";
 
 const NAV_LINKS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/practice", label: "Practice", icon: BookOpenCheck },
   { to: "/revision", label: "Revision", icon: CalendarCheck },
+  { to: "/plan", label: "Plan", icon: CalendarClock },
 ];
-// Only when logged in. (On phones the avatar opens the profile, and the bottom bar has the main tabs.)
 const PROFILE_LINK = { to: "/profile", label: "Profile", icon: User };
 const ADMIN_LINK = { to: "/admin", label: "Admin", icon: ShieldCheck };
 
@@ -26,7 +27,6 @@ function getInitials(name) {
     .join("");
 }
 
-// The round initials button: one tap opens the Profile page (plan, details, preferences, password, log out)
 function AvatarLink({ user, profile }) {
   const { pathname } = useLocation();
   const name = profile?.full_name || user.user_metadata?.full_name || "Student";
@@ -83,9 +83,10 @@ export default function Navbar() {
           ))}
         </nav>
 
-        {/* Right: theme, upgrade, avatar. On phones the tabs live in the bottom bar. */}
+        {/* Right: theme, notifications, upgrade, avatar */}
         <div className="flex items-center gap-1.5 justify-self-end">
           <ThemeToggle />
+          {!loading && user && <NotificationBell />}
 
           {!loading && user && profile && !isPro && (
             <button
@@ -109,7 +110,6 @@ export default function Navbar() {
                 <LogIn className="size-4" /> Log in
               </Link>
             ))}
-
         </div>
       </div>
     </header>

@@ -1,258 +1,520 @@
-import { Link } from "react-router-dom";
-import { CalendarCheck, Clock, FlaskConical, Lock, Pencil, Play, Sparkles, Timer } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Bookmark, CheckCircle2, History as HistoryIcon, LoaderCircle, Lock, Play, RotateCcw } from "lucide-react";
 
+import { inputClass } from "../components/AuthLayout";
 import Card from "../components/Card";
 import EmptyState from "../components/EmptyState";
-import RevisionActions from "../components/RevisionActions";
-import StudyPlanner from "../components/StudyPlanner";
-import TodayTasksCard from "../components/TodayTasksCard";
-import { chapterLabel, toneFor } from "../lib/analytics";
-import { COMMAND_WORDS, EXAM_TIPS } from "../lib/examTips";
-import { MIN_ATTEMPTS, TARGET, buildPlan, pickFocus, rankChapters } from "../lib/planner";
+import ResultBadge from "../components/ResultBadge";
+import RevisionQuestionItem from "../components/RevisionQuestionItem";
+import Segmented from "../components/Segmented";
+import VideoModal from "../components/VideoModal";
+import { chapterLabel, fetchTopics, latestMissedIds, resultOf } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
-import { boardLabel } from "../lib/practice";
+import { paperShort, papersFor } from "../lib/practice";
+import { supabase } from "../lib/supabase";
 import { useStudentStats } from "../lib/useStudentStats";
 import { cx } from "../lib/utils";
 
-const TIP_ICONS = { timer: Timer, pen: Pencil, flask: FlaskConical };
+const QUESTION_FIELDS =
+  "id, board, paper, format, topic_id, stem, stem_image_urls, options, correct_option, mark_scheme, mark_scheme_points, mark_scheme_image_urls, max_marks, year, session, variant, question_number, sub_label, video_url";
 
-function chapterLink(topicId) {
-  return `/practice/session?mode=classified&topic=${topicId}`;
+function MistakesTab({ board, answers, topics, topicById, onPlayVideo }) {
+  const [questions, setQuestions] = useState(null);
+  const [error, setError] = useState(false);
+  const [paper, setPaper] = useState("");
+  const [topicId, setTopicId] = useState("");
+
+  // Latest attempt per question (answers is newest-first)
+  const { missedIds, latestAttemptByQ } = useMemo(() => {
+    const ids = latestMissedIds(answers);
+    const map = new Map();
+    for (const a of answers) {
+      if (!map.has(a.question_id)) map.set(a.question_id, a);
+    }
+    return { missedIds: ids, latestAttemptByQ: map };
+  }, [answers]);
+
+  useEffect(() => {
+    if (missedIds.length === 0) {
+      setQuestions([]);
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from("questions")
+      .select(QUESTION_FIELDS)
+      .in("id", missedIds.slice(0, 200))
+      .then(({ data, error: dbErr }) => {
+        if (cancelled) return;
+        if (dbErr) {
+          setError(true);
+          return;
+        }
+        const byId = new Map((data ?? []).map((q) => [q.id, q]));
+        setQuestions(missedIds.map((id) => byId.get(id)).filter((q) => q && q.board === board));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [missedIds, board]);
+
+  const chapterOptions = useMemo(() => {
+    const ids = new Set((questions ?? []).map((q) => q.topic_id).filter((id) => id != null));
+    return topics.filter((t) => ids.has(t.id));
+  }, [questions, topics]);
+
+  const filtered = (questions ?? []).filter(
+    (q) => (!paper || q.paper === paper) && (!topicId || String(q.topic_id) === topicId)
+  );
+
+  if (error) {
+    return (
+      <Card className="text-center text-sm text-muted-foreground">
+        We couldn't load your missed questions. Please refresh the page.
+      </Card>
+    );
+  }
+  if (questions === null) {
+    return <p className="py-16 text-center text-sm text-muted-foreground">Loading your mistakes…</p>;
+  }
+  if (questions.length === 0) {
+    return (
+      <EmptyState
+        icon={CheckCircle2}
+        title="No mistakes to review right now!"
+        action={{ to: "/practice", label: "Practise new questions" }}
+      >
+        Any question you miss appears here automatically — and disappears as soon as you answer it correctly.
+      </EmptyState>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {questions.length} {questions.length === 1 ? "question" : "questions"} to fix · Solving a question right removes it automatically.
+        </p>
+        <Link
+          to="/practice/session?mode=wrong"
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+        >
+          <Play className="size-4" /> Practise all mistakes ({questions.length})
+        </Link>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap gap-2">
+          {[{ value: "", short: "All papers" }, ...papersFor(board)].map((p) => (
+            <button
+              key={p.value}
+              type="button"
+              onClick={() => setPaper(p.value)}
+              className={cx(
+                "rounded-full border px-3.5 py-1.5 text-sm font-medium transition",
+                paper === p.value
+                  ? "border-primary bg-accent text-accent-foreground"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {p.short}
+            </button>
+          ))}
+        </div>
+        <select
+          aria-label="Filter mistakes by chapter"
+          value={topicId}
+          onChange={(e) => setTopicId(e.target.value)}
+          className={cx(inputClass, "h-10 w-auto min-w-48 max-w-full")}
+        >
+          <option value="">All chapters</option>
+          {chapterOptions.map((t) => (
+            <option key={t.id} value={t.id}>
+              {chapterLabel(t)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {filtered.length === 0 ? (
+        <Card className="text-center text-sm text-muted-foreground">No mistakes match these filters.</Card>
+      ) : (
+        <ul className="space-y-3">
+          {filtered.map((q) => (
+            <li key={q.id}>
+              <RevisionQuestionItem
+                question={q}
+                topic={topicById.get(q.topic_id)}
+                lastAttempt={latestAttemptByQ.get(q.id) ?? null}
+                onPlayVideo={onPlayVideo}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
-function WeakestChapters({ attempted }) {
-  const shown = attempted.slice(0, 8);
+function BookmarksTab({ userId, board, topics, topicById, onPlayVideo }) {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState(false);
+  const [paper, setPaper] = useState("");
+  const [topicId, setTopicId] = useState("");
+
+  useEffect(() => {
+    if (!board) return;
+    let cancelled = false;
+    supabase
+      .from("bookmarks")
+      .select(`created_at, question:questions(${QUESTION_FIELDS})`)
+      .order("created_at", { ascending: false })
+      .limit(500)
+      .then(({ data, error: dbErr }) => {
+        if (cancelled) return;
+        if (dbErr) {
+          setError(true);
+          return;
+        }
+        setRows((data ?? []).filter((b) => b.question && b.question.board === board));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [board]);
+
+  const chapterOptions = useMemo(() => {
+    const ids = new Set((rows ?? []).map((b) => b.question.topic_id).filter((id) => id != null));
+    return topics.filter((t) => ids.has(t.id));
+  }, [rows, topics]);
+
+  const filtered = (rows ?? []).filter(
+    (b) => (!paper || b.question.paper === paper) && (!topicId || String(b.question.topic_id) === topicId)
+  );
+
+  async function remove(questionId) {
+    const previous = rows;
+    setRows((r) => r.filter((b) => b.question.id !== questionId));
+    const { error: dbErr } = await supabase
+      .from("bookmarks")
+      .delete()
+      .eq("user_id", userId)
+      .eq("question_id", questionId);
+    if (dbErr) setRows(previous);
+  }
+
+  if (error) {
+    return (
+      <Card className="text-center text-sm text-muted-foreground">
+        We couldn't load your bookmarks. Please refresh the page.
+      </Card>
+    );
+  }
+  if (rows === null) {
+    return <p className="py-16 text-center text-sm text-muted-foreground">Loading bookmarks…</p>;
+  }
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        icon={Bookmark}
+        title="No bookmarks yet"
+        action={{ to: "/practice", label: "Go to practice" }}
+      >
+        While practising, tap Save on a tricky question to keep it here for quick review.
+      </EmptyState>
+    );
+  }
+
   return (
-    <Card>
-      <h2 className="font-semibold tracking-tight">Your weakest chapters</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Ranked from lowest to highest accuracy, adjusted for how many questions you have answered.
-        Target: {TARGET}% or more in every chapter.
-      </p>
-      <ol className="mt-5 space-y-4">
-        {shown.map((c, i) => {
-          const tone = toneFor(c.accuracy);
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {rows.length} saved {rows.length === 1 ? "question" : "questions"} · Tap "Show answer" to test yourself first.
+        </p>
+        <Link
+          to="/practice/session?mode=bookmarks"
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
+        >
+          <Play className="size-4" /> Practise all bookmarks ({rows.length})
+        </Link>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap gap-2">
+          {[{ value: "", short: "All papers" }, ...papersFor(board)].map((p) => (
+            <button
+              key={p.value}
+              type="button"
+              onClick={() => setPaper(p.value)}
+              className={cx(
+                "rounded-full border px-3.5 py-1.5 text-sm font-medium transition",
+                paper === p.value
+                  ? "border-primary bg-accent text-accent-foreground"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {p.short}
+            </button>
+          ))}
+        </div>
+        <select
+          aria-label="Filter bookmarks by chapter"
+          value={topicId}
+          onChange={(e) => setTopicId(e.target.value)}
+          className={cx(inputClass, "h-10 w-auto min-w-48 max-w-full")}
+        >
+          <option value="">All chapters</option>
+          {chapterOptions.map((t) => (
+            <option key={t.id} value={t.id}>
+              {chapterLabel(t)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {filtered.length === 0 ? (
+        <Card className="text-center text-sm text-muted-foreground">No bookmarks match these filters.</Card>
+      ) : (
+        <ul className="space-y-3">
+          {filtered.map(({ question: q }) => (
+            <li key={q.id}>
+              <RevisionQuestionItem
+                question={q}
+                topic={topicById.get(q.topic_id)}
+                onPlayVideo={onPlayVideo}
+                onRemove={remove}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const HISTORY_PAGE = 30;
+
+function HistoryTab({ board, topicById }) {
+  const [rows, setRows] = useState(null);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [fetched, setFetched] = useState(0);
+
+  const ownBoard = (list) => list.filter((a) => a.question?.board === board);
+
+  async function fetchPage(from) {
+    const { data, error: dbErr } = await supabase
+      .from("user_answers")
+      .select(
+        "id, selected_option, is_correct, marks_awarded, attempted_at, question:questions(board, stem, paper, topic_id, max_marks, correct_option)"
+      )
+      .order("attempted_at", { ascending: false })
+      .range(from, from + HISTORY_PAGE - 1);
+    if (dbErr) throw dbErr;
+    return data;
+  }
+
+  useEffect(() => {
+    if (!board) return;
+    let cancelled = false;
+    fetchPage(0)
+      .then((data) => {
+        if (cancelled) return;
+        setRows(ownBoard(data));
+        setFetched(data.length);
+        setDone(data.length < HISTORY_PAGE);
+      })
+      .catch(() => !cancelled && setError(true));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board]);
+
+  async function loadMore() {
+    setLoadingMore(true);
+    try {
+      const data = await fetchPage(fetched);
+      setFetched((n) => n + data.length);
+      setRows((r) => [...r, ...ownBoard(data)]);
+      setDone(data.length < HISTORY_PAGE);
+    } catch {
+      setError(true);
+    }
+    setLoadingMore(false);
+  }
+
+  if (error) {
+    return (
+      <Card className="text-center text-sm text-muted-foreground">
+        We couldn't load your history. Please refresh the page.
+      </Card>
+    );
+  }
+  if (rows === null) {
+    return <p className="py-16 text-center text-sm text-muted-foreground">Loading practice history…</p>;
+  }
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        icon={HistoryIcon}
+        title="No attempts yet"
+        action={{ to: "/practice", label: "Start practicing" }}
+      >
+        Every question you answer will be logged here so you can track what you got right and wrong.
+      </EmptyState>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <ul className="space-y-3">
+        {rows.map((a) => {
+          const q = a.question;
+          const topic = topicById.get(q?.topic_id);
+          const when = new Date(a.attempted_at).toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          });
+          let detail = "";
+          if (a.selected_option) {
+            const wrong = !a.is_correct && q?.correct_option;
+            detail = `Your answer: ${a.selected_option}${wrong ? ` · Correct: ${q.correct_option}` : ""}`;
+          } else if (a.marks_awarded != null) {
+            detail = `Marks: ${Number(a.marks_awarded)}${q?.max_marks ? ` / ${q.max_marks}` : ""}`;
+          }
+
           return (
-            <li key={c.topic.id} className="flex items-center gap-3">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-semibold">
-                {i + 1}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="truncate font-medium">{chapterLabel(c.topic)}</span>
-                  <span className={cx("shrink-0 font-semibold", tone.text)}>{c.accuracy}%</span>
+            <li key={a.id}>
+              <Card className="p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <p className="line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-relaxed">
+                    {q ? q.stem?.trim() || "Picture question" : "Question unavailable"}
+                  </p>
+                  <ResultBadge result={resultOf(a)} />
                 </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={cx("h-full rounded-full", tone.bar)}
-                    style={{ width: `${Math.max(c.accuracy, 2)}%` }}
-                  />
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  {q?.paper && (
+                    <span className="rounded-full bg-accent px-2.5 py-1 font-medium text-accent-foreground">
+                      {paperShort(q.paper)}
+                    </span>
+                  )}
+                  {topic && <span>{chapterLabel(topic)}</span>}
+                  {detail && <span>{detail}</span>}
+                  <span className="ml-auto">{when}</span>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {c.attempts} answered · {tone.label}
-                </p>
-              </div>
-              <Link
-                to={chapterLink(c.topic.id)}
-                className="hidden h-9 shrink-0 items-center rounded-full border border-border px-3.5 text-sm font-medium transition hover:bg-muted sm:inline-flex"
-              >
-                Practise
-              </Link>
+              </Card>
             </li>
           );
         })}
-      </ol>
-      {attempted.length > shown.length && (
-        <p className="mt-4 text-xs text-muted-foreground">
-          +{attempted.length - shown.length} stronger chapters not shown
-        </p>
-      )}
-    </Card>
-  );
-}
-
-function PlanDay({ day }) {
-  const tone = day.chapter && day.chapter.accuracy != null ? toneFor(day.chapter.accuracy) : null;
-  const date = day.date.toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-  return (
-    <Card className="flex flex-col">
-      <div className="flex items-center justify-between text-xs">
-        <span className="rounded-full bg-accent px-2.5 py-1 font-semibold text-accent-foreground">
-          Day {day.index} · {date}
-        </span>
-        <span className="inline-flex items-center gap-1 text-muted-foreground">
-          <Clock className="size-3.5" /> {day.minutes} min
-        </span>
-      </div>
-
-      <h3 className="mt-3 font-semibold leading-snug">
-        {day.chapter ? chapterLabel(day.chapter.topic) : "Review day"}
-      </h3>
-      {day.chapter && (
-        <p className={cx("mt-0.5 text-xs", tone ? tone.text : "text-muted-foreground")}>
-          {day.chapter.accuracy == null
-            ? "Not started yet"
-            : `${day.chapter.accuracy}% so far · ${tone.label}`}
-        </p>
-      )}
-
-      <ul className="mt-3 flex-1 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground marker:text-primary">
-        {day.steps.map((s) => (
-          <li key={s}>{s}</li>
-        ))}
       </ul>
 
-      <Link
-        to={day.link}
-        className="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-medium text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90"
-      >
-        <Play className="size-4" /> {day.linkLabel}
-      </Link>
-    </Card>
-  );
-}
-
-function Tips({ board }) {
-  const set = EXAM_TIPS[board];
-  if (!set) return null;
-  return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold tracking-tight">Exam technique for an A*</h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {set.name}. {set.note}
-        </p>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        {set.papers.map((p) => {
-          const Icon = TIP_ICONS[p.icon];
-          return (
-            <Card key={p.key} className="flex flex-col">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-                  <Icon className="size-5" />
-                </span>
-                <h3 className="font-semibold leading-snug">{p.title}</h3>
-              </div>
-              <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs font-medium">{p.summary}</p>
-              <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed marker:text-primary">
-                {p.tips.map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </ul>
-            </Card>
-          );
-        })}
-      </div>
-
-      <Card>
-        <h3 className="font-semibold tracking-tight">Command words: what to write</h3>
-        <dl className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-          {COMMAND_WORDS.map(([word, meaning]) => (
-            <div key={word}>
-              <dt className="text-sm font-semibold text-primary">{word}</dt>
-              <dd className="text-sm text-muted-foreground">{meaning}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-    </section>
+      {!done && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-6 text-sm font-medium transition hover:bg-muted disabled:opacity-60"
+          >
+            {loadingMore && <LoaderCircle className="size-4 animate-spin" />}
+            Load more
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
 export default function Revision() {
-  const { board } = useAuth(); // the student's locked exam board
+  const { user, board } = useAuth();
   const { loading, error, data } = useStudentStats();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [videoFor, setVideoFor] = useState(null);
+
+  const tabParam = searchParams.get("tab");
+  const tab = tabParam === "bookmarks" || tabParam === "history" ? tabParam : "mistakes";
+
+  function switchTab(next) {
+    setSearchParams(next === "mistakes" ? {} : { tab: next }, { replace: true });
+  }
 
   if (loading || !board) {
-    return <p className="py-24 text-center text-sm text-muted-foreground">Building your plan…</p>;
+    return <p className="py-24 text-center text-sm text-muted-foreground">Loading revision hub…</p>;
   }
   if (error || !data) {
     return (
       <Card className="mx-auto max-w-md text-center text-sm text-muted-foreground">
-        We couldn't load your progress. Please refresh the page.
+        We couldn't load your revision data. Please refresh the page.
       </Card>
     );
   }
 
-  const { stats, topics, bookmarkCount } = data;
-  const boardAttempts = stats.attempts; // already only this board's answers
-  const ready = boardAttempts >= MIN_ATTEMPTS;
-
-  const ranked = rankChapters(stats, topics, board);
-  const focus = pickFocus(ranked);
-  const plan = ready ? buildPlan(focus, board) : [];
-  const toGo = MIN_ATTEMPTS - boardAttempts;
+  const { answers, topics, bookmarkCount, stats } = data;
+  const topicById = new Map(topics.map((t) => [t.id, t]));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Revision planner</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+            <RotateCcw className="size-6 text-primary" /> Revision
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            A weekly plan built from your own results.
+            Fix your mistakes, review saved questions, and check past attempts.
           </p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium">
-          <Lock className="size-3.5 text-muted-foreground" />
-          {boardLabel(board)}
-        </span>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium">
+            <Lock className="size-3.5 text-muted-foreground" />
+            {board === "edexcel_4bi1" ? "Edexcel 4BI1" : "Cambridge 0610"}
+          </span>
+        </div>
       </div>
 
-      <RevisionActions missedCount={stats.missedCount} bookmarkCount={bookmarkCount} />
+      <div className="max-w-full overflow-x-auto">
+        <Segmented
+          label="Revision sections"
+          value={tab}
+          onChange={switchTab}
+          options={[
+            { value: "mistakes", label: "My Mistakes", badge: stats.missedCount },
+            { value: "bookmarks", label: "Bookmarks", badge: bookmarkCount },
+            { value: "history", label: "History" },
+          ]}
+        />
+      </div>
 
-      <StudyPlanner board={board} topics={topics} stats={stats} />
-
-      {!ready ? (
-        <EmptyState
-          icon={Sparkles}
-          title="Answer a few questions to unlock your plan"
-          action={{ to: "/practice", label: "Start practicing" }}
-        >
-          {boardAttempts === 0
-            ? `Answer at least ${MIN_ATTEMPTS} questions on this syllabus and Pasty will rank your weakest chapters and build a 7-day plan.`
-            : `You've answered ${boardAttempts} so far. ${toGo} more ${toGo === 1 ? "answer" : "answers"} and your plan will appear.`}
-        </EmptyState>
-      ) : (
-        <>
-          <TodayTasksCard day={plan[0]} />
-
-          {ranked.attempted.length > 0 && (
-            <WeakestChapters attempted={ranked.attempted} />
-          )}
-
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-                  <CalendarCheck className="size-5 text-primary" /> Your 7-day plan
-                </h2>
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  Weak chapters come first, then chapters you haven't started. It updates as you practise.
-                </p>
-              </div>
-            </div>
-            {plan.length === 0 ? (
-              <Card className="text-center text-sm text-muted-foreground">
-                There are no chapters for this syllabus yet.
-              </Card>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {plan.map((d) => (
-                  <PlanDay key={d.index} day={d} />
-                ))}
-              </div>
-            )}
-          </section>
-        </>
+      {tab === "mistakes" && (
+        <MistakesTab
+          board={board}
+          answers={answers}
+          topics={topics}
+          topicById={topicById}
+          onPlayVideo={setVideoFor}
+        />
       )}
 
-      <Tips board={board} />
+      {tab === "bookmarks" && (
+        <BookmarksTab
+          userId={user.id}
+          board={board}
+          topics={topics}
+          topicById={topicById}
+          onPlayVideo={setVideoFor}
+        />
+      )}
+
+      {tab === "history" && <HistoryTab board={board} topicById={topicById} />}
+
+      <VideoModal
+        open={Boolean(videoFor)}
+        onClose={() => setVideoFor(null)}
+        videoUrl={videoFor?.video_url}
+      />
     </div>
   );
 }

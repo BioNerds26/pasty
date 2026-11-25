@@ -1,29 +1,14 @@
 // Study planner: turns the student's settings + results into a day-by-day schedule.
 // Pure functions only (no React, no network), so they are easy to test.
-//
-// Settings shape (same as the study_plan_settings table):
-//   school   [{ day, start, end }]            day: 0 = Sunday ... 6 = Saturday, times "HH:MM"
-//   lessons  [{ day, start, end, label }]
-//   exams    [{ date: "YYYY-MM-DD", label }]
-//   current_unit, unit_started_on ("YYYY-MM-DD"), days_per_unit
-//
-// What the schedule does:
-//  - moves the student to the next unit by itself (every days_per_unit days)
-//  - finds free time around school and lessons
-//  - gives every single day at least one short biology task (20 questions), even on the busiest day
-//  - spends more time (and more revision) as an exam gets closer
-//  - spends more of the revision time on the student's weakest finished units
 
-const DAY_START = 7 * 60; // earliest study time
-const DAY_END = 22 * 60; // latest study time
-const LESSON_BUFFER = 20; // minutes to get home after a lesson
-const MIN_WINDOW = 30; // ignore free gaps shorter than this
-const GAP = 10; // break between two sessions
+const DAY_START = 7 * 60;
+const DAY_END = 22 * 60;
+const LESSON_BUFFER = 20;
+const MIN_WINDOW = 30;
+const GAP = 10;
 const MIN_SESSION = 15;
-export const MIN_DAILY_MINUTES = 20; // the "20 questions" floor
-const WEAK = 65; // accuracy below this = weak
-
-/* ------------------------------ small helpers ------------------------------ */
+export const MIN_DAILY_MINUTES = 10; // 10-min minimum mode (5 questions)
+const WEAK = 65;
 
 const pad = (n) => String(n).padStart(2, "0");
 export const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -45,9 +30,8 @@ export const fmtMin = (v) => `${pad(Math.floor(v / 60))}:${pad(v % 60)}`;
 const round5 = (n) => Math.round(n / 5) * 5;
 const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), hi);
 
-/* ------------------------------ where is the student in the syllabus ------------------------------ */
+/* ------------------------------ syllabus progress ------------------------------ */
 
-// Which unit is the student on at `date`? Moves forward by itself every days_per_unit days.
 export function unitAt(settings, unitCount, date) {
   const start = parseISO(settings.unit_started_on) ?? startOfDay(date);
   const first = clamp((Number(settings.current_unit) || 1) - 1, 0, Math.max(unitCount - 1, 0));
@@ -79,7 +63,6 @@ function busyBlocks(settings, weekday) {
   return out;
 }
 
-// Free windows [[start, end], ...] (minutes since midnight) for one weekday
 export function freeWindows(settings, weekday) {
   const busy = busyBlocks(settings, weekday).sort((a, b) => a[0] - b[0]);
   const free = [];
@@ -92,7 +75,7 @@ export function freeWindows(settings, weekday) {
   return free.filter(([s, e]) => e - s >= MIN_WINDOW);
 }
 
-/* ------------------------------ exams ------------------------------ */
+/* ------------------------------ exams & weekly quiz ------------------------------ */
 
 function nextExam(settings, today) {
   let best = null;
@@ -106,8 +89,12 @@ function nextExam(settings, today) {
   return best;
 }
 
-function nextExamFor(settings, date) {
-  return nextExam(settings, date);
+// Returns true if `weekday` is 1 or 2 days before the configured weekly quiz day
+function isWeeklyQuizPrepDay(weeklyQuiz, weekday) {
+  if (!weeklyQuiz?.enabled || weeklyQuiz.day == null) return false;
+  const quizDay = Number(weeklyQuiz.day);
+  const diff = (quizDay - weekday + 7) % 7;
+  return diff === 1 || diff === 2;
 }
 
 function phaseFor(exam) {
@@ -117,7 +104,6 @@ function phaseFor(exam) {
   return "exam_day";
 }
 
-// More time as the exam gets closer
 function examMultiplier(exam) {
   if (!exam || exam.daysTo > 42) return 1;
   if (exam.daysTo > 28) return 1.2;
@@ -129,14 +115,12 @@ function examMultiplier(exam) {
 
 /* ------------------------------ weak units ------------------------------ */
 
-// accuracy (adjusted) per topic id, from the student's stats
 function accuracyMap(stats) {
   const map = new Map();
   for (const c of stats?.byTopic ?? []) map.set(c.topic.id, { adjusted: c.adjusted, attempts: c.attempts });
   return map;
 }
 
-// Units already taught (or all of them near the exam), weakest first. Units with no results sit in the middle.
 function weakestUnits(units, accuracy, upTo) {
   return units
     .slice(0, upTo)
@@ -159,21 +143,32 @@ const practiceLink = (unit, paper) =>
     ? `/practice/session?mode=classified&topic=${unit.topicId}${paper ? `&paper=${paper}` : ""}`
     : "/practice";
 
-function sessionsFor({ phase, budget, learnUnit, finished, weak, dayNo, board }) {
+function sessionsFor({ phase, budget, learnUnit, finished, weak, dayNo, board, quizUnit }) {
   const papers = PAPERS[board] ?? PAPERS.cambridge_0610;
   const paper = papers[dayNo % papers.length];
   const pick = (k) => (weak.length ? weak[(dayNo + k) % Math.min(weak.length, 5)] : null);
   const hasWeak = weak.some((w) => w.adjusted < WEAK && w.known);
+
+  const quizPrep = (share) => ({
+    kind: "quiz_prep",
+    share,
+    unit: quizUnit,
+    title: `Weekly Quiz Prep: ${quizUnit.label}`,
+    text: "Targeted practice before your weekly Biology quiz so you walk in confident.",
+    link: practiceLink(quizUnit),
+    linkLabel: "Start quiz prep",
+  });
 
   const learn = (share) => ({
     kind: "learn",
     share,
     unit: learnUnit,
     title: `Learn: ${learnUnit?.label ?? "your next unit"}`,
-    text: "Read your notes or watch the explanation video, then answer questions on it.",
+    text: "Review your notes or watch the explanation video, then practise questions on it.",
     link: practiceLink(learnUnit),
-    linkLabel: "Practise this unit",
+    linkLabel: "Start practicing",
   });
+
   const revise = (share, k) => {
     const w = pick(k);
     return {
@@ -184,55 +179,61 @@ function sessionsFor({ phase, budget, learnUnit, finished, weak, dayNo, board })
       title: w ? `Revise: ${w.unit.label}` : "Revise your wrong answers",
       text:
         w && w.known && w.adjusted < WEAK
-          ? `Weak area (${Math.round(w.adjusted)}%). Redo the questions you missed, then try new ones.`
-          : "Redo the questions you missed, then try new ones.",
+          ? `Weak area (${Math.round(w.adjusted)}%). Redo missed questions, then solve fresh ones.`
+          : "Redo missed questions, then solve fresh ones.",
       link: w ? practiceLink(w.unit) : "/practice/session?mode=wrong",
-      linkLabel: w ? "Practise this unit" : "Practise wrong answers",
+      linkLabel: w ? "Practise this chapter" : "Practise wrong answers",
     };
   };
+
   const paperSet = (share) => {
     const w = pick(2) ?? pick(0);
     return {
       kind: "paper",
       share,
       unit: w?.unit ?? null,
-      title: "Timed questions",
-      text: "Set a timer and answer exam-style questions, about one minute per mark. Check every mark scheme.",
+      title: "Exam-style timed questions",
+      text: "Practise exam questions (~1 min per mark) and check the mark scheme keywords.",
       link: w ? practiceLink(w.unit, paper) : "/practice",
       linkLabel: "Start timed practice",
     };
   };
+
   const quick = () => {
-    const u = phase === "learn" || phase === "revise" ? learnUnit : pick(0)?.unit ?? learnUnit;
+    const u = quizUnit ?? (phase === "learn" || phase === "revise" ? learnUnit : pick(0)?.unit ?? learnUnit);
     return {
       kind: "quick",
       share: 1,
       unit: u,
-      title: "Daily 20 questions",
-      text: "Your minimum for today: 20 biology questions. Even a short day keeps the habit.",
+      title: "Quick 10-min session (5 questions)",
+      text: "Busy day minimum: 5 Biology questions to keep your streak alive without stress.",
       link: practiceLink(u),
-      linkLabel: "Do 20 questions",
+      linkLabel: "Start 5 questions",
     };
   };
 
-  // Tiny budget: only the daily minimum
   if (budget < MIN_SESSION * 2) return [quick()];
 
   if (phase === "exam_day") return [quick()];
   if (phase === "final") return [revise(0.5, 0), paperSet(0.5)];
+
+  if (quizUnit) {
+    return finished
+      ? [quizPrep(0.6), revise(0.4, 0)]
+      : [quizPrep(0.6), learn(0.4)];
+  }
+
   if (phase === "revise") {
     return finished
       ? [revise(0.55, 0), paperSet(0.45)]
       : [revise(hasWeak ? 0.5 : 0.4, 0), learn(0.35), paperSet(hasWeak ? 0.15 : 0.25)];
   }
-  // learn phase (or no exam yet)
+
   if (finished) return [revise(0.6, 0), paperSet(0.4)];
   if (weak.length === 0) return [learn(1)];
   return hasWeak ? [learn(0.5), revise(0.5, 0)] : [learn(0.6), revise(0.4, 0)];
 }
 
-// Put the sessions into the free windows (in order). A session that does not fit shrinks, and one with no
-// room at all is shown without a time ("do it before bed").
 function placeSessions(sessions, windows) {
   const slots = windows.map(([s, e]) => ({ at: s, end: e }));
   return sessions.map((s) => {
@@ -251,35 +252,37 @@ function placeSessions(sessions, windows) {
 
 /* ------------------------------ the schedule ------------------------------ */
 
-// stats: from computeStats (uses stats.byTopic); units: from buildUnits
-// Returns { days: [...], nextExam, now: { unit, finished, daysLeft, nextUnit } }
 export function buildSchedule(settings, units, stats, board, today = new Date(), horizon = 7) {
   const base = startOfDay(today);
   const accuracy = accuracyMap(stats);
   const count = units.length;
   const days = [];
+  const weeklyQuiz = settings.weekly_quiz;
+  const quizUnitObj =
+    weeklyQuiz?.enabled && weeklyQuiz.topic_id
+      ? units.find((u) => Number(u.topicId) === Number(weeklyQuiz.topic_id)) ?? null
+      : null;
 
   for (let i = 0; i < horizon; i++) {
     const date = new Date(base);
     date.setDate(base.getDate() + i);
     const weekday = date.getDay();
 
-    const exam = nextExamFor(settings, date);
+    const exam = nextExam(settings, date);
     const phase = phaseFor(exam);
     const cur = unitAt(settings, count, date);
     const free = freeWindows(settings, weekday);
     const freeMin = free.reduce((sum, [s, e]) => sum + (e - s), 0);
 
-    // minutes for the day: more on a free day, more near an exam, never more than 70% of the free time
-    const baseMin = freeMin >= 300 ? 90 : 50;
-    let budget = round5(Math.min(baseMin * examMultiplier(exam), freeMin * 0.7, 240));
-    budget = Math.max(budget, MIN_DAILY_MINUTES);
+    const baseMin = freeMin >= 300 ? 60 : 40;
+    let budget = round5(Math.min(baseMin * examMultiplier(exam), freeMin * 0.7, 180));
+    budget = Math.max(budget, 20);
 
-    // revision pool: units already taught; near the exam, the whole syllabus
     const upTo = phase === "final" || phase === "exam_day" || cur.finished ? count : cur.index;
     const weak = weakestUnits(units, accuracy, upTo);
-
     const learnUnit = cur.finished ? null : units[cur.index] ?? null;
+    const quizPrepToday = isWeeklyQuizPrepDay(weeklyQuiz, weekday) ? quizUnitObj : null;
+
     const plan = sessionsFor({
       phase,
       budget,
@@ -288,22 +291,30 @@ export function buildSchedule(settings, units, stats, board, today = new Date(),
       weak,
       dayNo: i,
       board,
+      quizUnit: quizPrepToday,
     });
 
-    // split the budget by the shares, in steps of 5 minutes, no session under 15
     const total = plan.reduce((s, p) => s + p.share, 0) || 1;
     let sessions = plan.map((p) => ({ ...p, minutes: Math.max(MIN_SESSION, round5((budget * p.share) / total)) }));
     if (budget < MIN_SESSION * 2) sessions = sessions.map((p) => ({ ...p, minutes: Math.max(budget, MIN_DAILY_MINUTES) }));
+
+    const totalMinutes = sessions.reduce((s, p) => s + p.minutes, 0);
+    // ~1 question per 2 minutes, clamped between 8 and 30 questions
+    const targetQuestions = clamp(Math.round(totalMinutes / 2), 8, 30);
 
     days.push({
       index: i + 1,
       date,
       iso: toISO(date),
       phase,
+      isQuizPrep: Boolean(quizPrepToday),
       examInDays: exam ? exam.daysTo : null,
-      unit: learnUnit,
+      unit: quizPrepToday ?? learnUnit,
       freeMinutes: freeMin,
-      minutes: sessions.reduce((s, p) => s + p.minutes, 0),
+      minutes: totalMinutes,
+      targetQuestions,
+      primaryLink: sessions[0]?.link ?? "/practice",
+      primaryLabel: sessions[0]?.linkLabel ?? "Start practicing",
       sessions: placeSessions(sessions, free),
     });
   }
@@ -321,9 +332,8 @@ export function buildSchedule(settings, units, stats, board, today = new Date(),
   };
 }
 
-/* ------------------------------ checking what the student typed ------------------------------ */
+/* ------------------------------ validation ------------------------------ */
 
-// Returns a text for the first problem, or "" when everything is fine
 export function validateSettings(s) {
   for (const b of s.school ?? []) {
     const a = toMin(b.start);
