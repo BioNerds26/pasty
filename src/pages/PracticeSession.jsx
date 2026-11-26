@@ -138,7 +138,7 @@ export default function PracticeSession() {
         }
         const { data, error } = await supabase
           .from("questions")
-          .select("*")
+          .select("*, topic:topics(chapter_number, title)")
           .eq("board", board)
           .in("id", saved.questionIds);
         if (cancelled) return;
@@ -186,7 +186,7 @@ export default function PracticeSession() {
 
         const { data, error } = await supabase
           .from("questions")
-          .select("*")
+          .select("*, topic:topics(chapter_number, title)")
           .eq("board", board)
           .in("id", ids);
         if (cancelled) return;
@@ -196,7 +196,7 @@ export default function PracticeSession() {
 
       let q = supabase
         .from("questions")
-        .select("*")
+        .select("*, topic:topics(chapter_number, title)")
         .eq("is_published", true)
         .eq("board", board);
 

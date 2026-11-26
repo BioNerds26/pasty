@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pencil, Search, Trash2 } from "lucide-react";
 
 import { inputClass } from "../AuthLayout";
@@ -23,12 +23,20 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
+  const [code, setCode] = useState("");
+  const [codeQuery, setCodeQuery] = useState("");
+  const lastAutoOpen = useRef("");
 
   // wait a moment after typing before searching
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setCodeQuery(code.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [code]);
 
   // Chapters for the filter (the admin can read both boards)
   useEffect(() => {
@@ -46,10 +54,15 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
       .select("*, topic:topics(chapter_number, title)")
       .order("created_at", { ascending: false })
       .limit(LIMIT);
-    if (board) q = q.eq("board", board);
-    if (paper) q = q.eq("paper", paper);
-    if (chapter) q = q.eq("topic_id", Number(chapter));
-    if (query) q = q.ilike("stem", `%${likeSafe(query)}%`);
+    if (codeQuery) {
+      // Source code search goes to the database across all questions, ignoring the other filters
+      q = q.ilike("source_code", likeSafe(codeQuery));
+    } else {
+      if (board) q = q.eq("board", board);
+      if (paper) q = q.eq("paper", paper);
+      if (chapter) q = q.eq("topic_id", Number(chapter));
+      if (query) q = q.ilike("stem", `%${likeSafe(query)}%`);
+    }
     q.then(({ data, error: dbError }) => {
       if (cancelled) return;
       if (dbError) setError(dbError.message);
@@ -61,7 +74,19 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
     return () => {
       cancelled = true;
     };
-  }, [board, paper, chapter, query, refreshKey]);
+  }, [board, paper, chapter, query, codeQuery, refreshKey]);
+
+  // An exact source code match opens straight into the editor (stem, images, mark scheme, video)
+  useEffect(() => {
+    if (!codeQuery || !rows) return;
+    const exact = rows.find((r) => String(r.source_code ?? "").toLowerCase() === codeQuery.toLowerCase());
+    const key = exact ? `${codeQuery}|${exact.id}` : "";
+    if (exact && key !== lastAutoOpen.current) {
+      lastAutoOpen.current = key;
+      onEdit(exact);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, codeQuery]);
 
   async function remove(q) {
     const ok = window.confirm(
@@ -84,6 +109,18 @@ export default function QuestionList({ refreshKey, editingId, onEdit, onDeleted 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight">Recently added questions</h2>
         <p className="text-xs text-muted-foreground">Showing up to {LIMIT}, newest first</p>
+      </div>
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="search"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="Paste a source code from WhatsApp to find that exact question"
+          aria-label="Search by source code"
+          className={cx(inputClass, "pl-10")}
+        />
       </div>
 
       <div className="flex flex-wrap gap-3">

@@ -116,7 +116,7 @@ export default function WelcomeChallenge() {
     (async () => {
       const { data, error } = await supabase
         .from("questions")
-        .select("*")
+        .select("*, topic:topics(chapter_number, title)")
         .eq("board", board)
         .eq("format", "mcq")
         .eq("is_published", true)

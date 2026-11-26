@@ -17,7 +17,7 @@ import { useStudentStats } from "../lib/useStudentStats";
 import { cx } from "../lib/utils";
 
 const QUESTION_FIELDS =
-  "id, board, paper, format, topic_id, stem, stem_image_urls, options, correct_option, mark_scheme, mark_scheme_points, mark_scheme_image_urls, max_marks, year, session, variant, question_number, sub_label, video_url";
+  "id, board, paper, format, topic_id, stem, stem_image_urls, options, correct_option, mark_scheme, mark_scheme_points, mark_scheme_image_urls, max_marks, year, session, variant, question_number, sub_label, video_url, topic:topics(chapter_number, title)";
 
 function MistakesTab({ board, answers, topics, topicById, onPlayVideo }) {
   const [questions, setQuestions] = useState(null);

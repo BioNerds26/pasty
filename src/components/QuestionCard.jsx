@@ -20,6 +20,7 @@ import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/p
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 import AiGraderBox from "./AiGraderBox";
+import AssistantHelp from "./AssistantHelp";
 import Collapse from "./Collapse";
 import KeywordText from "./KeywordText";
 import ReportModal from "./ReportModal";
@@ -376,18 +377,22 @@ export default function QuestionCard({
         )}
         {/* The video button sits under the question and diagram. On a phone the video opens right here;
             on a wide screen it opens in a panel beside the question. */}
-        {!exam && (
-          <div className="mt-6">
-            <VideoButton unlocked={canWatch} open={showVideo} onClick={toggleVideo} />
-            {!isDesktop && (
-              <Collapse open={showVideo}>
-                <div className="pt-3">
-                  <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
-                </div>
-              </Collapse>
-            )}
-          </div>
-        )}
+        <div className="mt-6 space-y-3">
+          {!exam && (
+            <>
+              <VideoButton unlocked={canWatch} open={showVideo} onClick={toggleVideo} />
+              {!isDesktop && (
+                <Collapse open={showVideo}>
+                  <div className="pt-3">
+                    <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
+                  </div>
+                </Collapse>
+              )}
+            </>
+          )}
+          {/* Always visible, after Hint, Mark Scheme and Video */}
+          <AssistantHelp question={question} />
+        </div>
 
         {isMcq ? (
           <>
