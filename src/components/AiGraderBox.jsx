@@ -14,10 +14,10 @@ import { cx } from "../lib/utils";
   never in localStorage / sessionStorage / the database, and never touch user_answers, stats or reports.
 
   Shows nothing when: guest, not Tutor mode, not a written question, no text mark scheme,
-  the student has not typed 10 characters yet, or the owner's audience setting does not include this user.
+  the student has not typed 4 characters yet, or the owner's audience setting does not include this user.
 */
 
-const MIN_CHARS = 10;
+const MIN_CHARS = 4;
 
 /* ------------------------------ friendly messages (Arabic first) ------------------------------ */
 
@@ -30,7 +30,7 @@ export const ERROR_TEXT = {
   model_unavailable: { ar: "الخدمة مش متاحة مؤقتاً. جرّب بعدين. (مش هتتحسب عليك)", en: "The service is temporarily unavailable. (Not counted.)" },
   not_configured: { ar: "الخدمة لسه مش متظبطة.", en: "The service is not set up yet." },
   too_long: { ar: "الإجابة أطول من الحد المسموح. اختصرها وجرّب تاني.", en: "The answer is longer than the allowed limit. Shorten it and try again." },
-  too_short: { ar: "اكتب إجابتك الأول (10 حروف على الأقل).", en: "Write your answer first (at least 10 characters)." },
+  too_short: { ar: "اكتب إجابتك الأول (4 حروف على الأقل).", en: "Write your answer first (at least 4 characters)." },
   off: { ar: "التصحيح بالذكاء الاصطناعي مقفول دلوقتي.", en: "AI grading is switched off right now." },
   not_allowed: { ar: "التصحيح بالذكاء الاصطناعي مش متاح لك دلوقتي.", en: "AI grading is not available to you right now." },
   not_eligible: { ar: "التصحيح ده للأسئلة المقالية بس.", en: "AI grading is for written questions only." },
@@ -354,7 +354,7 @@ function Panel({ question, answer }) {
         >
           <span className="inline-flex min-w-0 items-center gap-2">
             <Sparkles className="size-4 shrink-0 text-primary" />
-            <span className="min-w-0">صحّحلي إجابتي بالذكاء الاصطناعي</span>
+            <span className="min-w-0">صححلي اجابتي</span>
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
