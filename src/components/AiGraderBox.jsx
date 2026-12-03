@@ -361,7 +361,7 @@ function Panel({ question, answer }) {
       ) : (
         <div className="min-w-0 space-y-4 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <Sparkles className="size-4 text-primary" /> التصحيح بالذكاء الاصطناعي
+            <Sparkles className="size-4 text-primary" /> التصحيح بـ pasty ai
           </div>
 
           {result ? (
