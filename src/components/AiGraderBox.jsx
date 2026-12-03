@@ -297,7 +297,7 @@ function Panel({ question, answer }) {
   const { user } = useAuth();
   const { openUpgrade } = useUpgrade();
   const [status, setStatus] = useState(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [, redraw] = useState(0);
