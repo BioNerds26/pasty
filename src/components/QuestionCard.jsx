@@ -140,7 +140,7 @@ export default function QuestionCard({
 
   // Has the student answered? That unlocks the video and the explanation.
   const answered = review || (isMcq ? selected !== null : revealed);
-  const canWatch = !exam && answered;
+  const canWatch = !exam;
   const showVideo = videoOpen && canWatch;
   const submitted = review || (isMcq ? selected !== null : selfMarks !== null);
 
