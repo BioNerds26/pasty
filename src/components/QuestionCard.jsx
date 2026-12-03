@@ -70,18 +70,6 @@ function IconButton({ icon: Icon, label, active, ...props }) {
 
 // "Watch Video Explanation" button. Locked until the student has answered.
 function VideoButton({ unlocked, open, onClick, className }) {
-  if (!unlocked) {
-    return (
-      <div
-        className={cx(
-          "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border/60 bg-muted/40 px-4 text-sm font-medium text-muted-foreground",
-          className
-        )}
-      >
-        <Lock className="size-4" /> Video unlocks after you answer
-      </div>
-    );
-  }
   return (
     <button
       type="button"
