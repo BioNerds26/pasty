@@ -5,8 +5,7 @@ import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
 
 const BUTTON_CLASS =
-  "inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70";
-
+  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border/60 bg-transparent px-4 text-sm font-medium text-foreground transition hover:border-emerald-500/40 hover:bg-emerald-500/5";
 // WhatsApp glyph (lucide-react no longer ships brand icons)
 function WhatsAppIcon({ className }) {
   return (
