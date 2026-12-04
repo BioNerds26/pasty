@@ -1,27 +1,29 @@
 import { parsePoints, pointsOf } from "./markScheme";
 import { configFor } from "./practice";
+import { convertToWebP } from "./convertToWebP";
 import { supabase } from "./supabase";
 
 export const BUCKET = "question-images";
 export const MAX_IMAGE_MB = 5;
-const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 
 /* ------------------------------ images ------------------------------ */
 
-// Uploads one picture to the public bucket and returns its public URL.
+// Converts one picture to WebP in the browser, uploads it to the public bucket,
+// and returns its public URL. Every stored picture is .webp.
 export async function uploadQuestionImage(file, board) {
-  const ext = IMAGE_TYPES[file.type];
   const name = file.name || "Pasted image";
-  if (!ext) throw new Error(`${name}: use a PNG, JPG, WEBP or GIF picture.`);
+  if (!file.type?.startsWith("image/")) throw new Error(`${name}: use a PNG, JPG, WEBP or GIF picture.`);
   if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
     throw new Error(`${name} is bigger than ${MAX_IMAGE_MB} MB. Make it smaller and try again.`);
   }
+  // Throws a clear, named error if the picture cannot be converted. It never uploads the raw file.
+  const webp = await convertToWebP(file);
   // timestamp + a few random characters, so two pictures never share a name
   const unique = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-  const path = `${board}/${unique}.${ext}`;
+  const path = `${board}/${unique}.webp`;
   const { error } = await supabase.storage
     .from(BUCKET)
-    .upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+    .upload(path, webp, { contentType: "image/webp", cacheControl: "31536000" });
   if (error) throw new Error(`${name}: ${error.message}`);
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
