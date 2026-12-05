@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
-import { Check, ChevronRight, Crown, CreditCard, Download, EllipsisVertical, Eye, EyeOff, FileText, History as HistoryIcon, LoaderCircle, Lock, LogOut, Mail, Moon, Share, ShieldCheck, Sparkles, SquarePlus, Sun } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Check, ChevronRight, Crown, CreditCard, Download, EllipsisVertical, Eye, EyeOff, FileText, History as HistoryIcon, LoaderCircle, Lock, LogOut, Mail, Moon, Share, ShieldCheck, Sparkles, SquarePlus, Sun, Trash2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { Field, FormError, inputClass } from "../components/AuthLayout";
 import Card from "../components/Card";
+import Modal from "../components/Modal";
 import ParentLinkCard from "../components/ParentLinkCard";
 import ReferralCard from "../components/ReferralCard";
 import Segmented from "../components/Segmented";
 import { useTheme } from "../components/ThemeProvider";
 import Toast, { useToast } from "../components/Toast";
 import { useAuth } from "../lib/auth";
+import { deleteAccount } from "../lib/accountDeletion";
 import { formatDate } from "../lib/plan";
 import { boardLabel } from "../lib/practice";
 import { usePWAInstall } from "../lib/usePWAInstall";
@@ -588,6 +590,103 @@ function ShortcutsCard() {
   );
 }
 
+/* ----------------------------- danger zone ----------------------------- */
+
+// Permanently deletes the signed-in student's account. Admin accounts never see this card.
+function DeleteAccountModal({ open, onClose }) {
+  const navigate = useNavigate();
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) {
+      setTyped("");
+      setError("");
+      setBusy(false);
+    }
+  }, [open]);
+
+  async function confirm() {
+    if (typed !== "DELETE" || busy) return;
+    setBusy(true);
+    setError("");
+    const result = await deleteAccount({ mode: "self" });
+    if (!result.ok) {
+      setBusy(false);
+      setError(result.error);
+      return;
+    }
+    await supabase.auth.signOut();
+    navigate("/", { replace: true });
+  }
+
+  return (
+    <Modal open={open} onClose={busy ? () => {} : onClose} title="Delete your account · حذف الحساب" maxWidth="max-w-lg">
+      <div className="space-y-4 text-sm">
+        <p className="font-medium text-red-600 dark:text-red-400">
+          This permanently erases your account, your progress, your answers, bookmarks, study plan and subscription
+          data. It cannot be undone.
+        </p>
+        <p className="text-muted-foreground" dir="rtl">
+          هيتم مسح حسابك نهائياً: تقدمك وإجاباتك وإشاراتك المرجعية وخطة المذاكرة وبيانات اشتراكك. ومش هينفع ترجع الحاجة دي تاني.
+        </p>
+        <Field label="Type DELETE to confirm · اكتب DELETE للتأكيد" id="delete-confirm">
+          <input
+            id="delete-confirm"
+            autoComplete="off"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            className={inputClass}
+            placeholder="DELETE"
+          />
+        </Field>
+        <FormError message={error} />
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-5 text-sm font-medium transition hover:bg-muted disabled:opacity-60"
+          >
+            Cancel · إلغاء
+          </button>
+          <button
+            type="button"
+            onClick={confirm}
+            disabled={typed !== "DELETE" || busy}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy && <LoaderCircle className="size-4 animate-spin" />}
+            Delete My Account / حذف حسابي نهائياً
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function DeleteAccountCard() {
+  const { isAdmin } = useAuth();
+  const [open, setOpen] = useState(false);
+  if (isAdmin) return null;
+  return (
+    <Section
+      title="Danger zone · منطقة الخطر"
+      hint="Deleting your account removes everything Pasty has saved for you. This cannot be undone."
+    >
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-500/60 bg-transparent text-sm font-semibold text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
+      >
+        <Trash2 className="size-4" /> Delete My Account / حذف حسابي نهائياً
+      </button>
+      <DeleteAccountModal open={open} onClose={() => setOpen(false)} />
+    </Section>
+  );
+}
+
 /* ----------------------------- page ----------------------------- */
 
 export default function Profile() {
@@ -633,6 +732,8 @@ export default function Profile() {
       >
         {leaving ? <LoaderCircle className="size-4 animate-spin" /> : <LogOut className="size-4" />} Log out
       </button>
+
+      <DeleteAccountCard />
 
       <Toast toast={toast} onClose={dismiss} />
     </div>

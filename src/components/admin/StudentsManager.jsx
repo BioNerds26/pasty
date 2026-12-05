@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, FileText, KeyRound, LoaderCircle, MessageCircle, RotateCcw, Search, Users } from "lucide-react";
+import { Check, FileText, KeyRound, LoaderCircle, MessageCircle, RotateCcw, Search, Trash2, Users } from "lucide-react";
 
 import { inputClass } from "../AuthLayout";
 import Card from "../Card";
@@ -17,6 +17,7 @@ import {
   rangeLabel,
   unmarkSent,
 } from "../../lib/weeklyReport";
+import DeleteStudentModal from "./DeleteStudentModal";
 import ResetPasswordModal from "./ResetPasswordModal";
 import WeeklyReportModal from "./WeeklyReportModal";
 
@@ -155,6 +156,7 @@ export default function StudentsManager() {
   const [sentFilter, setSentFilter] = useState("");
   const [reportOf, setReportOf] = useState(null);
   const [resetOf, setResetOf] = useState(null);
+  const [deleteOf, setDeleteOf] = useState(null);
   const [referralsOf, setReferralsOf] = useState(null);
   const { toast, show, dismiss } = useToast();
 
@@ -499,6 +501,16 @@ export default function StudentsManager() {
                         >
                           <KeyRound className="size-3.5" /> Reset Password
                         </button>
+                        {!s.is_admin && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteOf(s)}
+                            title="Permanently delete this student's account"
+                            className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-red-500/40 px-2 text-xs font-semibold text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
+                          >
+                            <Trash2 className="size-3.5" /> Delete Account · حذف الحساب
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -530,6 +542,14 @@ export default function StudentsManager() {
         student={resetOf}
         onClose={() => setResetOf(null)}
         onDone={(s) => show(`New password set for ${s.full_name}`)}
+      />
+      <DeleteStudentModal
+        student={deleteOf}
+        onClose={() => setDeleteOf(null)}
+        onDeleted={(s) => {
+          setRows((list) => (list ? list.filter((r) => r.id !== s.id) : list));
+          show(`${s.full_name || s.username} was deleted`);
+        }}
       />
       <Toast toast={toast} onClose={dismiss} />
     </section>
