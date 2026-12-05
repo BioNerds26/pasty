@@ -5,9 +5,11 @@ import { CalendarCheck2, CalendarClock, ChevronDown, ChevronRight, ChevronUp, Cl
 import Card from "./Card";
 import Modal from "./Modal";
 import Toast, { useToast } from "./Toast";
+import { useAuth } from "../lib/auth";
 import { buildSchedule, toISO, validateSettings } from "../lib/studyPlanner";
 import { buildUnits } from "../lib/syllabus";
 import { useStudyPlan } from "../lib/useStudyPlan";
+import { useYear9Scope } from "../lib/useCorePapers";
 import { cx } from "../lib/utils";
 
 const WEEK = [
@@ -418,6 +420,9 @@ function WeeklyQuizCard({ units, settings, onSave, saving }) {
 
 export default function StudyPlanner({ board, topics, stats, onScheduleReady = null }) {
   const { loading, settings, unavailable, save } = useStudyPlan();
+  const { profile } = useAuth();
+  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
+  const scope = yearScope.active ? yearScope.allowed : null;
   const { toast, show, dismiss } = useToast();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -425,8 +430,8 @@ export default function StudyPlanner({ board, topics, stats, onScheduleReady = n
 
   const units = useMemo(() => buildUnits(board, topics), [board, topics]);
   const schedule = useMemo(
-    () => (settings && units.length ? buildSchedule(settings, units, stats, board) : null),
-    [settings, units, stats, board]
+    () => (settings && units.length ? buildSchedule(settings, units, stats, board, undefined, 7, scope) : null),
+    [settings, units, stats, board, scope]
   );
 
   // Notify parent Plan page of computed today schedule so TodayTasksCard uses the exact personalized target

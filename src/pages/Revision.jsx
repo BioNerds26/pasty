@@ -11,7 +11,8 @@ import Segmented from "../components/Segmented";
 import VideoModal from "../components/VideoModal";
 import { chapterLabel, fetchTopics, latestMissedIds, resultOf } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
-import { paperShort, papersFor } from "../lib/practice";
+import { CORE_PAPER_OPTIONS, paperShort, studentPapersFor } from "../lib/practice";
+import { useYear9Scope } from "../lib/useCorePapers";
 import { supabase } from "../lib/supabase";
 import { useStudentStats } from "../lib/useStudentStats";
 import { cx } from "../lib/utils";
@@ -19,7 +20,7 @@ import { cx } from "../lib/utils";
 const QUESTION_FIELDS =
   "id, board, paper, format, topic_id, stem, stem_image_urls, options, correct_option, mark_scheme, mark_scheme_points, mark_scheme_image_urls, max_marks, year, session, variant, question_number, sub_label, video_url, topic:topics(chapter_number, title)";
 
-function MistakesTab({ board, answers, topics, topicById, onPlayVideo }) {
+function MistakesTab({ board, answers, topics, topicById, onPlayVideo, scope = null }) {
   const [questions, setQuestions] = useState(null);
   const [error, setError] = useState(false);
   const [paper, setPaper] = useState("");
@@ -65,7 +66,10 @@ function MistakesTab({ board, answers, topics, topicById, onPlayVideo }) {
   }, [questions, topics]);
 
   const filtered = (questions ?? []).filter(
-    (q) => (!paper || q.paper === paper) && (!topicId || String(q.topic_id) === topicId)
+    (q) =>
+      (!scope || scope.includes(q.paper)) &&
+      (!paper || q.paper === paper) &&
+      (!topicId || String(q.topic_id) === topicId)
   );
 
   if (error) {
@@ -106,7 +110,7 @@ function MistakesTab({ board, answers, topics, topicById, onPlayVideo }) {
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2">
-          {[{ value: "", short: "All papers" }, ...papersFor(board)].map((p) => (
+          {[{ value: "", short: scope ? "All Core papers" : "All papers" }, ...(scope ? CORE_PAPER_OPTIONS : studentPapersFor(board))].map((p) => (
             <button
               key={p.value}
               type="button"
@@ -157,7 +161,7 @@ function MistakesTab({ board, answers, topics, topicById, onPlayVideo }) {
   );
 }
 
-function BookmarksTab({ userId, board, topics, topicById, onPlayVideo }) {
+function BookmarksTab({ userId, board, topics, topicById, onPlayVideo, scope = null }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(false);
   const [paper, setPaper] = useState("");
@@ -190,7 +194,10 @@ function BookmarksTab({ userId, board, topics, topicById, onPlayVideo }) {
   }, [rows, topics]);
 
   const filtered = (rows ?? []).filter(
-    (b) => (!paper || b.question.paper === paper) && (!topicId || String(b.question.topic_id) === topicId)
+    (b) =>
+      (!scope || scope.includes(b.question.paper)) &&
+      (!paper || b.question.paper === paper) &&
+      (!topicId || String(b.question.topic_id) === topicId)
   );
 
   async function remove(questionId) {
@@ -242,7 +249,7 @@ function BookmarksTab({ userId, board, topics, topicById, onPlayVideo }) {
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2">
-          {[{ value: "", short: "All papers" }, ...papersFor(board)].map((p) => (
+          {[{ value: "", short: scope ? "All Core papers" : "All papers" }, ...(scope ? CORE_PAPER_OPTIONS : studentPapersFor(board))].map((p) => (
             <button
               key={p.value}
               type="button"
@@ -429,7 +436,9 @@ function HistoryTab({ board, topicById }) {
 }
 
 export default function Revision() {
-  const { user, board } = useAuth();
+  const { user, board, profile } = useAuth();
+  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
+  const scope = yearScope.active ? yearScope.allowed : null;
   const { loading, error, data } = useStudentStats();
   const [searchParams, setSearchParams] = useSearchParams();
   const [videoFor, setVideoFor] = useState(null);
@@ -495,6 +504,7 @@ export default function Revision() {
           topics={topics}
           topicById={topicById}
           onPlayVideo={setVideoFor}
+          scope={scope}
         />
       )}
 
@@ -505,6 +515,7 @@ export default function Revision() {
           topics={topics}
           topicById={topicById}
           onPlayVideo={setVideoFor}
+          scope={scope}
         />
       )}
 

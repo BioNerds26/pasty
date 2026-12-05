@@ -3,6 +3,7 @@ import { Check, Copy, LoaderCircle, MessageCircle, Pencil, RotateCcw, TriangleAl
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../lib/auth";
+import { resolveYear9Scope } from "../lib/useCorePapers";
 import { copyText } from "../lib/clipboard";
 import {
   buildWhatsappMessage,
@@ -67,7 +68,8 @@ export default function ParentInviteModal({ open, onClose, challenge = null }) {
 
     (async () => {
       try {
-        const { snapshot: snap } = await loadSnapshot(board, challenge);
+        const scope = await resolveYear9Scope(profile);
+        const { snapshot: snap } = await loadSnapshot(board, challenge, scope);
         if (cancelled) return;
         if (snap.totals.answered < 1) {
           setSnapshot(snap);
@@ -89,7 +91,7 @@ export default function ParentInviteModal({ open, onClose, challenge = null }) {
     };
     // challenge is read once per opening
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, user?.id, board, attempt]);
+  }, [open, user?.id, board, attempt, profile?.school_year]);
 
   const link = token ? parentLink(token) : "";
   const message = useMemo(

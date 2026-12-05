@@ -16,6 +16,7 @@ import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { greetingText, useGreetingIndex } from "../lib/greeting";
 import { buildTodayTasks } from "../lib/planner";
+import { useYear9Scope } from "../lib/useCorePapers";
 import { useUpgrade } from "../lib/upgrade";
 import { useStudentStats } from "../lib/useStudentStats";
 
@@ -30,6 +31,8 @@ export default function Dashboard() {
   const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const { openUpgrade } = useUpgrade();
   const { loading, error, data } = useStudentStats();
+  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
+  const scope = yearScope.active ? yearScope.allowed : null;
   const location = useLocation();
   const notice = location.state?.notice; // e.g. the challenge had no questions yet
   const nextStep = useNextStep(); // ONE promo card at a time
@@ -51,7 +54,7 @@ export default function Dashboard() {
 
   const { stats, topics, bookmarkCount } = data;
   const empty = stats.attempts === 0;
-  const todayTasks = buildTodayTasks(stats, topics, board); // null until the plan unlocks
+  const todayTasks = buildTodayTasks(stats, topics, board, new Date(), scope); // null until the plan unlocks
   const firstName = profile.full_name.split(" ")[0];
   const accuracyTone = stats.accuracy == null ? null : toneFor(stats.accuracy);
 

@@ -8,7 +8,7 @@ import EmptyState from "../components/EmptyState";
 import VideoModal from "../components/VideoModal";
 import { chapterLabel, fetchTopics } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
-import { papersFor, paperShort, sessionLabel } from "../lib/practice";
+import { paperShort, sessionLabel, studentPapersFor } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 
@@ -119,7 +119,7 @@ export default function Bookmarks() {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex flex-wrap gap-2">
-              {[{ value: "", short: "All papers" }, ...papersFor(board)].map((p) => (
+              {[{ value: "", short: "All papers" }, ...studentPapersFor(board)].map((p) => (
                 <button
                   key={p.value}
                   type="button"

@@ -101,18 +101,18 @@ function stepsFor(kind, title, band, paper) {
         band === "weak" || band === "new"
           ? `Learn first: read your notes on ${title} or watch a video explanation (20 min).`
           : `Skim your notes on ${title} (10 min).`,
-        "Do 15 Paper 2 multiple-choice questions on this chapter, about one minute each.",
+        `Do 15 ${paperName} multiple-choice questions on this chapter, about one minute each.`,
         "For every mistake, write the correct idea in one line.",
       ];
     case "written":
       return [
-        `Answer 3 Paper 4 questions on ${title}. Aim for one clear point per mark.`,
+        `Answer 3 ${paperName} questions on ${title}. Aim for one clear point per mark.`,
         "Check the mark scheme and underline the key words you missed.",
         "Rewrite your weakest answer using the mark-scheme wording.",
       ];
     case "practical":
       return [
-        `Do 2 Paper 6 questions linked to ${title}.`,
+        `Do 2 ${paperName} questions linked to ${title}.`,
         "Practise one skill: a labelled drawing, a graph or an experiment design (see the tips below).",
         "Compare with the mark scheme and note exactly where you lost marks.",
       ];
@@ -137,12 +137,18 @@ function stepsFor(kind, title, band, paper) {
   }
 }
 
+// Year 9 Cambridge students get the Core papers in place of the Extended/Practical ones.
+const CORE_SWAP = { paper_2: "paper_1", paper_4: "paper_3", paper_6: "paper_3" };
+
 // Builds a 7-day plan starting today from the chapters to focus on.
-export function buildPlan(focus, board, start = new Date()) {
+// scope: the Core paper list for Year 9 Cambridge students (see useYear9Scope), or null.
+export function buildPlan(focus, board, start = new Date(), scope = null) {
   if (focus.length === 0) return [];
 
   const pattern = PATTERNS[board] ?? PATTERNS.cambridge_0610;
+  const coreOnly = Boolean(scope) && board === "cambridge_0610";
   return pattern.map((step, i) => {
+    const stepPaper = coreOnly ? CORE_SWAP[step.paper] ?? step.paper : step.paper;
     const date = new Date(start);
     date.setDate(date.getDate() + i);
 
@@ -151,7 +157,7 @@ export function buildPlan(focus, board, start = new Date()) {
     const band = bandOf(chapter?.accuracy);
 
     const link = chapter
-      ? `/practice/session?mode=classified&topic=${chapter.topic.id}&paper=${step.paper}`
+      ? `/practice/session?mode=classified&topic=${chapter.topic.id}&paper=${stepPaper}`
       : "/practice/session?mode=wrong";
 
     return {
@@ -161,9 +167,9 @@ export function buildPlan(focus, board, start = new Date()) {
       minutes: MINUTES[step.kind],
       chapter,
       band,
-      steps: stepsFor(step.kind, title, band, step.paper),
+      steps: stepsFor(step.kind, title, band, stepPaper),
       link,
-      linkLabel: chapter ? `Practise ${paperShort(step.paper)}` : "Practise wrong answers",
+      linkLabel: chapter ? `Practise ${paperShort(stepPaper)}` : "Practise wrong answers",
     };
   });
 }
@@ -171,8 +177,8 @@ export function buildPlan(focus, board, start = new Date()) {
 // Today's tasks = day 1 of the plan (the plan always starts today). Shared by the Revision page and the
 // Dashboard so both read the same source. Returns null until the student has answered MIN_ATTEMPTS questions
 // on this syllabus, or when the syllabus has no chapters.
-export function buildTodayTasks(stats, topics, board, start = new Date()) {
+export function buildTodayTasks(stats, topics, board, start = new Date(), scope = null) {
   if (!stats || stats.attempts < MIN_ATTEMPTS) return null;
   const focus = pickFocus(rankChapters(stats, topics, board));
-  return buildPlan(focus, board, start)[0] ?? null;
+  return buildPlan(focus, board, start, scope)[0] ?? null;
 }

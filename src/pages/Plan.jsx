@@ -10,6 +10,7 @@ import { chapterLabel, toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
 import { MIN_ATTEMPTS, TARGET, buildPlan, pickFocus, rankChapters } from "../lib/planner";
 import { boardLabel } from "../lib/practice";
+import { useYear9Scope } from "../lib/useCorePapers";
 import { useStudentStats } from "../lib/useStudentStats";
 import { cx } from "../lib/utils";
 
@@ -56,7 +57,9 @@ function WeakestChapters({ attempted }) {
 }
 
 export default function Plan() {
-  const { board } = useAuth();
+  const { board, profile } = useAuth();
+  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
+  const scope = yearScope.active ? yearScope.allowed : null;
   const { loading, error, data } = useStudentStats();
   const [schedule, setSchedule] = useState(null);
   const [quickMode, setQuickMode] = useState(false);
@@ -78,7 +81,7 @@ export default function Plan() {
   const { stats, topics } = data;
   const ranked = rankChapters(stats, topics, board);
   const focus = pickFocus(ranked);
-  const fallbackPlan = stats.attempts >= MIN_ATTEMPTS ? buildPlan(focus, board) : [];
+  const fallbackPlan = stats.attempts >= MIN_ATTEMPTS ? buildPlan(focus, board, new Date(), scope) : [];
 
   // Use personalized StudyPlanner today card if configured, otherwise fallback to adaptive weak-chapter plan
   const todayHero = schedule?.days?.[0] ?? fallbackPlan[0] ?? null;

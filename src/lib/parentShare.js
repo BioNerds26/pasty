@@ -110,12 +110,12 @@ export function buildSnapshot(stats, plan, challenge = null, answers = []) {
 
 // Loads the student's results and builds a fresh snapshot. Throws when the results cannot be loaded.
 // Returns { snapshot, stats }.
-export async function loadSnapshot(board, challenge = null) {
+export async function loadSnapshot(board, challenge = null, scope = null) {
   const [answers, topics] = await Promise.all([fetchAnswers(board), fetchTopics(board)]);
   const stats = computeStats(answers, topics);
   let plan = null;
   if (stats.attempts >= MIN_ATTEMPTS) {
-    plan = buildPlan(pickFocus(rankChapters(stats, topics, board), 4), board);
+    plan = buildPlan(pickFocus(rankChapters(stats, topics, board), 4), board, new Date(), scope);
   }
   return { snapshot: buildSnapshot(stats, plan, challenge, answers), stats };
 }

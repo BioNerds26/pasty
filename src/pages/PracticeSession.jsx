@@ -22,6 +22,7 @@ import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { EXAM_MINUTES, formatTime, paperShort, sessionLabel } from "../lib/practice";
 import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { useYear9Scope } from "../lib/useCorePapers";
 import { cx } from "../lib/utils";
 
 const CHIP_TONES = {
@@ -44,6 +45,8 @@ function Message({ children }) {
 export default function PracticeSession() {
   const [params] = useSearchParams();
   const { user, board, isPro, profile } = useAuth(); // board = the student's locked exam board
+  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
+  const scope = yearScope.active ? yearScope.allowed : null;
   const vertical = profile?.practice_layout === "vertical"; // all questions in one scrolling page
   const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const resume = params.get("resume") === "1"; // "Continue Practicing" from the dashboard
@@ -110,8 +113,10 @@ export default function PracticeSession() {
 
   // Load the questions for the chosen filters
   const paramKey = params.toString();
+  const scopeKey = scope ? "core" : "all";
   useEffect(() => {
     if (!board) return; // wait until the profile (and so the board) has loaded
+    if (yearScope.pending) return; // wait until we know whether Core mode applies
     let cancelled = false;
     setQuestions(null);
     setError(false);
@@ -167,7 +172,11 @@ export default function PracticeSession() {
           .limit(200);
         if (cancelled) return;
         if (error) return setError(true);
-        return setQuestions(data.map((b) => b.question).filter((q) => q && q.board === board));
+        return setQuestions(
+          data
+            .map((b) => b.question)
+            .filter((q) => q && q.board === board && (!scope || scope.includes(q.paper)))
+        );
       }
 
       // Questions whose latest attempt was not full marks
@@ -191,14 +200,18 @@ export default function PracticeSession() {
           .in("id", ids);
         if (cancelled) return;
         if (error) return setError(true);
-        return setQuestions(data);
+        return setQuestions(scope ? data.filter((q) => scope.includes(q.paper)) : data);
       }
+
+      // Year 9 Cambridge: a Paper 2, 4 or 6 link is not in the pool, so nothing is shown
+      if (scope && paper && !scope.includes(paper)) return setQuestions([]);
 
       let q = supabase
         .from("questions")
         .select("*, topic:topics(chapter_number, title)")
         .eq("is_published", true)
         .eq("board", board);
+      if (scope) q = q.in("paper", scope);
 
       if (mode === "past") {
         q = q.eq("paper", paper).eq("year", Number(year)).eq("session", sessionParam);
@@ -229,7 +242,7 @@ export default function PracticeSession() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramKey, board]);
+  }, [paramKey, board, yearScope.pending, scopeKey]);
 
   // Names of the chosen chapters, for the page title and the paywall
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { configFor, paperShort } from "./practice";
+import { configFor, paperShort, studentPapersFor } from "./practice";
 import { supabase } from "./supabase";
 
 // Manual weekly parent reports (admin). The numbers come from the admin_weekly_stats() SQL function
@@ -80,7 +80,7 @@ export function buildWeeklyReport(student, stat, topicById) {
 
   // One row for every paper of the student's board (papers with no questions show as empty)
   const byPaper = new Map((stat?.papers ?? []).map((p) => [p.paper, p]));
-  const papers = configFor(student.board).papers.map((p) => {
+  const papers = studentPapersFor(student.board).map((p) => {
     const row = byPaper.get(p.value);
     return {
       value: p.value,

@@ -31,8 +31,13 @@ export async function uploadQuestionImage(file, board) {
 /* ------------------------------ the form ------------------------------ */
 
 // Cambridge papers have a fixed type. Edexcel papers can be either, so the admin picks.
+// Paper 1 (Core) is multiple choice, Paper 3 (Core) is theory.
 export const fixedFormat = (paper) =>
-  paper === "paper_2" ? "mcq" : paper === "paper_4" || paper === "paper_6" ? "written" : null;
+  paper === "paper_2" || paper === "paper_1"
+    ? "mcq"
+    : paper === "paper_4" || paper === "paper_6" || paper === "paper_3"
+      ? "written"
+      : null;
 
 export function emptyForm(board = "cambridge_0610") {
   const paper = configFor(board).papers[0].value;

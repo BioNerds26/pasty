@@ -18,12 +18,23 @@ import { inputClass } from "../components/AuthLayout";
 import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
-import { configFor, EXAM_MINUTES, YEARS } from "../lib/practice";
+import {
+  configFor,
+  CORE_PAPER_OPTIONS,
+  EXAM_MINUTES,
+  scopeQuestionsByPaper,
+  studentPapersFor,
+  YEAR9_CORE_NOTE,
+  YEARS,
+} from "../lib/practice";
 import { SET_SIZES } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { useYear9Scope } from "../lib/useCorePapers";
 import { cx } from "../lib/utils";
 
 const PAPER_ICONS = {
+  paper_1: ListChecks,
+  paper_3: FileText,
   paper_2: ListChecks,
   paper_4: CalendarDays,
   paper_6: FlaskConical,
@@ -60,7 +71,11 @@ function Segmented({ options, value, onChange, label }) {
 }
 
 function Classified({ board, isPro, onStart, onLocked }) {
-  const papers = configFor(board).papers;
+  const { profile } = useAuth();
+  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
+  const scope = yearScope.active ? yearScope.allowed : null;
+  const scopeReady = !yearScope.pending;
+  const papers = scope ? CORE_PAPER_OPTIONS : studentPapersFor(board);
   const [topics, setTopics] = useState(null);
   const [failed, setFailed] = useState(false);
   const [paper, setPaper] = useState("");
@@ -112,9 +127,14 @@ function Classified({ board, isPro, onStart, onLocked }) {
   }
 
   // Live "N questions available" for the chosen chapters and paper
+  const scopeKey = scope ? "core" : "all";
   useEffect(() => {
     if (!idsKey) {
       setCount({ state: "idle", n: 0 });
+      return;
+    }
+    if (!scopeReady) {
+      setCount({ state: "loading", n: 0 }); // wait until we know whether Core mode applies
       return;
     }
     let cancelled = false;
@@ -125,7 +145,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
       .eq("board", board)
       .eq("is_published", true)
       .in("topic_id", idsKey.split(",").map(Number));
-    if (paper) q = q.eq("paper", paper);
+    q = scopeQuestionsByPaper(q, scope, paper);
     q.then(({ count: n, error }) => {
       if (cancelled) return;
       setCount(error ? { state: "error", n: 0 } : { state: "ok", n: n ?? 0 });
@@ -133,7 +153,9 @@ function Classified({ board, isPro, onStart, onLocked }) {
     return () => {
       cancelled = true;
     };
-  }, [board, idsKey, paper]);
+    // scope is a constant list, so scopeKey stands in for it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board, idsKey, paper, scopeKey, scopeReady]);
 
   function pickSize(value) {
     setSize(value);
@@ -172,7 +194,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-sm text-muted-foreground">Paper:</span>
-        {[{ value: "", short: "All papers" }, ...papers].map((p) => (
+        {[{ value: "", short: scope ? "All Core papers" : "All papers" }, ...papers].map((p) => (
           <button
             key={p.value}
             type="button"
@@ -404,8 +426,10 @@ function Classified({ board, isPro, onStart, onLocked }) {
   );
 }
 
-function PastPapers({ board, exam, onStart }) {
-  const { papers, sessions, hasVariants } = configFor(board);
+function PastPapers({ board, exam, onStart, scope = null }) {
+  const config = configFor(board);
+  const { sessions, hasVariants } = config;
+  const papers = scope ?? studentPapersFor(board); // Year 9 Core mode: Paper 1 and Paper 3 only
   const [paper, setPaper] = useState(papers[0].value);
   const [year, setYear] = useState(String(YEARS[0]));
   const [session, setSession] = useState("may_jun");
@@ -509,7 +533,9 @@ function PastPapers({ board, exam, onStart }) {
 
 export default function PracticeSetup() {
   const navigate = useNavigate();
-  const { board, isPro } = useAuth(); // the student's locked exam board, and whether they are Pro
+  const { board, isPro, profile } = useAuth(); // the student's locked exam board, and whether they are Pro
+  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
+  const scope = yearScope.active ? yearScope.allowed : null;
   const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const [mode, setMode] = useState("classified");
   const [styleChoice, setStyleChoice] = useState(null); // null = the default for the chosen mode
@@ -530,7 +556,7 @@ export default function PracticeSetup() {
     return <p className="py-24 text-center text-sm text-muted-foreground">Loading your syllabus…</p>;
   }
   const config = configFor(board);
-  const timedPapers = config.papers
+  const timedPapers = (scope ? CORE_PAPER_OPTIONS : studentPapersFor(board))
     .filter((p) => EXAM_MINUTES[p.value])
     .map((p) => `${p.short}: ${EXAM_MINUTES[p.value]} min`)
     .join(", ");
@@ -619,10 +645,21 @@ export default function PracticeSetup() {
         </div>
       )}
 
+      {scope && (
+        <p className="rounded-xl border border-border bg-accent/40 px-4 py-2.5 text-sm text-accent-foreground">
+          {YEAR9_CORE_NOTE}
+        </p>
+      )}
+
       {mode === "classified" ? (
         <Classified board={board} isPro={isPro} onStart={start} onLocked={setUpgradeReason} />
       ) : (
-        <PastPapers board={board} exam={style === "exam"} onStart={start} />
+        <PastPapers
+          board={board}
+          exam={style === "exam"}
+          onStart={start}
+          scope={scope ? CORE_PAPER_OPTIONS : null}
+        />
       )}
 
       <UpgradeModal

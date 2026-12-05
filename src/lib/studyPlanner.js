@@ -137,14 +137,17 @@ const PAPERS = {
   cambridge_0610: ["paper_4", "paper_2"],
   edexcel_4bi1: ["paper_1b", "paper_2b"],
 };
+// Year 9 Cambridge (Core mode): the same rotation, on the Core papers
+const CORE_PAPERS_ROTATION = ["paper_3", "paper_1"];
 
 const practiceLink = (unit, paper) =>
   unit?.topicId
     ? `/practice/session?mode=classified&topic=${unit.topicId}${paper ? `&paper=${paper}` : ""}`
     : "/practice";
 
-function sessionsFor({ phase, budget, learnUnit, finished, weak, dayNo, board, quizUnit }) {
-  const papers = PAPERS[board] ?? PAPERS.cambridge_0610;
+function sessionsFor({ phase, budget, learnUnit, finished, weak, dayNo, board, quizUnit, scope }) {
+  const coreOnly = Boolean(scope) && board === "cambridge_0610";
+  const papers = coreOnly ? CORE_PAPERS_ROTATION : PAPERS[board] ?? PAPERS.cambridge_0610;
   const paper = papers[dayNo % papers.length];
   const pick = (k) => (weak.length ? weak[(dayNo + k) % Math.min(weak.length, 5)] : null);
   const hasWeak = weak.some((w) => w.adjusted < WEAK && w.known);
@@ -252,7 +255,8 @@ function placeSessions(sessions, windows) {
 
 /* ------------------------------ the schedule ------------------------------ */
 
-export function buildSchedule(settings, units, stats, board, today = new Date(), horizon = 7) {
+// scope: the Core paper list for Year 9 Cambridge students (see useYear9Scope), or null.
+export function buildSchedule(settings, units, stats, board, today = new Date(), horizon = 7, scope = null) {
   const base = startOfDay(today);
   const accuracy = accuracyMap(stats);
   const count = units.length;
@@ -292,6 +296,7 @@ export function buildSchedule(settings, units, stats, board, today = new Date(),
       dayNo: i,
       board,
       quizUnit: quizPrepToday,
+      scope,
     });
 
     const total = plan.reduce((s, p) => s + p.share, 0) || 1;

@@ -1,3 +1,28 @@
+// Cambridge 0610 Core papers. They sit in the Cambridge list so admins can upload them, but
+// student pickers only show them to Year 9 Core students (see studentPapersFor and useYear9Scope).
+// The values are the questions.paper values: Paper 1 = Core multiple choice, Paper 3 = Core theory.
+export const CORE_PAPER_OPTIONS = [
+  {
+    value: "paper_1",
+    short: "Paper 1",
+    name: "Core MCQ",
+    blurb: "Core multiple choice. Pick A, B, C or D and get instant feedback.",
+    core: true,
+  },
+  {
+    value: "paper_3",
+    short: "Paper 3",
+    name: "Core Theory",
+    blurb: "Core theory. Write your answer, then check the mark scheme.",
+    core: true,
+  },
+];
+// Year 9 Cambridge students practise the Core papers only. profiles.school_year holds the
+// text "Year 9" (set on Signup and on the Profile page).
+export const CORE_PAPERS = CORE_PAPER_OPTIONS.map((p) => p.value);
+export const YEAR9_CORE_NOTE =
+  "منهج Year 9: متاح أسئلة الكور فقط (Paper 1 و Paper 3) · Year 9 Core Mode (Paper 1 & Paper 3 only)";
+
 // One entry per exam board. Everything board-specific lives here, so the rest of the
 // app just asks "what does this student's board look like?".
 export const BOARD_CONFIG = {
@@ -31,6 +56,7 @@ export const BOARD_CONFIG = {
         name: "Alternative to Practical",
         blurb: "Practical skills questions, marked by you.",
       },
+      ...CORE_PAPER_OPTIONS,
     ],
   },
   edexcel_4bi1: {
@@ -68,7 +94,30 @@ export const BOARDS = Object.values(BOARD_CONFIG);
 export const configFor = (board) => BOARD_CONFIG[board] ?? BOARD_CONFIG.cambridge_0610;
 export const boardLabel = (board) => BOARD_CONFIG[board]?.label ?? "";
 export const papersFor = (board) => configFor(board).papers;
+// The papers a student may pick outside Year 9 Core mode: everything except the Core papers.
+export const studentPapersFor = (board) => configFor(board).papers.filter((p) => !p.core);
 export const sessionsFor = (board) => configFor(board).sessions;
+
+// Is this student on the Year 9 Cambridge Core track? Admins are never restricted.
+export function isYear9CoreStudent(profile) {
+  if (!profile) return false;
+  if (profile.is_admin === true || profile.role === "admin") return false;
+  return profile.school_year === "Year 9" && profile.board === "cambridge_0610";
+}
+
+// The paper values a student may practise, or null when nothing is restricted.
+// Edexcel has no Core/Extended tiers, so Edexcel students are never restricted.
+export function allowedPapersForProfile(profile) {
+  return isYear9CoreStudent(profile) ? CORE_PAPERS : null;
+}
+
+// Narrows a Supabase query on public.questions to the allowed papers.
+// `paper` is the student's picker choice ("" means all allowed papers).
+export function scopeQuestionsByPaper(query, allowed, paper = "") {
+  if (!allowed) return paper ? query.eq("paper", paper) : query;
+  if (paper && allowed.includes(paper)) return query.eq("paper", paper);
+  return query.in("paper", allowed);
+}
 
 // Lookups that work for any board (used when showing a saved question)
 const ALL_PAPERS = BOARDS.flatMap((b) => b.papers);
@@ -81,6 +130,8 @@ export const EXAM_MINUTES = {
   paper_2: 45,
   paper_4: 75,
   paper_6: 60,
+  paper_1: 45, // Core multiple choice
+  paper_3: 75, // Core theory
 };
 
 // Newest first

@@ -10,6 +10,7 @@ import { useParentInvite } from "../lib/parentInvite";
 import { normalizeOptions } from "../lib/practice";
 import { MAX_FETCH, shuffled } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { useYear9Scope } from "../lib/useCorePapers";
 import { useStudentStats } from "../lib/useStudentStats";
 import { cx } from "../lib/utils";
 
@@ -64,6 +65,8 @@ export default function WelcomeChallenge() {
   const navigate = useNavigate();
   const { openInvite } = useParentInvite();
   const stats = useStudentStats();
+  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
+  const scope = yearScope.active ? yearScope.allowed : null;
 
   const [phase, setPhase] = useState("loading"); // loading | error | run | results
   const [attempt, setAttempt] = useState(0);
@@ -95,7 +98,7 @@ export default function WelcomeChallenge() {
   // Decide once what to show, when everything needed is known
   useEffect(() => {
     if (decided.current) return;
-    if (!user || !profile || !board || !guestSettled || stats.loading) return;
+    if (!user || !profile || !board || !guestSettled || stats.loading || yearScope.pending) return;
     if (stats.error || !stats.data) {
       setPhase("error");
       return;
@@ -123,7 +126,7 @@ export default function WelcomeChallenge() {
         .limit(MAX_FETCH);
       if (!mounted.current) return;
       if (error) return setPhase("error");
-      const playable = (data ?? []).filter(isPlayable);
+      const playable = (data ?? []).filter(isPlayable).filter((q) => !scope || scope.includes(q.paper));
       if (playable.length === 0) {
         // Nothing to ask yet: do NOT mark the challenge complete
         navigate("/dashboard", { replace: true, state: { notice: "The challenge questions are still being added. We'll offer it again soon. · أسئلة التحدي لسه بتتضاف." } });
@@ -136,7 +139,7 @@ export default function WelcomeChallenge() {
       setPhase("run");
     })().catch(() => mounted.current && setPhase("error"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, profile?.id, board, guestSettled, stats.loading, stats.error, attempt]);
+  }, [user, profile?.id, board, guestSettled, stats.loading, stats.error, attempt, yearScope.pending, scope?.length]);
 
   const answeredCount = Object.keys(picked).length;
   const total = questions.length;
