@@ -429,7 +429,7 @@ export default function Signup() {
           </div>
         </Field>
 
-        <Field label="Referral Code (كود الدعوة، اختياري)" id="referral" hint="Optional. If a friend invited you, type their code.">
+        <Field label="Referral Code (سيبه فاضي لو مش معاك كود دعوة)" id="referral" hint="Optional. If a friend invited you, type their code.">
           <input
             id="referral"
             type="text"
