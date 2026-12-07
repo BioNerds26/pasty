@@ -8,7 +8,14 @@ import EmptyState from "../components/EmptyState";
 import VideoModal from "../components/VideoModal";
 import { chapterLabel, fetchTopics } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
-import { paperShort, sessionLabel, studentPapersFor } from "../lib/practice";
+import {
+  CORE_PAPER_OPTIONS,
+  cambridgeTrack,
+  paperShort,
+  sessionLabel,
+  studentPapersFor,
+  visiblePapers,
+} from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 
@@ -18,7 +25,7 @@ function sourceOf(q) {
 }
 
 export default function Bookmarks() {
-  const { user, board } = useAuth();
+  const { user, board, profile } = useAuth();
   const [rows, setRows] = useState(null);
   const [topics, setTopics] = useState([]);
   const [error, setError] = useState(false);
@@ -60,9 +67,10 @@ export default function Bookmarks() {
     return topics.filter((t) => ids.has(t.id));
   }, [rows, topics]);
 
+  const allowed = visiblePapers(profile, board, paper); // null = no restriction, [] = nothing
   const filtered = (rows ?? []).filter(
     (b) =>
-      (!paper || b.question.paper === paper) &&
+      (!allowed || allowed.includes(b.question.paper)) &&
       (!topicId || String(b.question.topic_id) === topicId)
   );
 
@@ -119,7 +127,10 @@ export default function Bookmarks() {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex flex-wrap gap-2">
-              {[{ value: "", short: "All papers" }, ...studentPapersFor(board)].map((p) => (
+              {[
+                { value: "", short: cambridgeTrack(profile, board) === "core9" ? "All Core papers" : "All papers" },
+                ...(cambridgeTrack(profile, board) === "core9" ? CORE_PAPER_OPTIONS : studentPapersFor(board)),
+              ].map((p) => (
                 <button
                   key={p.value}
                   type="button"

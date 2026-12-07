@@ -11,8 +11,13 @@ import Segmented from "../components/Segmented";
 import VideoModal from "../components/VideoModal";
 import { chapterLabel, fetchTopics, latestMissedIds, resultOf } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
-import { CORE_PAPER_OPTIONS, paperShort, studentPapersFor } from "../lib/practice";
-import { useYear9Scope } from "../lib/useCorePapers";
+import {
+  cambridgeTrack,
+  CORE_PAPER_OPTIONS,
+  paperShort,
+  studentPapersFor,
+  visiblePapers,
+} from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { useStudentStats } from "../lib/useStudentStats";
 import { cx } from "../lib/utils";
@@ -20,7 +25,8 @@ import { cx } from "../lib/utils";
 const QUESTION_FIELDS =
   "id, board, paper, format, topic_id, stem, stem_image_urls, options, correct_option, mark_scheme, mark_scheme_points, mark_scheme_image_urls, max_marks, year, session, variant, question_number, sub_label, video_url, topic:topics(chapter_number, title)";
 
-function MistakesTab({ board, answers, topics, topicById, onPlayVideo, scope = null }) {
+function MistakesTab({ profile, board, answers, topics, topicById, onPlayVideo }) {
+  const core = cambridgeTrack(profile, board) === "core9"; // Year 9: the Core-only paper list
   const [questions, setQuestions] = useState(null);
   const [error, setError] = useState(false);
   const [paper, setPaper] = useState("");
@@ -65,10 +71,10 @@ function MistakesTab({ board, answers, topics, topicById, onPlayVideo, scope = n
     return topics.filter((t) => ids.has(t.id));
   }, [questions, topics]);
 
+  const allowed = visiblePapers(profile, board, paper); // null = no restriction, [] = nothing
   const filtered = (questions ?? []).filter(
     (q) =>
-      (!scope || scope.includes(q.paper)) &&
-      (!paper || q.paper === paper) &&
+      (!allowed || allowed.includes(q.paper)) &&
       (!topicId || String(q.topic_id) === topicId)
   );
 
@@ -110,7 +116,7 @@ function MistakesTab({ board, answers, topics, topicById, onPlayVideo, scope = n
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2">
-          {[{ value: "", short: scope ? "All Core papers" : "All papers" }, ...(scope ? CORE_PAPER_OPTIONS : studentPapersFor(board))].map((p) => (
+          {[{ value: "", short: core ? "All Core papers" : "All papers" }, ...(core ? CORE_PAPER_OPTIONS : studentPapersFor(board))].map((p) => (
             <button
               key={p.value}
               type="button"
@@ -161,7 +167,8 @@ function MistakesTab({ board, answers, topics, topicById, onPlayVideo, scope = n
   );
 }
 
-function BookmarksTab({ userId, board, topics, topicById, onPlayVideo, scope = null }) {
+function BookmarksTab({ userId, profile, board, topics, topicById, onPlayVideo }) {
+  const core = cambridgeTrack(profile, board) === "core9"; // Year 9: the Core-only paper list
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(false);
   const [paper, setPaper] = useState("");
@@ -193,10 +200,10 @@ function BookmarksTab({ userId, board, topics, topicById, onPlayVideo, scope = n
     return topics.filter((t) => ids.has(t.id));
   }, [rows, topics]);
 
+  const allowed = visiblePapers(profile, board, paper); // null = no restriction, [] = nothing
   const filtered = (rows ?? []).filter(
     (b) =>
-      (!scope || scope.includes(b.question.paper)) &&
-      (!paper || b.question.paper === paper) &&
+      (!allowed || allowed.includes(b.question.paper)) &&
       (!topicId || String(b.question.topic_id) === topicId)
   );
 
@@ -249,7 +256,7 @@ function BookmarksTab({ userId, board, topics, topicById, onPlayVideo, scope = n
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2">
-          {[{ value: "", short: scope ? "All Core papers" : "All papers" }, ...(scope ? CORE_PAPER_OPTIONS : studentPapersFor(board))].map((p) => (
+          {[{ value: "", short: core ? "All Core papers" : "All papers" }, ...(core ? CORE_PAPER_OPTIONS : studentPapersFor(board))].map((p) => (
             <button
               key={p.value}
               type="button"
@@ -437,8 +444,6 @@ function HistoryTab({ board, topicById }) {
 
 export default function Revision() {
   const { user, board, profile } = useAuth();
-  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
-  const scope = yearScope.active ? yearScope.allowed : null;
   const { loading, error, data } = useStudentStats();
   const [searchParams, setSearchParams] = useSearchParams();
   const [videoFor, setVideoFor] = useState(null);
@@ -504,7 +509,7 @@ export default function Revision() {
           topics={topics}
           topicById={topicById}
           onPlayVideo={setVideoFor}
-          scope={scope}
+          profile={profile}
         />
       )}
 
@@ -515,7 +520,7 @@ export default function Revision() {
           topics={topics}
           topicById={topicById}
           onPlayVideo={setVideoFor}
-          scope={scope}
+          profile={profile}
         />
       )}
 

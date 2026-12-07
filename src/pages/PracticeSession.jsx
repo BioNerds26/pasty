@@ -19,7 +19,15 @@ import { latestMissedIds } from "../lib/analytics";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
-import { EXAM_MINUTES, formatTime, paperShort, sessionLabel } from "../lib/practice";
+import {
+  applyPaperFilter,
+  cambridgeTrack,
+  EXAM_MINUTES,
+  formatTime,
+  paperShort,
+  sessionLabel,
+  visiblePapers,
+} from "../lib/practice";
 import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
 import { useYear9Scope } from "../lib/useCorePapers";
@@ -46,7 +54,6 @@ export default function PracticeSession() {
   const [params] = useSearchParams();
   const { user, board, isPro, profile } = useAuth(); // board = the student's locked exam board
   const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
-  const scope = yearScope.active ? yearScope.allowed : null;
   const vertical = profile?.practice_layout === "vertical"; // all questions in one scrolling page
   const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const resume = params.get("resume") === "1"; // "Continue Practicing" from the dashboard
@@ -113,7 +120,8 @@ export default function PracticeSession() {
 
   // Load the questions for the chosen filters
   const paramKey = params.toString();
-  const scopeKey = scope ? "core" : "all";
+  const trackKey = cambridgeTrack(profile, board); // core9 / year10 / other: changes the pool
+  const everyVisible = visiblePapers(profile, board, ""); // all paper values this student may see
   useEffect(() => {
     if (!board) return; // wait until the profile (and so the board) has loaded
     if (yearScope.pending) return; // wait until we know whether Core mode applies
@@ -175,7 +183,7 @@ export default function PracticeSession() {
         return setQuestions(
           data
             .map((b) => b.question)
-            .filter((q) => q && q.board === board && (!scope || scope.includes(q.paper)))
+            .filter((q) => q && q.board === board && (!everyVisible || everyVisible.includes(q.paper)))
         );
       }
 
@@ -200,18 +208,20 @@ export default function PracticeSession() {
           .in("id", ids);
         if (cancelled) return;
         if (error) return setError(true);
-        return setQuestions(scope ? data.filter((q) => scope.includes(q.paper)) : data);
+        return setQuestions(everyVisible ? data.filter((q) => everyVisible.includes(q.paper)) : data);
       }
 
-      // Year 9 Cambridge: a Paper 2, 4 or 6 link is not in the pool, so nothing is shown
-      if (scope && paper && !scope.includes(paper)) return setQuestions([]);
+      // Which paper values this student may see for this link (null = no restriction, [] = none)
+      const values = visiblePapers(profile, board, paper);
+      if (values && values.length === 0) return setQuestions([]);
+      // A past paper is one real paper, so only that paper is fetched (never Paper 1 mixed into Paper 2)
+      if (mode === "past" && values && !values.includes(paper)) return setQuestions([]);
 
       let q = supabase
         .from("questions")
         .select("*, topic:topics(chapter_number, title)")
         .eq("is_published", true)
         .eq("board", board);
-      if (scope) q = q.in("paper", scope);
 
       if (mode === "past") {
         q = q.eq("paper", paper).eq("year", Number(year)).eq("session", sessionParam);
@@ -223,7 +233,7 @@ export default function PracticeSession() {
       } else {
         if (topicIds.length === 0) return setQuestions([]);
         q = q.in("topic_id", topicIds);
-        if (paper) q = q.eq("paper", paper);
+        q = applyPaperFilter(q, values); // a group (e.g. Paper 1 + 2) is one filter, so no question repeats
         q = q
           .order("topic_id", { ascending: true })
           .order("year", { ascending: false })
@@ -242,7 +252,7 @@ export default function PracticeSession() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramKey, board, yearScope.pending, scopeKey]);
+  }, [paramKey, board, yearScope.pending, trackKey]);
 
   // Names of the chosen chapters, for the page title and the paywall
   useEffect(() => {

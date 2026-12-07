@@ -21,9 +21,10 @@ import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import {
   configFor,
   CORE_PAPER_OPTIONS,
+  applyPaperFilter,
   EXAM_MINUTES,
-  scopeQuestionsByPaper,
   studentPapersFor,
+  visiblePapers,
   YEAR9_CORE_NOTE,
   YEARS,
 } from "../lib/practice";
@@ -74,7 +75,6 @@ function Classified({ board, isPro, onStart, onLocked }) {
   const { profile } = useAuth();
   const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
   const scope = yearScope.active ? yearScope.allowed : null;
-  const scopeReady = !yearScope.pending;
   const papers = scope ? CORE_PAPER_OPTIONS : studentPapersFor(board);
   const [topics, setTopics] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -127,14 +127,15 @@ function Classified({ board, isPro, onStart, onLocked }) {
   }
 
   // Live "N questions available" for the chosen chapters and paper
-  const scopeKey = scope ? "core" : "all";
+  const values = visiblePapers(profile, board, paper); // which paper values this student may count
+  const valuesKey = values ? values.join(",") : "all";
   useEffect(() => {
     if (!idsKey) {
       setCount({ state: "idle", n: 0 });
       return;
     }
-    if (!scopeReady) {
-      setCount({ state: "loading", n: 0 }); // wait until we know whether Core mode applies
+    if (values && values.length === 0) {
+      setCount({ state: "ok", n: 0 }); // nothing visible for this choice
       return;
     }
     let cancelled = false;
@@ -145,7 +146,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
       .eq("board", board)
       .eq("is_published", true)
       .in("topic_id", idsKey.split(",").map(Number));
-    q = scopeQuestionsByPaper(q, scope, paper);
+    q = applyPaperFilter(q, values);
     q.then(({ count: n, error }) => {
       if (cancelled) return;
       setCount(error ? { state: "error", n: 0 } : { state: "ok", n: n ?? 0 });
@@ -153,9 +154,9 @@ function Classified({ board, isPro, onStart, onLocked }) {
     return () => {
       cancelled = true;
     };
-    // scope is a constant list, so scopeKey stands in for it
+    // values is derived from profile, board and paper, so valuesKey stands in for it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board, idsKey, paper, scopeKey, scopeReady]);
+  }, [board, idsKey, paper, valuesKey]);
 
   function pickSize(value) {
     setSize(value);
