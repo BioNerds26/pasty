@@ -111,12 +111,45 @@ export function allowedPapersForProfile(profile) {
   return isYear9CoreStudent(profile) ? CORE_PAPERS : null;
 }
 
-// Narrows a Supabase query on public.questions to the allowed papers.
-// `paper` is the student's picker choice ("" means all allowed papers).
-export function scopeQuestionsByPaper(query, allowed, paper = "") {
-  if (!allowed) return paper ? query.eq("paper", paper) : query;
-  if (paper && allowed.includes(paper)) return query.eq("paper", paper);
-  return query.in("paper", allowed);
+// Year 10 Cambridge: a picker choice shows the Core paper and the Extended paper together.
+// Each question is one row in public.questions, so a group is a filter, not a copy: no question
+// is fetched twice, and no question is shown twice.
+export const YEAR10_GROUPS = {
+  paper_2: ["paper_1", "paper_2"], // Multiple choice: Core + Extended
+  paper_4: ["paper_3", "paper_4"], // Theory: Core + Extended
+};
+
+// Which Cambridge track a student is on: "core9" (Year 9), "year10", or "other".
+// Admins follow the Year 10 rules, which show everything.
+export function cambridgeTrack(profile, board) {
+  if (board !== "cambridge_0610" || !profile) return "other";
+  if (isYear9CoreStudent(profile)) return "core9";
+  if (profile.is_admin === true || profile.role === "admin") return "year10";
+  return profile.school_year === "Year 10" ? "year10" : "other";
+}
+
+// The questions.paper values a student may see for a picker choice ("" = all of that student's papers).
+//   null  -> no restriction (Edexcel, or a choice with no rule)
+//   []    -> nothing to show for this choice (e.g. a Year 9 student asking for Paper 2)
+//   [...] -> show only questions whose paper is in the list
+export function visiblePapers(profile, board, choice = "") {
+  const track = cambridgeTrack(profile, board);
+  if (track === "core9") {
+    if (!choice) return CORE_PAPERS;
+    return CORE_PAPERS.includes(choice) ? [choice] : [];
+  }
+  if (board !== "cambridge_0610") return choice ? [choice] : null;
+  if (track === "year10") {
+    if (!choice) return ["paper_1", "paper_2", "paper_3", "paper_4", "paper_6"];
+    return YEAR10_GROUPS[choice] ?? [choice];
+  }
+  return choice ? [choice] : ["paper_2", "paper_4", "paper_6"];
+}
+
+// Adds the paper filter to a Supabase query on public.questions. `values` comes from visiblePapers.
+// Callers handle the [] case themselves, because an empty `in` list is not a useful query.
+export function applyPaperFilter(query, values) {
+  return values ? query.in("paper", values) : query;
 }
 
 // Lookups that work for any board (used when showing a saved question)
