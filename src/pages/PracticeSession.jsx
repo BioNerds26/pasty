@@ -66,7 +66,7 @@ export default function PracticeSession() {
   const shuffle = params.get("shuffle") === "1";
   const limit = limitFromParam(params.get("limit"));
   const paper = params.get("paper");
-  cconst yearRange = params.get("years") || params.get("yearRange") || "recent";
+ const yearRange = params.get("years") || params.get("yearRange") || "recent";
   const year = params.get("year");
   const sessionParam = params.get("session");
   const variant = params.get("variant");
