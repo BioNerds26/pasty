@@ -7,13 +7,11 @@ import { configFor } from "../../lib/practice";
 import { supabase } from "../../lib/supabase";
 import { cx } from "../../lib/utils";
 
-const PAGE = 1000; // Supabase returns at most this many rows per request
+const PAGE = 1000;
 const MAX_PAGES = 50;
 
-// How many published questions each topic has (all of them, and the multiple-choice ones guests can practise).
-// Reads only topic_id and format, in pages, so a big question bank is still counted correctly.
 async function fetchCounts() {
-  const counts = new Map(); // topic_id -> { published, mcq }
+  const counts = new Map(); // topic_id -> { published, mcq, theory }
   for (let page = 0; page < MAX_PAGES; page++) {
     const { data, error } = await supabase
       .from("questions")
@@ -23,9 +21,10 @@ async function fetchCounts() {
       .range(page * PAGE, page * PAGE + PAGE - 1);
     if (error) throw error;
     for (const row of data) {
-      const c = counts.get(row.topic_id) ?? { published: 0, mcq: 0 };
+      const c = counts.get(row.topic_id) ?? { published: 0, mcq: 0, theory: 0 };
       c.published += 1;
       if (row.format === "mcq") c.mcq += 1;
+      else c.theory += 1;
       counts.set(row.topic_id, c);
     }
     if (data.length < PAGE) break;
@@ -46,7 +45,6 @@ async function fetchAll() {
   return { topics: topics.data, counts };
 }
 
-// A round on/off switch (same look as the switch on the practice setup page)
 function Switch({ checked, onChange, disabled, label }) {
   return (
     <button
@@ -71,10 +69,9 @@ function Switch({ checked, onChange, disabled, label }) {
   );
 }
 
-// Admin tab: choose which topics are free. Free topics are open to every registered student and to guests.
 export default function FreeTopics() {
   const [state, setState] = useState({ status: "loading", topics: [], counts: new Map(), message: "" });
-  const [pending, setPending] = useState(() => new Set()); // topic ids whose switch is being saved
+  const [pending, setPending] = useState(() => new Set());
   const { toast, show, dismiss } = useToast();
 
   const load = useCallback(() => {
@@ -110,7 +107,7 @@ export default function FreeTopics() {
         topics: s.topics.map((t) => (t.id === topic.id ? { ...t, is_free_topic: value } : t)),
       }));
 
-    setFlag(next); // show the change straight away
+    setFlag(next);
     setPending((p) => new Set(p).add(topic.id));
 
     const { error } = await supabase.rpc("admin_set_topic_free", { p_topic: topic.id, p_free: next });
@@ -121,7 +118,7 @@ export default function FreeTopics() {
       return copy;
     });
     if (error) {
-      setFlag(!next); // put it back: the database did not accept the change
+      setFlag(!next);
       show(
         /admins only/i.test(error.message)
           ? "Only admins can change free topics."
@@ -144,8 +141,8 @@ export default function FreeTopics() {
       <div className="flex gap-3 rounded-xl border border-border/60 bg-card p-4 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0 text-primary" />
         <p>
-          Free topics are open to every registered student and to guests. To open only some questions of a locked
-          topic, tick 'Free question' on those questions instead.
+          Free topics are open to every registered student and to guests (both MCQ and Theory). To open only some
+          questions of a locked topic, tick 'Free question' on those questions instead.
         </p>
       </div>
 
@@ -186,7 +183,7 @@ export default function FreeTopics() {
 
               <Card className="divide-y divide-border/60 p-0">
                 {topics.map((t) => {
-                  const c = state.counts.get(t.id) ?? { published: 0, mcq: 0 };
+                  const c = state.counts.get(t.id) ?? { published: 0, mcq: 0, theory: 0 };
                   const busy = pending.has(t.id);
                   return (
                     <div key={t.id} className="flex items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5">
@@ -208,11 +205,12 @@ export default function FreeTopics() {
                           )}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          {c.published} published {c.published === 1 ? "question" : "questions"} · {c.mcq} multiple-choice
+                          {c.published} published {c.published === 1 ? "question" : "questions"} · {c.mcq} MCQ ·{" "}
+                          {c.theory} Theory
                         </p>
-                        {t.is_free_topic && c.mcq === 0 && (
+                        {t.is_free_topic && c.published === 0 && (
                           <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                            No multiple-choice questions yet, so guests will see "Free questions are being added".
+                            No published questions yet, so guests will see "Free questions are being added".
                           </p>
                         )}
                       </div>
