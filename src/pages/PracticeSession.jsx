@@ -21,6 +21,7 @@ import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import {
   applyPaperFilter,
+  applyYearRangeFilter,
   cambridgeTrack,
   EXAM_MINUTES,
   formatTime,
@@ -65,6 +66,7 @@ export default function PracticeSession() {
   const shuffle = params.get("shuffle") === "1";
   const limit = limitFromParam(params.get("limit"));
   const paper = params.get("paper");
+  cconst yearRange = params.get("years") || params.get("yearRange") || "recent";
   const year = params.get("year");
   const sessionParam = params.get("session");
   const variant = params.get("variant");
@@ -234,6 +236,7 @@ export default function PracticeSession() {
         if (topicIds.length === 0) return setQuestions([]);
         q = q.in("topic_id", topicIds);
         q = applyPaperFilter(q, values); // a group (e.g. Paper 1 + 2) is one filter, so no question repeats
+        q = applyYearRangeFilter(q, yearRange);
         q = q
           .order("topic_id", { ascending: true })
           .order("year", { ascending: false })

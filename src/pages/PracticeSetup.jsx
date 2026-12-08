@@ -19,13 +19,15 @@ import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import {
+  applyPaperFilter,
+  applyYearRangeFilter,
   configFor,
   CORE_PAPER_OPTIONS,
-  applyPaperFilter,
   EXAM_MINUTES,
   studentPapersFor,
   visiblePapers,
   YEAR9_CORE_NOTE,
+  YEAR_RANGE_OPTIONS,
   YEARS,
 } from "../lib/practice";
 import { SET_SIZES } from "../lib/questionSet";
@@ -79,6 +81,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
   const [topics, setTopics] = useState(null);
   const [failed, setFailed] = useState(false);
   const [paper, setPaper] = useState("");
+  const [yearRange, setYearRange] = useState("recent"); // "recent" = 2023-2026 | "all" = 2015-2026
   const [selected, setSelected] = useState(() => new Set()); // chosen chapter ids
   const [shuffle, setShuffle] = useState(false);
   const [size, setSize] = useState("all");
@@ -126,7 +129,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
     applySelection(next);
   }
 
-  // Live "N questions available" for the chosen chapters and paper
+  // Live "N questions available" for the chosen chapters, paper, and year range
   const values = visiblePapers(profile, board, paper); // which paper values this student may count
   const valuesKey = values ? values.join(",") : "all";
   useEffect(() => {
@@ -147,6 +150,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
       .eq("is_published", true)
       .in("topic_id", idsKey.split(",").map(Number));
     q = applyPaperFilter(q, values);
+    q = applyYearRangeFilter(q, yearRange);
     q.then(({ count: n, error }) => {
       if (cancelled) return;
       setCount(error ? { state: "error", n: 0 } : { state: "ok", n: n ?? 0 });
@@ -156,7 +160,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
     };
     // values is derived from profile, board and paper, so valuesKey stands in for it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board, idsKey, paper, valuesKey]);
+  }, [board, idsKey, paper, valuesKey, yearRange]);
 
   function pickSize(value) {
     setSize(value);
@@ -193,23 +197,45 @@ function Classified({ board, isPro, onStart, onLocked }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-sm text-muted-foreground">Paper:</span>
-        {[{ value: "", short: scope ? "All Core papers" : "All papers" }, ...papers].map((p) => (
-          <button
-            key={p.value}
-            type="button"
-            onClick={() => setPaper(p.value)}
-            className={cx(
-              "min-h-10 rounded-full border px-4 py-1.5 text-sm font-medium transition",
-              paper === p.value
-                ? "border-primary bg-accent text-accent-foreground"
-                : "border-border bg-card text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {p.short}
-          </button>
-        ))}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-sm text-muted-foreground">Paper:</span>
+          {[{ value: "", short: scope ? "All Core papers" : "All papers" }, ...papers].map((p) => (
+            <button
+              key={p.value}
+              type="button"
+              onClick={() => setPaper(p.value)}
+              className={cx(
+                "min-h-10 rounded-full border px-4 py-1.5 text-sm font-medium transition",
+                paper === p.value
+                  ? "border-primary bg-accent text-accent-foreground"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {p.short}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-sm text-muted-foreground">Years:</span>
+          {YEAR_RANGE_OPTIONS.map((yr) => (
+            <button
+              key={yr.value}
+              type="button"
+              dir="auto"
+              onClick={() => setYearRange(yr.value)}
+              className={cx(
+                "min-h-10 rounded-full border px-4 py-1.5 text-sm font-medium transition",
+                yearRange === yr.value
+                  ? "border-primary bg-accent text-accent-foreground"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {yr.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {failed ? (
@@ -398,6 +424,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
                   topics: ids.join(","),
                   shuffle: shuffle ? 1 : 0,
                   limit: size,
+                  years: yearRange,
                   ...(paper ? { paper } : {}),
                 })
               }
