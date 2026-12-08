@@ -11,10 +11,6 @@ import { MAX_FETCH, shuffled } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 
-// Free practice for a visitor with no account (/try?board=cambridge_0610 or edexcel_4bi1).
-// The database only lets guests read published questions of FREE topics, so everything fetched here is free content.
-// Progress is kept on the device (src/lib/guest.js) and copied to the account when the visitor registers.
-
 const primaryButton =
   "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90";
 const quietButton =
@@ -24,14 +20,17 @@ const noop = () => {};
 
 const isBoard = (value) => typeof value === "string" && Object.prototype.hasOwnProperty.call(BOARD_CONFIG, value);
 
-// A question that can be shown without breaking: has options, and the correct one is among them
+// Supports both MCQ and Theory questions
 function isPlayable(q) {
-  const options = normalizeOptions(q.options);
   const hasBody = Boolean(q.stem?.trim()) || (Array.isArray(q.stem_image_urls) && q.stem_image_urls.length > 0);
-  return hasBody && options.length >= 2 && options.some((o) => o.key === q.correct_option);
+  if (!hasBody) return false;
+  if (q.format === "mcq") {
+    const options = normalizeOptions(q.options);
+    return options.length >= 2 && options.some((o) => o.key === q.correct_option);
+  }
+  return true;
 }
 
-// Up to GUEST_SET_SIZE different questions in random order, preferring ones the visitor has not seen yet
 function pickSet(pool, seen = new Set()) {
   const fresh = shuffled(pool.filter((q) => !seen.has(q.id)));
   const old = shuffled(pool.filter((q) => seen.has(q.id)));
@@ -66,7 +65,6 @@ function Header({ board, children }) {
   );
 }
 
-// A friendly full-page message with its own buttons (used for "no questions yet" and "could not load")
 function Notice({ icon: Icon, title, children, actions }) {
   return (
     <div className="mx-auto max-w-md rounded-2xl border border-border/60 bg-card p-6 text-center sm:p-8">
@@ -80,7 +78,6 @@ function Notice({ icon: Icon, title, children, actions }) {
   );
 }
 
-// Only shown if someone opens /try with no board in the link and nothing saved
 function BoardPicker() {
   return (
     <div className="mx-auto max-w-md rounded-2xl border border-border/60 bg-card p-6 text-center sm:p-8">
@@ -103,11 +100,11 @@ function BoardPicker() {
 }
 
 function GuestSession({ board }) {
-  const [status, setStatus] = useState("loading"); // loading | error | empty | ready
-  const [attempt, setAttempt] = useState(0); // bumped by "Try again"
-  const [pool, setPool] = useState([]); // every free multiple-choice question of this board
-  const [session, setSession] = useState(null); // { startedAt, questionIds, answers, earlier }
-  const [drafts, setDrafts] = useState({}); // question id -> what QuestionCard needs to show it answered
+  const [status, setStatus] = useState("loading");
+  const [attempt, setAttempt] = useState(0);
+  const [pool, setPool] = useState([]);
+  const [session, setSession] = useState(null);
+  const [drafts, setDrafts] = useState({});
   const [index, setIndex] = useState(0);
   const [showResults, setShowResults] = useState(false);
   const [wide, setWide] = useState(false);
@@ -117,7 +114,6 @@ function GuestSession({ board }) {
     []
   );
 
-  // Load the free questions, then resume the saved set or start a new one
   useEffect(() => {
     let cancelled = false;
     setStatus("loading");
@@ -128,7 +124,6 @@ function GuestSession({ board }) {
           .from("questions")
           .select("*, topic:topics(chapter_number, title)")
           .eq("board", board)
-          .eq("format", "mcq")
           .eq("is_published", true)
           .limit(MAX_FETCH);
         if (cancelled) return;
@@ -138,7 +133,6 @@ function GuestSession({ board }) {
         if (playable.length === 0) return setStatus("empty");
         const known = new Set(playable.map((q) => q.id));
 
-        // Same board saved earlier on this device: carry on where they stopped (questions that are gone drop out)
         const saved = readGuest();
         let next = null;
         if (saved && saved.board === board) {
@@ -176,11 +170,9 @@ function GuestSession({ board }) {
     };
   }, [board, attempt]);
 
-  // Keep the progress on the device after every change (resume after a reload)
   useEffect(() => {
     if (status !== "ready" || !session) return;
     if (session.answers.length === 0 && session.earlier.length === 0) {
-      // Opened the other board by mistake: do not wipe answers saved for the first board until this one has an answer
       const old = readGuest();
       if (old && old.board !== board && old.answers.length + old.earlier.length > 0) return;
     }
@@ -197,7 +189,7 @@ function GuestSession({ board }) {
   const record = useCallback((questionId, selected) => {
     setSession((prev) => {
       if (!prev || prev.answers.some((a) => a.questionId === questionId)) return prev;
-      return { ...prev, answers: [...prev.answers, { questionId, selected, at: Date.now() }] };
+      return { ...prev, answers: [...prev.answers, { questionId, selected: selected || "done", at: Date.now() }] };
     });
   }, []);
 
@@ -211,19 +203,16 @@ function GuestSession({ board }) {
       startedAt: Date.now(),
       questionIds: pickSet(pool, used),
       answers: [],
-      earlier: [...session.earlier, ...session.answers], // keep the first set's answers so they are still saved at signup
+      earlier: [...session.earlier, ...session.answers],
     });
     setDrafts({});
     setIndex(0);
     setShowResults(false);
   }
 
-  // Back to the top whenever the question or the screen changes
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [index, showResults, status]);
-
-  /* ---------------- screens ---------------- */
 
   if (status === "loading") {
     return (
@@ -286,11 +275,12 @@ function GuestSession({ board }) {
 
   const total = questions.length;
 
-  // ---- results ----
   if (showResults) {
     const marks = questions.map((q) => {
       const a = answerOf.get(q.id);
-      return a ? (a.selected === q.correct_option ? "correct" : "wrong") : "skipped";
+      if (!a) return "skipped";
+      if (q.format !== "mcq") return a.selected === "correct" ? "correct" : a.selected === "wrong" ? "wrong" : "correct";
+      return a.selected === q.correct_option ? "correct" : "wrong";
     });
     const correct = marks.filter((m) => m === "correct").length;
     const wrong = marks.filter((m) => m === "wrong").length;
@@ -351,7 +341,6 @@ function GuestSession({ board }) {
     );
   }
 
-  // ---- solving ----
   const question = questions[Math.min(index, total - 1)];
   const isLast = index >= total - 1;
   const answeredThis = answerOf.has(question.id);
@@ -396,7 +385,7 @@ function GuestSession({ board }) {
           onDraft={(patch) => patchDraft(question.id, patch)}
           bookmarked={false}
           onToggleBookmark={noop}
-          onAnswered={(id, _result, selected) => record(id, selected)}
+          onAnswered={(id, result, selected) => record(id, selected || result)}
           isLast={isLast}
           onWide={setWide}
           onNext={noop}
@@ -412,7 +401,11 @@ function GuestSession({ board }) {
               {isLast ? "See my results" : "Next question"} <ArrowRight className="size-4" />
             </button>
           ) : (
-            <p className="text-sm text-muted-foreground">Choose an answer to continue.</p>
+            <p className="text-sm text-muted-foreground">
+              {question.format === "mcq"
+                ? "Choose an answer to continue."
+                : "Write your answer and check the mark scheme to continue."}
+            </p>
           )}
         </div>
       </div>
@@ -427,7 +420,6 @@ export default function GuestPractice() {
   const board = useMemo(() => (isBoard(paramBoard) ? paramBoard : readGuest()?.board ?? null), [paramBoard]);
 
   if (loading) return <QuestionSkeleton />;
-  // Already have an account: use the normal practice area
   if (user) return <Navigate to="/practice" replace />;
   if (!board) return <BoardPicker />;
   return <GuestSession key={board} board={board} />;
