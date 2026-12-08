@@ -17,11 +17,17 @@ export const CORE_PAPER_OPTIONS = [
     core: true,
   },
 ];
+
 // Year 9 Cambridge students practise the Core papers only. profiles.school_year holds the
 // text "Year 9" (set on Signup and on the Profile page).
 export const CORE_PAPERS = CORE_PAPER_OPTIONS.map((p) => p.value);
 export const YEAR9_CORE_NOTE =
   "منهج Year 9: متاح أسئلة الكور فقط (Paper 1 و Paper 3) · Year 9 Core Mode (Paper 1 & Paper 3 only)";
+
+export const YEAR_RANGE_OPTIONS = [
+  { value: "recent", label: "أحدث 4 سنين (2023–2026)" },
+  { value: "all", label: "كل السنين (2015–2026)" },
+];
 
 // One entry per exam board. Everything board-specific lives here, so the rest of the
 // app just asks "what does this student's board look like?".
@@ -102,7 +108,8 @@ export const sessionsFor = (board) => configFor(board).sessions;
 export function isYear9CoreStudent(profile) {
   if (!profile) return false;
   if (profile.is_admin === true || profile.role === "admin") return false;
-  return profile.school_year === "Year 9" && profile.board === "cambridge_0610";
+  const yr = String(profile.school_year ?? "").trim().toLowerCase();
+  return (yr === "year 9" || yr === "grade 9") && profile.board === "cambridge_0610";
 }
 
 // The paper values a student may practise, or null when nothing is restricted.
@@ -150,6 +157,30 @@ export function visiblePapers(profile, board, choice = "") {
 // Callers handle the [] case themselves, because an empty `in` list is not a useful query.
 export function applyPaperFilter(query, values) {
   return values ? query.in("paper", values) : query;
+}
+
+// Filters classified questions to recent 4 years (2023-2026) or all archive years (2015-2026).
+// Checks both numeric `year >= 2023` and `source_code` year tags (e.g. _s23_, _m24_, _w25_, _s26_)
+// so archived rows work even if `year` was left null on import.
+const RECENT_YEAR_OR = [
+  "year.gte.2023",
+  "source_code.ilike.%_s23_%",
+  "source_code.ilike.%_m23_%",
+  "source_code.ilike.%_w23_%",
+  "source_code.ilike.%_s24_%",
+  "source_code.ilike.%_m24_%",
+  "source_code.ilike.%_w24_%",
+  "source_code.ilike.%_s25_%",
+  "source_code.ilike.%_m25_%",
+  "source_code.ilike.%_w25_%",
+  "source_code.ilike.%_s26_%",
+  "source_code.ilike.%_m26_%",
+  "source_code.ilike.%_w26_%",
+].join(",");
+
+export function applyYearRangeFilter(query, yearRange = "recent") {
+  if (yearRange === "all") return query;
+  return query.or(RECENT_YEAR_OR);
 }
 
 // Lookups that work for any board (used when showing a saved question)
