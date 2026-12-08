@@ -160,10 +160,11 @@ export function applyPaperFilter(query, values) {
 }
 
 // Filters classified questions to recent 4 years (2023-2026) or all archive years (2015-2026).
-// Checks both numeric `year >= 2023` and `source_code` year tags (e.g. _s23_, _m24_, _w25_, _s26_)
-// so archived rows work even if `year` was left null on import.
+// Keeps undated PMT topical questions (`year.is.null`) visible in both ranges, and checks both
+// numeric `year >= 2023` and `source_code` year tags (e.g. _s23_, _m24_, _w25_, _s26_).
 const RECENT_YEAR_OR = [
   "year.gte.2023",
+  "year.is.null",
   "source_code.ilike.%_s23_%",
   "source_code.ilike.%_m23_%",
   "source_code.ilike.%_w23_%",
