@@ -31,6 +31,7 @@ import {
 } from "../lib/practice";
 import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { gradeTickTable, hasAnyTick } from "../lib/tickTable";
 import { useYear9Scope } from "../lib/useCorePapers";
 import { cx } from "../lib/utils";
 
@@ -41,7 +42,7 @@ const CHIP_TONES = {
   answered: "border-primary bg-accent text-accent-foreground",
 };
 
-const ignoreWide = () => {}; // vertical layout: each question widens itself, the page does not
+const ignoreWide = () => {};
 
 function Message({ children }) {
   return (
@@ -53,46 +54,42 @@ function Message({ children }) {
 
 export default function PracticeSession() {
   const [params] = useSearchParams();
-  const { user, board, isPro, profile } = useAuth(); // board = the student's locked exam board
-  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
-  const vertical = profile?.practice_layout === "vertical"; // all questions in one scrolling page
-  const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
-  const resume = params.get("resume") === "1"; // "Continue Practicing" from the dashboard
+  const { user, board, isPro, profile } = useAuth();
+  const yearScope = useYear9Scope(profile);
+  const vertical = profile?.practice_layout === "vertical";
+  const freeTopics = useFreeTopics(board);
+  const resume = params.get("resume") === "1";
 
   const mode = params.get("mode") || "classified";
-  // One or more chapters: ?topics=1,5 (or the older ?topic=5)
   const topicKey = parseTopicIds(params).join(",");
   const topicIds = useMemo(() => (topicKey ? topicKey.split(",").map(Number) : []), [topicKey]);
   const shuffle = params.get("shuffle") === "1";
   const limit = limitFromParam(params.get("limit"));
   const paper = params.get("paper");
- const yearRange = params.get("years") || params.get("yearRange") || "recent";
+  const yearRange = params.get("years") || params.get("yearRange") || "recent";
   const year = params.get("year");
   const sessionParam = params.get("session");
   const variant = params.get("variant");
 
-  // Tutor mode: instant feedback. Exam mode: nothing is revealed until "Submit Paper".
-  // Past papers default to exam mode, everything else to tutor mode.
   const styleParam = params.get("style");
   const style =
     styleParam === "exam" || styleParam === "tutor" ? styleParam : mode === "past" ? "exam" : "tutor";
   const exam = style === "exam";
   const minutes = mode === "past" ? EXAM_MINUTES[paper] ?? null : null;
-  const duration = minutes ? minutes * 60 : null; // seconds; null = stopwatch instead of countdown
+  const duration = minutes ? minutes * 60 : null;
 
   const [questions, setQuestions] = useState(null);
   const [error, setError] = useState(false);
   const [index, setIndex] = useState(0);
-  const [results, setResults] = useState({}); // question id -> correct | partial | wrong
+  const [results, setResults] = useState({});
   const [bookmarks, setBookmarks] = useState(() => new Set());
   const [finished, setFinished] = useState(false);
-  const [chapters, setChapters] = useState(null); // the chosen chapters: [{ title, chapter_number }]
+  const [chapters, setChapters] = useState(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const [wide, setWide] = useState(false); // the side video is open: use the full page width
-  const [resumeTitle, setResumeTitle] = useState(null); // title of a resumed session
+  const [wide, setWide] = useState(false);
+  const [resumeTitle, setResumeTitle] = useState(null);
   const [resumeMissing, setResumeMissing] = useState(false);
 
-  // Answers live here (not inside each question) so they survive moving between questions
   const [drafts, setDrafts] = useState({});
   const draftsRef = useRef({});
   draftsRef.current = drafts;
@@ -101,16 +98,15 @@ export default function PracticeSession() {
     []
   );
 
-  // Exam mode state
-  const [submitted, setSubmitted] = useState(false); // paper handed in
+  const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [usedSeconds, setUsedSeconds] = useState(0);
   const [examElapsed, setExamElapsed] = useState(0);
   const [examError, setExamError] = useState("");
   const startRef = useRef(null);
-  const navRef = useRef(null); // the row of question-number pills
-  // Keep the current question's pill in view (scrolls only the pill row, never the page)
+  const navRef = useRef(null);
+
   useEffect(() => {
     const row = navRef.current;
     const el = row?.querySelector('[aria-current="true"]');
@@ -118,15 +114,14 @@ export default function PracticeSession() {
     const left = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft - (row.clientWidth - el.offsetWidth) / 2;
     row.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
   }, [index]);
-  const endedRef = useRef(false); // the student finished this session: never save it as "unfinished" again
+  const endedRef = useRef(false);
 
-  // Load the questions for the chosen filters
   const paramKey = params.toString();
-  const trackKey = cambridgeTrack(profile, board); // core9 / year10 / other: changes the pool
-  const everyVisible = visiblePapers(profile, board, ""); // all paper values this student may see
+  const trackKey = cambridgeTrack(profile, board);
+  const everyVisible = visiblePapers(profile, board, "");
   useEffect(() => {
-    if (!board) return; // wait until the profile (and so the board) has loaded
-    if (yearScope.pending) return; // wait until we know whether Core mode applies
+    if (!board) return;
+    if (yearScope.pending) return;
     let cancelled = false;
     setQuestions(null);
     setError(false);
@@ -144,7 +139,6 @@ export default function PracticeSession() {
     startRef.current = null;
 
     async function load() {
-      // Pick up where the student left off: the same questions, position and answers
       if (resume) {
         const saved = readActiveSession(user?.id, board);
         if (!saved) {
@@ -159,7 +153,7 @@ export default function PracticeSession() {
         if (cancelled) return;
         if (error) return setError(true);
         const byId = new Map(data.map((q) => [q.id, q]));
-        const ordered = saved.questionIds.map((id) => byId.get(id)).filter(Boolean); // deleted questions drop out
+        const ordered = saved.questionIds.map((id) => byId.get(id)).filter(Boolean);
         if (ordered.length === 0) {
           clearActiveSession(user?.id);
           setResumeMissing(true);
@@ -189,7 +183,6 @@ export default function PracticeSession() {
         );
       }
 
-      // Questions whose latest attempt was not full marks
       if (mode === "wrong") {
         const { data: attempts, error: attemptsError } = await supabase
           .from("user_answers")
@@ -199,7 +192,6 @@ export default function PracticeSession() {
         if (cancelled) return;
         if (attemptsError) return setError(true);
 
-        // Only this student's board, newest attempt per question, anything short of full marks
         const ids = latestMissedIds(attempts.filter((a) => a.question?.board === board)).slice(0, 200);
         if (ids.length === 0) return setQuestions([]);
 
@@ -213,10 +205,8 @@ export default function PracticeSession() {
         return setQuestions(everyVisible ? data.filter((q) => everyVisible.includes(q.paper)) : data);
       }
 
-      // Which paper values this student may see for this link (null = no restriction, [] = none)
       const values = visiblePapers(profile, board, paper);
       if (values && values.length === 0) return setQuestions([]);
-      // A past paper is one real paper, so only that paper is fetched (never Paper 1 mixed into Paper 2)
       if (mode === "past" && values && !values.includes(paper)) return setQuestions([]);
 
       let q = supabase
@@ -235,7 +225,7 @@ export default function PracticeSession() {
       } else {
         if (topicIds.length === 0) return setQuestions([]);
         q = q.in("topic_id", topicIds);
-        q = applyPaperFilter(q, values); // a group (e.g. Paper 1 + 2) is one filter, so no question repeats
+        q = applyPaperFilter(q, values);
         q = applyYearRangeFilter(q, yearRange);
         q = q
           .order("topic_id", { ascending: true })
@@ -243,7 +233,6 @@ export default function PracticeSession() {
           .order("question_number", { ascending: true });
       }
 
-      // Classified sets are mixed and cut to size here, after loading every match
       const classified = mode === "classified";
       const { data, error } = await q.limit(classified ? MAX_FETCH : 200);
       if (cancelled) return;
@@ -257,7 +246,6 @@ export default function PracticeSession() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramKey, board, yearScope.pending, trackKey]);
 
-  // Names of the chosen chapters, for the page title and the paywall
   useEffect(() => {
     if (mode !== "classified" || topicIds.length === 0 || !board) return;
     let cancelled = false;
@@ -282,7 +270,6 @@ export default function PracticeSession() {
   const topicSubtitle =
     chapters && chapters.length > 1 ? `Chapters ${chapters.map((c) => c.chapter_number).join(", ")}` : "";
 
-  // Which questions this student has bookmarked
   const userId = user?.id;
   useEffect(() => {
     if (!userId) return;
@@ -292,7 +279,6 @@ export default function PracticeSession() {
       .then(({ data }) => setBookmarks(new Set((data ?? []).map((b) => b.question_id))));
   }, [userId]);
 
-  // Jump to the top whenever the question changes (one question per page) or the session ends
   useEffect(() => {
     if (!vertical) window.scrollTo({ top: 0 });
   }, [index, vertical]);
@@ -300,12 +286,11 @@ export default function PracticeSession() {
     window.scrollTo({ top: 0 });
   }, [finished, submitted]);
 
-  // Vertical layout: bring a question into view
   const scrollToQuestion = useCallback((i) => {
     setIndex(i);
     document.getElementById(`question-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
-  // ...and after resuming, return to where the student was
+
   const resumedAt = useRef(null);
   useEffect(() => {
     if (resumeTitle !== null && vertical && questions?.length) resumedAt.current = index;
@@ -317,7 +302,6 @@ export default function PracticeSession() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeTitle, questions]);
 
-  // ---------- Exam mode: clock, auto-submit, hand in ----------
   const examRunning = exam && !submitted && Boolean(questions?.length);
 
   useEffect(() => {
@@ -330,7 +314,6 @@ export default function PracticeSession() {
     return () => clearInterval(t);
   }, [examRunning]);
 
-  // Ask before the page is closed or refreshed in the middle of an exam
   useEffect(() => {
     if (!examRunning) return;
     const warn = (e) => {
@@ -365,30 +348,40 @@ export default function PracticeSession() {
           marking_status: "auto_marked",
           time_spent_seconds: perQuestion,
         });
+      } else if (q.format === "tick_table" && hasAnyTick(d?.tickTableSelected)) {
+        const graded = gradeTickTable(q, d.tickTableSelected);
+        nextResults[q.id] = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+        rows.push({
+          user_id: userId,
+          question_id: q.id,
+          answer_text: JSON.stringify(d.tickTableSelected),
+          is_correct: graded.isCorrect,
+          marks_awarded: graded.score,
+          marking_status: "auto_marked",
+          time_spent_seconds: perQuestion,
+        });
       }
     }
 
     setUsedSeconds(used);
     setResults(nextResults);
     setIndex(0);
-    setSubmitted(true); // reveals everything
+    setSubmitted(true);
     setSubmitting(false);
 
-    // Written answers are saved when the student self-marks them in the review
     if (rows.length) {
       const { data, error } = await supabase
         .from("user_answers")
         .insert(rows)
         .select("id, question_id");
       if (error) {
-        setExamError("Your multiple-choice answers couldn't be saved. Check your connection.");
+        setExamError("Your auto-marked answers couldn't be saved. Check your connection.");
       } else {
         data.forEach((row) => patchDraft(row.question_id, { answerId: row.id }));
       }
     }
   }
 
-  // Time ran out: hand the paper in automatically
   const remaining = duration ? Math.max(0, duration - examElapsed) : null;
   useEffect(() => {
     if (examRunning && duration && examElapsed >= duration) submitPaper();
@@ -403,12 +396,12 @@ export default function PracticeSession() {
       else next.add(questionId);
       return next;
     };
-    setBookmarks(flip); // update instantly
+    setBookmarks(flip);
 
     const { error } = has
       ? await supabase.from("bookmarks").delete().eq("user_id", userId).eq("question_id", questionId)
       : await supabase.from("bookmarks").insert({ user_id: userId, question_id: questionId });
-    if (error) setBookmarks(flip); // put it back if saving failed
+    if (error) setBookmarks(flip);
   }
 
   const title = resumeTitle
@@ -421,8 +414,6 @@ export default function PracticeSession() {
           ? `${paperShort(paper)} · ${sessionLabel(sessionParam)} ${year}${variant ? ` · Variant ${variant}` : ""}`
           : topicTitle || "Classified practice";
 
-  // Keep the unfinished session so the dashboard can offer "Continue Practicing".
-  // Exam mode is not saved (the clock cannot be paused). A finished or fully answered session is cleared.
   useEffect(() => {
     if (!userId || exam || !board || !questions?.length) return;
     const answered = Object.keys(results).length;
@@ -430,7 +421,7 @@ export default function PracticeSession() {
       endedRef.current = true;
       return clearActiveSession(userId);
     }
-    if (endedRef.current || answered === 0) return; // nothing worth resuming
+    if (endedRef.current || answered === 0) return;
     const firstOpen = questions.findIndex((q) => !results[q.id]);
     saveActiveSession(userId, {
       sessionTitle: title,
@@ -477,7 +468,7 @@ export default function PracticeSession() {
       </>
     );
   }
-  // Free plan: only the trial chapter. Past papers need Pro.
+
   const locked =
     !isPro &&
     (mode === "past" ||
@@ -545,7 +536,6 @@ export default function PracticeSession() {
     );
   }
 
-  // End-of-session summary
   if (finished) {
     const counts = { correct: 0, partial: 0, wrong: 0 };
     Object.values(results).forEach((r) => (counts[r] += 1));
@@ -601,13 +591,14 @@ export default function PracticeSession() {
 
   const isAnswered = (q) => {
     const d = drafts[q.id];
-    return q.format === "mcq" ? Boolean(d?.selected) : Boolean(d?.text?.trim());
+    if (q.format === "mcq") return Boolean(d?.selected);
+    if (q.format === "tick_table") return hasAnyTick(d?.tickTableSelected);
+    return Boolean(d?.text?.trim());
   };
   const answeredCount =
     exam && !submitted ? questions.filter(isAnswered).length : Object.keys(results).length;
   const unanswered = questions.length - questions.filter(isAnswered).length;
 
-  // Score for the review screen. Written answers count once the student has marked them.
   let score = 0;
   let maxScore = 0;
   let waitingToMark = 0;
@@ -617,6 +608,10 @@ export default function PracticeSession() {
       const d = drafts[q.id];
       if (q.format === "mcq") {
         if (d?.selected && d.selected === q.correct_option) score += q.max_marks;
+      } else if (q.format === "tick_table") {
+        if (hasAnyTick(d?.tickTableSelected)) {
+          score += gradeTickTable(q, d.tickTableSelected).score;
+        }
       } else if (d?.selfMarks != null) {
         score += d.selfMarks;
       } else {
@@ -635,14 +630,16 @@ export default function PracticeSession() {
   const navPrimary = cx(navBase, "bg-primary text-primary-foreground hover:opacity-90");
   const navOutline = cx(navBase, "border border-border/60 bg-transparent hover:bg-muted");
 
-  // One blue button at a time: the paper timer bar owns it during an exam, and "Confirm Score" owns it
-  // while a written answer is waiting to be confirmed. "Next" is the quiet outline button in those cases.
   const d = drafts[question.id] ?? {};
   const confirming =
-    !exam && question.format !== "mcq" && pointsOf(question).length > 0 && Boolean(d.revealed) && d.selfMarks == null;
+    !exam &&
+    question.format !== "mcq" &&
+    question.format !== "tick_table" &&
+    pointsOf(question).length > 0 &&
+    Boolean(d.revealed) &&
+    d.selfMarks == null;
   const navButton = exam && !submitted ? navOutline : confirming ? navOutline : navPrimary;
   const narrow = "mx-auto w-full max-w-3xl";
-  // Vertical layout: every question is in one page, and each one widens itself when its video opens
   const column = vertical
     ? "w-full"
     : cx("mx-auto w-full transition-[max-width] duration-300 motion-reduce:transition-none", wide ? "max-w-7xl" : "max-w-3xl");
@@ -665,7 +662,6 @@ export default function PracticeSession() {
     <>
       <div className={vertical ? narrow : column}>{header}</div>
 
-      {/* Exam mode: sticky timer bar */}
       {exam && !submitted && (
         <div className="sticky top-16 z-30 -mx-4 mb-5 border-b border-border/60 bg-background/90 px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex items-center justify-between gap-3">
@@ -715,7 +711,6 @@ export default function PracticeSession() {
       )}
 
       <div className={column}>
-      {/* Exam mode: score and corrections after handing in */}
       {review && (
         <div className={cx("mb-6 rounded-2xl border border-border/60 bg-card p-6 shadow-none", vertical && narrow)}>
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -750,7 +745,6 @@ export default function PracticeSession() {
         </div>
       )}
 
-      {/* progress + question navigator */}
       <div className={cx("mb-5 space-y-3", vertical && narrow)}>
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
@@ -764,7 +758,6 @@ export default function PracticeSession() {
             style={{ width: `${(answeredCount / questions.length) * 100}%` }}
           />
         </div>
-        {/* px/py give the ring on the current pill room (overflow clips it otherwise); min-w-0 lets the row shrink to the screen */}
         <div ref={navRef} className="flex w-full min-w-0 max-w-full gap-1.5 overflow-x-auto px-1.5 py-1.5">
           {questions.map((q, i) => (
             <button
@@ -859,7 +852,6 @@ export default function PracticeSession() {
               </button>
             )}
           </div>
-
         </>
       )}
 
