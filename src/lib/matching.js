@@ -1,39 +1,3 @@
-function buildHybridCorrectMap(entries) {
-  const obj = {};
-  for (const [lIdx, rIdx] of entries) {
-    obj[String(lIdx)] = rIdx;
-  }
-
-  Object.defineProperties(obj, {
-    get: {
-      value(k) {
-        return Object.prototype.hasOwnProperty.call(this, String(k))
-          ? this[String(k)]
-          : undefined;
-      },
-    },
-    has: {
-      value(k) {
-        return Object.prototype.hasOwnProperty.call(this, String(k));
-      },
-    },
-    size: {
-      get() {
-        return Object.keys(this).length;
-      },
-    },
-    [Symbol.iterator]: {
-      *value() {
-        for (const k of Object.keys(this)) {
-          yield [Number(k), this[k]];
-        }
-      },
-    },
-  });
-
-  return obj;
-}
-
 export function normalizeMatchingOptions(rawOptions) {
   let parsed = rawOptions;
   if (typeof rawOptions === "string") {
@@ -57,7 +21,11 @@ export function normalizeMatchingOptions(rawOptions) {
   const rightHeader =
     typeof parsed?.rightHeader === "string" ? parsed.rightHeader.trim() : "";
 
-  const validEntries = [];
+  const oneLinePerLeft =
+    parsed?.oneLinePerLeft === undefined ? true : Boolean(parsed.oneLinePerLeft);
+  const oneLinePerRight = Boolean(parsed?.oneLinePerRight);
+
+  const pairMap = new Map();
   const rawCorrect = parsed?.correct ?? parsed?.matches ?? parsed?.pairs;
 
   if (Array.isArray(rawCorrect)) {
@@ -71,7 +39,7 @@ export function normalizeMatchingOptions(rawOptions) {
           rIdx >= 0 &&
           rIdx < right.length
         ) {
-          validEntries.push([idx, rIdx]);
+          pairMap.set(`${idx}:${rIdx}`, [idx, rIdx]);
         }
       } else if (item && typeof item === "object") {
         const lIdx = Number(item.left ?? item.from ?? item[0]);
@@ -84,70 +52,87 @@ export function normalizeMatchingOptions(rawOptions) {
           rIdx >= 0 &&
           rIdx < right.length
         ) {
-          validEntries.push([lIdx, rIdx]);
+          pairMap.set(`${lIdx}:${rIdx}`, [lIdx, rIdx]);
         }
       }
     });
   } else if (rawCorrect && typeof rawCorrect === "object") {
-    const iterable =
+    const entries =
       rawCorrect instanceof Map
         ? Array.from(rawCorrect.entries())
         : Object.entries(rawCorrect);
 
-    for (const [k, v] of iterable) {
+    for (const [k, v] of entries) {
       if (v === "" || v == null) continue;
       const lIdx = Number(k);
-      const rIdx = Number(v);
-      if (
-        Number.isInteger(lIdx) &&
-        lIdx >= 0 &&
-        lIdx < left.length &&
-        Number.isInteger(rIdx) &&
-        rIdx >= 0 &&
-        rIdx < right.length
-      ) {
-        validEntries.push([lIdx, rIdx]);
+      if (!Number.isInteger(lIdx) || lIdx < 0 || lIdx >= left.length) continue;
+
+      if (Array.isArray(v)) {
+        for (const sub of v) {
+          const rIdx = Number(sub);
+          if (Number.isInteger(rIdx) && rIdx >= 0 && rIdx < right.length) {
+            pairMap.set(`${lIdx}:${rIdx}`, [lIdx, rIdx]);
+          }
+        }
+      } else {
+        const rIdx = Number(v);
+        if (Number.isInteger(rIdx) && rIdx >= 0 && rIdx < right.length) {
+          pairMap.set(`${lIdx}:${rIdx}`, [lIdx, rIdx]);
+        }
       }
     }
   }
+
+  const correctPairs = Array.from(pairMap.values()).sort(
+    (a, b) => a[0] - b[0] || a[1] - b[1]
+  );
+
+  // Plain object for admin.js (Object.entries(parsedMatching.correct))
+  const correct = {};
+  for (const [lIdx, rIdx] of correctPairs) {
+    correct[String(lIdx)] = rIdx;
+  }
+
+  const maxLinks =
+    typeof parsed?.maxLinks === "number" && parsed.maxLinks > 0
+      ? parsed.maxLinks
+      : correctPairs.length > 0
+        ? correctPairs.length
+        : null;
 
   return {
     leftHeader,
     rightHeader,
     left,
     right,
-    correct: buildHybridCorrectMap(validEntries),
+    oneLinePerLeft,
+    oneLinePerRight,
+    maxLinks,
+    correctPairs,
+    correct,
   };
 }
 
-export function normalizePairs(selection) {
-  if (!selection) return [];
-  const pairs = [];
+export function normalizePairs(rawSelection, leftLen = Infinity, rightLen = Infinity) {
+  if (!rawSelection) return [];
+  const rawList = [];
 
-  if (Array.isArray(selection)) {
-    for (const item of selection) {
+  if (Array.isArray(rawSelection)) {
+    for (const item of rawSelection) {
       if (Array.isArray(item) && item.length >= 2) {
-        const lIdx = Number(item[0]);
-        const rIdx = Number(item[1]);
-        if (Number.isInteger(lIdx) && Number.isInteger(rIdx)) {
-          pairs.push([lIdx, rIdx]);
-        }
+        rawList.push([Number(item[0]), Number(item[1])]);
       } else if (item && typeof item === "object") {
-        const lIdx = Number(item.left ?? item.from);
-        const rIdx = Number(item.right ?? item.to);
-        if (Number.isInteger(lIdx) && Number.isInteger(rIdx)) {
-          pairs.push([lIdx, rIdx]);
-        }
+        rawList.push([
+          Number(item.left ?? item.from),
+          Number(item.right ?? item.to),
+        ]);
       }
     }
-    return pairs;
-  }
-
-  if (typeof selection === "object") {
+  } else if (typeof rawSelection === "object") {
     const entries =
-      selection instanceof Map
-        ? Array.from(selection.entries())
-        : Object.entries(selection);
+      rawSelection instanceof Map
+        ? Array.from(rawSelection.entries())
+        : Object.entries(rawSelection);
 
     for (const [k, v] of entries) {
       if (v === "" || v == null) continue;
@@ -155,42 +140,55 @@ export function normalizePairs(selection) {
       if (!Number.isInteger(lIdx)) continue;
       if (Array.isArray(v)) {
         for (const sub of v) {
-          const rIdx = Number(sub);
-          if (Number.isInteger(rIdx)) pairs.push([lIdx, rIdx]);
+          rawList.push([lIdx, Number(sub)]);
         }
       } else {
-        const rIdx = Number(v);
-        if (Number.isInteger(rIdx)) pairs.push([lIdx, rIdx]);
+        rawList.push([lIdx, Number(v)]);
       }
     }
   }
 
-  return pairs;
+  const seen = new Set();
+  const clean = [];
+  for (const [l, r] of rawList) {
+    if (
+      !Number.isInteger(l) ||
+      !Number.isInteger(r) ||
+      l < 0 ||
+      r < 0 ||
+      l >= leftLen ||
+      r >= rightLen
+    ) {
+      continue;
+    }
+    const key = `${l}:${r}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push([l, r]);
+  }
+
+  return clean;
 }
 
-export function hasAnyMatch(selection) {
+export function hasAnyLink(selection) {
   return normalizePairs(selection).length > 0;
 }
 
-export const hasAnyLink = hasAnyMatch;
+export const hasAnyMatch = hasAnyLink;
 
-export function gradeMatching(question, rawSelection = {}) {
-  const { correct } = normalizeMatchingOptions(question?.options);
+export function gradeMatching(question, rawSelection = []) {
+  const { left, right, correctPairs } = normalizeMatchingOptions(question?.options);
   const maxMarks = Number(question?.max_marks) || 1;
-  const expectedKeys = Object.keys(correct);
-  const totalExpected = expectedKeys.length;
+  const totalExpected = correctPairs.length;
 
-  const pickedPairs = normalizePairs(rawSelection);
-  const seen = new Set();
+  const targetSet = new Set(correctPairs.map(([l, r]) => `${l}:${r}`));
+  const pickedPairs = normalizePairs(rawSelection, left.length, right.length);
+
   let truePositives = 0;
   let falsePositives = 0;
 
   for (const [lIdx, rIdx] of pickedPairs) {
-    const pairKey = `${lIdx}->${rIdx}`;
-    if (seen.has(pairKey)) continue;
-    seen.add(pairKey);
-
-    if (correct.has(lIdx) && correct[String(lIdx)] === rIdx) {
+    if (targetSet.has(`${lIdx}:${rIdx}`)) {
       truePositives += 1;
     } else {
       falsePositives += 1;
