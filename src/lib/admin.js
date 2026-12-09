@@ -238,12 +238,3 @@ export function nextQuestionForm(f) {
     maxMarks: f.format === "mcq" ? "1" : "",
   };
 }
-```[cite: 8]
-
----
-
-### كده كل ملفات الواجهة والأدمن جاهزة:
-- **جديد:** `src/lib/tickTable.js` و `src/components/TickTableQuestion.jsx`
-- **معدل بالكامل:** `src/components/QuestionCard.jsx` و `src/pages/PracticeSession.jsx` و `src/components/admin/QuestionForm.jsx` و `src/lib/admin.js`[cite: 3, 4, 5, 8]
-
-جرّب تشغّل الموقع وتضيف أو تختبر سؤال `tick_table`، ولو ظهرلك أي خطأ في الكونسول أو الشاشة ابعتهولي فورًا.
