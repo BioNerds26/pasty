@@ -18,12 +18,14 @@ import { pointsOf } from "../lib/markScheme";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
+import { gradeTickTable } from "../lib/tickTable";
 import { cx } from "../lib/utils";
 import AiGraderBox from "./AiGraderBox";
 import AssistantHelp from "./AssistantHelp";
 import Collapse from "./Collapse";
 import KeywordText from "./KeywordText";
 import ReportModal from "./ReportModal";
+import TickTableQuestion from "./TickTableQuestion";
 import VideoPanel from "./VideoPanel";
 
 const OPTION_STYLES = {
@@ -101,12 +103,16 @@ export default function QuestionCard({
   guest = false,
 }) {
   const isMcq = question.format === "mcq";
+  const isTickTable = question.format === "tick_table";
   const options = normalizeOptions(question.options);
   const exam = mode === "exam";
   const review = mode === "review";
   const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   const selected = draft.selected ?? null;
+  const tickTableSelected = draft.tickTableSelected ?? {};
+  const tickTableSubmitted = review || Boolean(draft.tickTableSubmitted);
+
   const answerText = draft.text ?? "";
   const selfMarks = draft.selfMarks ?? null;
   const revealed = review || Boolean(draft.revealed);
@@ -123,10 +129,10 @@ export default function QuestionCard({
   const [videoOpen, setVideoOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
 
-  const answered = review || (isMcq ? selected !== null : revealed);
   const canWatch = !exam;
   const showVideo = videoOpen && canWatch;
-  const submitted = review || (isMcq ? selected !== null : selfMarks !== null);
+  const submitted =
+    review || (isMcq ? selected !== null : isTickTable ? tickTableSubmitted : selfMarks !== null);
 
   const startedAt = useRef(draft.startedAt ?? Date.now());
   useEffect(() => {
@@ -150,7 +156,7 @@ export default function QuestionCard({
   }
 
   async function saveAnswer(fields) {
-    if (guest) return true; // Guests don't write to Supabase
+    if (guest) return true;
     setSaving(true);
     setSaveError("");
     const { data, error } = await supabase
@@ -188,6 +194,21 @@ export default function QuestionCard({
       selected_option: key,
       is_correct: isCorrect,
       marks_awarded: isCorrect ? question.max_marks : 0,
+      marking_status: "auto_marked",
+    });
+  }
+
+  async function submitTickTable(finalSelection) {
+    if (exam || review || tickTableSubmitted) return;
+    const graded = gradeTickTable(question, finalSelection);
+    onDraft({ tickTableSelected: finalSelection, tickTableSubmitted: true });
+    const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+    onAnswered(question.id, resultStatus, graded);
+    if (guest) return;
+    await saveAnswer({
+      answer_text: JSON.stringify(finalSelection),
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
       marking_status: "auto_marked",
     });
   }
@@ -272,7 +293,6 @@ export default function QuestionCard({
 
   return (
     <div className={cx("grid gap-6", wide ? "lg:grid-cols-[minmax(0,1fr)_480px]" : "mx-auto max-w-3xl")}>
-      {/* ---------- Question + answer ---------- */}
       <div className="min-w-0 space-y-6">
         <section className="rounded-2xl border border-border/60 bg-card p-6 shadow-none sm:p-8">
           <div className="flex items-start justify-between gap-3">
@@ -416,6 +436,16 @@ export default function QuestionCard({
                 </div>
               )}
             </>
+          ) : isTickTable ? (
+            <TickTableQuestion
+              question={question}
+              selection={tickTableSelected}
+              onChangeSelection={(nextSel) => onDraft({ tickTableSelected: nextSel })}
+              submitted={tickTableSubmitted}
+              exam={exam}
+              onSubmit={submitTickTable}
+              saving={saving}
+            />
           ) : (
             <div className="mt-6 space-y-4">
               <div className="space-y-1.5">
@@ -609,7 +639,6 @@ export default function QuestionCard({
         )}
       </div>
 
-      {/* ---------- Side video (wide screens) ---------- */}
       {wide && (
         <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
           <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
