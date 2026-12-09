@@ -120,19 +120,27 @@ export function normalizeMatchingOptions(rawOptions) {
   };
 }
 
-function extractSelectionPairs(selection) {
+export function normalizePairs(selection) {
   if (!selection) return [];
   const pairs = [];
 
   if (Array.isArray(selection)) {
     for (const item of selection) {
       if (Array.isArray(item) && item.length >= 2) {
-        pairs.push([Number(item[0]), Number(item[1])]);
+        const lIdx = Number(item[0]);
+        const rIdx = Number(item[1]);
+        if (Number.isInteger(lIdx) && Number.isInteger(rIdx)) {
+          pairs.push([lIdx, rIdx]);
+        }
       } else if (item && typeof item === "object") {
-        pairs.push([Number(item.left ?? item.from), Number(item.right ?? item.to)]);
+        const lIdx = Number(item.left ?? item.from);
+        const rIdx = Number(item.right ?? item.to);
+        if (Number.isInteger(lIdx) && Number.isInteger(rIdx)) {
+          pairs.push([lIdx, rIdx]);
+        }
       }
     }
-    return pairs.filter(([l, r]) => Number.isInteger(l) && Number.isInteger(r));
+    return pairs;
   }
 
   if (typeof selection === "object") {
@@ -161,7 +169,7 @@ function extractSelectionPairs(selection) {
 }
 
 export function hasAnyMatch(selection) {
-  return extractSelectionPairs(selection).length > 0;
+  return normalizePairs(selection).length > 0;
 }
 
 export const hasAnyLink = hasAnyMatch;
@@ -172,7 +180,7 @@ export function gradeMatching(question, rawSelection = {}) {
   const expectedKeys = Object.keys(correct);
   const totalExpected = expectedKeys.length;
 
-  const pickedPairs = extractSelectionPairs(rawSelection);
+  const pickedPairs = normalizePairs(rawSelection);
   const seen = new Set();
   let truePositives = 0;
   let falsePositives = 0;
