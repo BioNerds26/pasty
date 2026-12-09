@@ -2,23 +2,33 @@ import { parsePoints, pointsOf } from "./markScheme";
 import { configFor } from "./practice";
 import { convertToWebP } from "./convertToWebP";
 import { supabase } from "./supabase";
+import { normalizeTickTableOptions } from "./tickTable";
 
 export const BUCKET = "question-images";
 export const MAX_IMAGE_MB = 5;
 
+export const DEFAULT_TICK_TABLE = {
+  statementHeader: "Statement",
+  columns: ["Tick (✓)"],
+  onePerRow: false,
+  scoringMode: "net_ticks",
+  maxTicks: "",
+  rows: [
+    { text: "", correct: [] },
+    { text: "", correct: [] },
+    { text: "", correct: [] },
+  ],
+};
+
 /* ------------------------------ images ------------------------------ */
 
-// Converts one picture to WebP in the browser, uploads it to the public bucket,
-// and returns its public URL. Every stored picture is .webp.
 export async function uploadQuestionImage(file, board) {
   const name = file.name || "Pasted image";
   if (!file.type?.startsWith("image/")) throw new Error(`${name}: use a PNG, JPG, WEBP or GIF picture.`);
   if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
     throw new Error(`${name} is bigger than ${MAX_IMAGE_MB} MB. Make it smaller and try again.`);
   }
-  // Throws a clear, named error if the picture cannot be converted. It never uploads the raw file.
   const webp = await convertToWebP(file);
-  // timestamp + a few random characters, so two pictures never share a name
   const unique = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const path = `${board}/${unique}.webp`;
   const { error } = await supabase.storage
@@ -30,8 +40,6 @@ export async function uploadQuestionImage(file, board) {
 
 /* ------------------------------ the form ------------------------------ */
 
-// Cambridge papers have a fixed type. Edexcel papers can be either, so the admin picks.
-// Paper 1 (Core) is multiple choice, Paper 3 (Core) is theory.
 export const fixedFormat = (paper) =>
   paper === "paper_2" || paper === "paper_1"
     ? "mcq"
@@ -55,6 +63,11 @@ export function emptyForm(board = "cambridge_0610") {
     stemImages: [],
     options: { A: "", B: "", C: "", D: "" },
     correct: "",
+    tickTable: {
+      ...DEFAULT_TICK_TABLE,
+      columns: [...DEFAULT_TICK_TABLE.columns],
+      rows: DEFAULT_TICK_TABLE.rows.map((r) => ({ ...r, correct: [...r.correct] })),
+    },
     markScheme: "",
     markSchemeImages: [],
     examinerNotes: "",
@@ -66,11 +79,14 @@ export function emptyForm(board = "cambridge_0610") {
   };
 }
 
-// Turns a saved question back into form values (for Edit)
 export function formFromQuestion(q) {
   const options = { A: "", B: "", C: "", D: "" };
   const list = Array.isArray(q.options) ? q.options : [];
   for (const o of list) if (o?.key in options) options[o.key] = o.text ?? "";
+
+  const parsedTable =
+    q.format === "tick_table" ? normalizeTickTableOptions(q.options) : null;
+
   return {
     board: q.board,
     paper: q.paper,
@@ -85,7 +101,22 @@ export function formFromQuestion(q) {
     stemImages: q.stem_image_urls ?? [],
     options,
     correct: q.correct_option ?? "",
-    // checklist points come back as one per line; older questions show their plain text
+    tickTable: parsedTable
+      ? {
+          statementHeader: parsedTable.statementHeader,
+          columns: parsedTable.columns,
+          onePerRow: parsedTable.onePerRow,
+          scoringMode: parsedTable.scoringMode,
+          maxTicks: parsedTable.maxTicks ? String(parsedTable.maxTicks) : "",
+          rows: parsedTable.rows.length
+            ? parsedTable.rows.map((r) => ({ text: r.text, correct: r.correct }))
+            : DEFAULT_TICK_TABLE.rows.map((r) => ({ ...r, correct: [...r.correct] })),
+        }
+      : {
+          ...DEFAULT_TICK_TABLE,
+          columns: [...DEFAULT_TICK_TABLE.columns],
+          rows: DEFAULT_TICK_TABLE.rows.map((r) => ({ ...r, correct: [...r.correct] })),
+        },
     markScheme: pointsOf(q).length ? pointsOf(q).join("\n") : q.mark_scheme ?? "",
     markSchemeImages: q.mark_scheme_image_urls ?? [],
     examinerNotes: q.examiner_notes ?? "",
@@ -97,13 +128,12 @@ export function formFromQuestion(q) {
   };
 }
 
-// Checks the form and returns { error } or { payload } ready for the questions table.
 export function buildPayload(f) {
   const mcq = f.format === "mcq";
+  const tickTable = f.format === "tick_table";
   const text = (v) => (v.trim() ? v.trim() : null);
 
   if (!f.topicId) return { error: "Choose a chapter." };
-  // The text can be left out when a picture already contains the question
   const hasPicture = f.stemImages.length > 0;
   if (!f.stem.trim() && !hasPicture) return { error: "Type the question text, or add a picture of the question." };
 
@@ -111,11 +141,38 @@ export function buildPayload(f) {
   if (mcq) {
     options = ["A", "B", "C", "D"].map((key) => ({ key, text: f.options[key].trim() }));
     const filled = options.filter((o) => o.text).length;
-    // All four typed, or none typed when the picture already shows the options
     if (filled !== 4 && !(filled === 0 && hasPicture)) {
       return { error: "Fill in all four options A, B, C and D (or leave all four empty if the picture shows them)." };
     }
     if (!f.correct) return { error: "Choose the correct answer." };
+  } else if (tickTable) {
+    const cleanRows = (f.tickTable?.rows ?? [])
+      .map((r) => ({
+        text: String(r?.text ?? "").trim(),
+        correct: Array.isArray(r?.correct) ? Array.from(new Set(r.correct)) : [],
+      }))
+      .filter((r) => r.text !== "");
+
+    if (cleanRows.length < 2) {
+      return { error: "Add at least 2 non-empty rows to the tick table." };
+    }
+    const hasAnyCorrect = cleanRows.some((r) => r.correct.length > 0);
+    if (!hasAnyCorrect) {
+      return { error: "Tick at least one correct box in the table." };
+    }
+
+    const parsedMaxTicks = Number(f.tickTable?.maxTicks);
+    options = {
+      type: "tick_table",
+      statementHeader: (f.tickTable?.statementHeader || "Statement").trim() || "Statement",
+      columns: (f.tickTable?.columns?.length ? f.tickTable.columns : ["Tick (✓)"]).map(
+        (c) => String(c ?? "").trim() || "Tick (✓)"
+      ),
+      onePerRow: Boolean(f.tickTable?.onePerRow),
+      scoringMode: f.tickTable?.scoringMode === "per_row" ? "per_row" : "net_ticks",
+      maxTicks: Number.isInteger(parsedMaxTicks) && parsedMaxTicks > 0 ? parsedMaxTicks : null,
+      rows: cleanRows,
+    };
   }
 
   const maxMarks = mcq ? 1 : Number(f.maxMarks);
@@ -129,9 +186,9 @@ export function buildPayload(f) {
   }
   const hasVariants = configFor(f.board).hasVariants;
 
-  // One mark scheme point per line. Students tick them, up to the max marks.
-  const points = mcq ? [] : parsePoints(f.markScheme);
-  if (!mcq && points.length > 0 && points.length < maxMarks) {
+  const isWritten = !mcq && !tickTable;
+  const points = isWritten ? parsePoints(f.markScheme) : [];
+  if (isWritten && points.length > 0 && points.length < maxMarks) {
     return {
       error: `Max marks is ${maxMarks} but there are only ${points.length} mark scheme points. Students could never reach full marks. Add more points or lower the max marks.`,
     };
@@ -152,9 +209,9 @@ export function buildPayload(f) {
       stem_image_urls: f.stemImages,
       options,
       correct_option: mcq ? f.correct : null,
-      mark_scheme: mcq ? null : text(f.markScheme), // plain-text copy, for older screens
+      mark_scheme: isWritten ? text(f.markScheme) : null,
       mark_scheme_points: points,
-      mark_scheme_image_urls: mcq ? [] : f.markSchemeImages,
+      mark_scheme_image_urls: isWritten ? f.markSchemeImages : [],
       examiner_notes: text(f.examinerNotes),
       hint: text(f.hint),
       video_url: text(f.videoUrl),
@@ -165,8 +222,6 @@ export function buildPayload(f) {
   };
 }
 
-// The form after "Save & Add Next": the question-specific parts are cleared, but the board, paper,
-// chapter, year and session stay put, and the question number goes up by one.
 export function nextQuestionForm(f) {
   const next = f.questionNumber && /^\d+$/.test(f.questionNumber) ? String(Number(f.questionNumber) + 1) : "";
   return {
@@ -180,7 +235,15 @@ export function nextQuestionForm(f) {
     isFree: f.isFree,
     isPublished: f.isPublished,
     questionNumber: next,
-    // marks differ from question to question, so a written question starts blank
     maxMarks: f.format === "mcq" ? "1" : "",
   };
 }
+```[cite: 8]
+
+---
+
+### كده كل ملفات الواجهة والأدمن جاهزة:
+- **جديد:** `src/lib/tickTable.js` و `src/components/TickTableQuestion.jsx`
+- **معدل بالكامل:** `src/components/QuestionCard.jsx` و `src/pages/PracticeSession.jsx` و `src/components/admin/QuestionForm.jsx` و `src/lib/admin.js`[cite: 3, 4, 5, 8]
+
+جرّب تشغّل الموقع وتضيف أو تختبر سؤال `tick_table`، ولو ظهرلك أي خطأ في الكونسول أو الشاشة ابعتهولي فورًا.
