@@ -31,6 +31,7 @@ import {
 } from "../lib/practice";
 import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { gradeMatching, hasAnyLink } from "../lib/matching";
 import { gradeTickTable, hasAnyTick } from "../lib/tickTable";
 import { useYear9Scope } from "../lib/useCorePapers";
 import { cx } from "../lib/utils";
@@ -360,6 +361,18 @@ export default function PracticeSession() {
           marking_status: "auto_marked",
           time_spent_seconds: perQuestion,
         });
+      } else if (q.format === "matching" && hasAnyLink(d?.matchingPairs)) {
+        const graded = gradeMatching(q, d.matchingPairs);
+        nextResults[q.id] = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+        rows.push({
+          user_id: userId,
+          question_id: q.id,
+          answer_text: JSON.stringify(d.matchingPairs),
+          is_correct: graded.isCorrect,
+          marks_awarded: graded.score,
+          marking_status: "auto_marked",
+          time_spent_seconds: perQuestion,
+        });
       }
     }
 
@@ -593,6 +606,7 @@ export default function PracticeSession() {
     const d = drafts[q.id];
     if (q.format === "mcq") return Boolean(d?.selected);
     if (q.format === "tick_table") return hasAnyTick(d?.tickTableSelected);
+    if (q.format === "matching") return hasAnyLink(d?.matchingPairs);
     return Boolean(d?.text?.trim());
   };
   const answeredCount =
@@ -611,6 +625,10 @@ export default function PracticeSession() {
       } else if (q.format === "tick_table") {
         if (hasAnyTick(d?.tickTableSelected)) {
           score += gradeTickTable(q, d.tickTableSelected).score;
+        }
+      } else if (q.format === "matching") {
+        if (hasAnyLink(d?.matchingPairs)) {
+          score += gradeMatching(q, d.matchingPairs).score;
         }
       } else if (d?.selfMarks != null) {
         score += d.selfMarks;
@@ -635,6 +653,7 @@ export default function PracticeSession() {
     !exam &&
     question.format !== "mcq" &&
     question.format !== "tick_table" &&
+    question.format !== "matching" &&
     pointsOf(question).length > 0 &&
     Boolean(d.revealed) &&
     d.selfMarks == null;
