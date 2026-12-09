@@ -18,12 +18,14 @@ import { pointsOf } from "../lib/markScheme";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
+import { gradeMatching } from "../lib/matching";
 import { gradeTickTable } from "../lib/tickTable";
 import { cx } from "../lib/utils";
 import AiGraderBox from "./AiGraderBox";
 import AssistantHelp from "./AssistantHelp";
 import Collapse from "./Collapse";
 import KeywordText from "./KeywordText";
+import MatchingQuestion from "./MatchingQuestion";
 import ReportModal from "./ReportModal";
 import TickTableQuestion from "./TickTableQuestion";
 import VideoPanel from "./VideoPanel";
@@ -104,6 +106,7 @@ export default function QuestionCard({
 }) {
   const isMcq = question.format === "mcq";
   const isTickTable = question.format === "tick_table";
+  const isMatching = question.format === "matching";
   const options = normalizeOptions(question.options);
   const exam = mode === "exam";
   const review = mode === "review";
@@ -112,6 +115,8 @@ export default function QuestionCard({
   const selected = draft.selected ?? null;
   const tickTableSelected = draft.tickTableSelected ?? {};
   const tickTableSubmitted = review || Boolean(draft.tickTableSubmitted);
+  const matchingPairs = draft.matchingPairs ?? [];
+  const matchingSubmitted = review || Boolean(draft.matchingSubmitted);
 
   const answerText = draft.text ?? "";
   const selfMarks = draft.selfMarks ?? null;
@@ -132,7 +137,14 @@ export default function QuestionCard({
   const canWatch = !exam;
   const showVideo = videoOpen && canWatch;
   const submitted =
-    review || (isMcq ? selected !== null : isTickTable ? tickTableSubmitted : selfMarks !== null);
+    review ||
+    (isMcq
+      ? selected !== null
+      : isTickTable
+        ? tickTableSubmitted
+        : isMatching
+          ? matchingSubmitted
+          : selfMarks !== null);
 
   const startedAt = useRef(draft.startedAt ?? Date.now());
   useEffect(() => {
@@ -207,6 +219,21 @@ export default function QuestionCard({
     if (guest) return;
     await saveAnswer({
       answer_text: JSON.stringify(finalSelection),
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
+      marking_status: "auto_marked",
+    });
+  }
+
+  async function submitMatching(finalPairs) {
+    if (exam || review || matchingSubmitted) return;
+    const graded = gradeMatching(question, finalPairs);
+    onDraft({ matchingPairs: finalPairs, matchingSubmitted: true });
+    const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+    onAnswered(question.id, resultStatus, graded);
+    if (guest) return;
+    await saveAnswer({
+      answer_text: JSON.stringify(finalPairs),
       is_correct: graded.isCorrect,
       marks_awarded: graded.score,
       marking_status: "auto_marked",
@@ -444,6 +471,16 @@ export default function QuestionCard({
               submitted={tickTableSubmitted}
               exam={exam}
               onSubmit={submitTickTable}
+              saving={saving}
+            />
+          ) : isMatching ? (
+            <MatchingQuestion
+              question={question}
+              pairs={matchingPairs}
+              onChangePairs={(nextPairs) => onDraft({ matchingPairs: nextPairs })}
+              submitted={matchingSubmitted}
+              exam={exam}
+              onSubmit={submitMatching}
               saving={saving}
             />
           ) : (
