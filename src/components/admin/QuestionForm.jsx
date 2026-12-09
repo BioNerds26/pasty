@@ -45,7 +45,7 @@ function VideoPreview({ url }) {
             className="h-20 w-36 rounded-lg border border-border object-cover"
           />
           <p className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
-            <CircleCheck className="size-4"/> Video found
+            <CircleCheck className="size-4" /> Video found
           </p>
         </>
       )}
@@ -265,7 +265,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
       <form onSubmit={onSubmit} onPaste={onPaste} onKeyDown={onKeyDown} className="space-y-6">
         {chain > 0 && !editing && (
           <p className="flex items-start gap-2 rounded-xl border border-primary/30 bg-accent px-4 py-3 text-sm text-accent-foreground">
-            <Lock className="mt-0.5 size-4 shrink-0"/>
+            <Lock className="mt-0.5 size-4 shrink-0" />
             <span>
               {chain} saved in a row. Board, paper, chapter, year and session stay in place, and the question number
               goes up by one.
@@ -274,7 +274,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
         )}
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field id="q-board" label="Exam board">
+          <Field label="Exam board" id="q-board">
             <select id="q-board" value={form.board} onChange={(e) => changeBoard(e.target.value)} className={inputClass}>
               {BOARDS.map((b) => (
                 <option key={b.value} value={b.value}>
@@ -284,7 +284,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             </select>
           </Field>
 
-          <Field id="q-paper" label="Paper">
+          <Field label="Paper" id="q-paper">
             <select id="q-paper" value={form.paper} onChange={(e) => changePaper(e.target.value)} className={inputClass}>
               {config.papers.map((p) => (
                 <option key={p.value} value={p.value}>
@@ -296,11 +296,15 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           </Field>
 
           {fixedFormat(form.paper) === "mcq" ? (
-            <Field id="q-type" label="Question type">
+            <Field label="Question type" id="q-type">
               <input id="q-type" value="Multiple choice" disabled className={cx(inputClass, "opacity-70")} />
             </Field>
           ) : (
-            <Field "Edexcel : ? any can hint="{fixedFormat(form.paper)" hold id="q-type" label="Question type" papers type."} undefined>
+            <Field
+              label="Question type"
+              id="q-type"
+              hint={fixedFormat(form.paper) ? undefined : "Edexcel papers can hold any type."}
+            >
               <select id="q-type" value={form.format} onChange={(e) => set("format", e.target.value)} className={inputClass}>
                 {!fixedFormat(form.paper) && <option value="mcq">Multiple choice</option>}
                 <option value="written">Written</option>
@@ -310,7 +314,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           )}
 
           <div className="sm:col-span-2 lg:col-span-3">
-            <Field id="q-topic" label="Chapter">
+            <Field label="Chapter" id="q-topic">
               <select id="q-topic" value={form.topicId} onChange={(e) => set("topicId", e.target.value)} className={inputClass}>
                 <option value="" disabled>
                   {topics.length ? "Choose a chapter" : "Loading chapters…"}
@@ -326,7 +330,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Field hint="Blank if not from a past paper" id="q-year" label="Year">
+          <Field label="Year" id="q-year" hint="Blank if not from a past paper">
             <input
               id="q-year"
               type="number"
@@ -337,7 +341,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               className={inputClass}
             />
           </Field>
-          <Field id="q-session" label="Session">
+          <Field label="Session" id="q-session">
             <select
               id="q-session"
               value={form.session}
@@ -353,7 +357,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             </select>
           </Field>
           {config.hasVariants && (
-            <Field id="q-variant" label="Variant">
+            <Field label="Variant" id="q-variant">
               <select
                 id="q-variant"
                 value={form.variant}
@@ -368,7 +372,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               </select>
             </Field>
           )}
-          <Field id="q-number" label="Question no.">
+          <Field label="Question no." id="q-number">
             <input
               id="q-number"
               type="number"
@@ -379,13 +383,17 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               className={inputClass}
             />
           </Field>
-          <Field hint="Optional, e.g. (a)" id="q-sub" label="Part">
+          <Field label="Part" id="q-sub" hint="Optional, e.g. (a)">
             <input id="q-sub" value={form.subLabel} onChange={(e) => set("subLabel", e.target.value)} placeholder="(a)" className={inputClass} />
           </Field>
         </div>
 
         <div className="space-y-4">
-          <Field form.stemImages.length hint="{" id="q-stem" label="Question text"> 0
+          <Field
+            label="Question text"
+            id="q-stem"
+            hint={
+              form.stemImages.length > 0
                 ? "Optional. The picture already shows the question."
                 : "Type it, or paste a screenshot of the question instead."
             }
@@ -399,7 +407,11 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               className={textareaClass}
             />
           </Field>
-          <ImageUploader hint="PNG, JPG, WEBP or GIF. Tip: take a screenshot (Win+Shift+S, or Cmd+Ctrl+Shift+4 on a Mac), click anywhere in this form and press Ctrl+V (Cmd+V) to paste it" label="Diagram or picture of the question" onChange="{(urls)" urls="{form.stemImages}"> set("stemImages", urls)}
+          <ImageUploader
+            label="Diagram or picture of the question"
+            hint="PNG, JPG, WEBP or GIF. Tip: take a screenshot (Win+Shift+S, or Cmd+Ctrl+Shift+4 on a Mac), click anywhere in this form and press Ctrl+V (Cmd+V) to paste it"
+            urls={form.stemImages}
+            onChange={(urls) => set("stemImages", urls)}
             board={form.board}
             pending={pasting.stemImages}
           />
@@ -409,7 +421,11 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               {["A", "B", "C", "D"].map((key) => (
-                <Field ${key}`} hint="{form.stemImages.length" id="{`q-opt-${key}`}" key="{key}" label="{`Option"> 0 && key === "A" ? "Leave all four empty if the picture shows the options" : undefined}
+                <Field
+                  key={key}
+                  label={`Option ${key}`}
+                  id={`q-opt-${key}`}
+                  hint={form.stemImages.length > 0 && key === "A" ? "Leave all four empty if the picture shows the options" : undefined}
                 >
                   <input
                     id={`q-opt-${key}`}
@@ -420,7 +436,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
                 </Field>
               ))}
             </div>
-            <Field id="q-correct" label="Correct answer">
+            <Field label="Correct answer" id="q-correct">
               <div role="radiogroup" aria-label="Correct answer" className="flex gap-2">
                 {["A", "B", "C", "D"].map((key) => (
                   <button
@@ -445,7 +461,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
         ) : tickTable ? (
           <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field id="q-marks" label="Max marks">
+              <Field label="Max marks" id="q-marks">
                 <input
                   id="q-marks"
                   type="number"
@@ -457,7 +473,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
                   className={inputClass}
                 />
               </Field>
-              <Field id="q-tick-mode" label="Scoring rule">
+              <Field label="Scoring rule" id="q-tick-mode">
                 <select
                   id="q-tick-mode"
                   value={tt.scoringMode}
@@ -468,7 +484,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
                   <option value="per_row">Per complete row</option>
                 </select>
               </Field>
-              <Field id="q-stmt-head" label="First column header">
+              <Field label="First column header" id="q-stmt-head">
                 <input
                   id="q-stmt-head"
                   value={tt.statementHeader}
@@ -480,8 +496,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Check checked="{tt.onePerRow}" onChange="{(v)"> setTT({ onePerRow: v })}
-              >
+              <Check checked={tt.onePerRow} onChange={(v) => setTT({ onePerRow: v })}>
                 Allow only 1 tick per row (for comparison columns)
               </Check>
               <div className="flex gap-2">
@@ -615,7 +630,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
         ) : (
           <div className="space-y-4" data-paste-target="markScheme">
             <div className="max-w-40">
-              <Field hint="e.g. 3, 4 or 6" id="q-marks" label="Max marks">
+              <Field label="Max marks" id="q-marks" hint="e.g. 3, 4 or 6">
                 <input
                   id="q-marks"
                   type="number"
@@ -628,7 +643,11 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
                 />
               </Field>
             </div>
-            <Field hint="Each line becomes a tick box worth 1 mark. Wrap key words in **double stars** or [square brackets] to highlight them for students." id="q-ms" label="Mark Scheme Points (one point per line)">
+            <Field
+              label="Mark Scheme Points (one point per line)"
+              id="q-ms"
+              hint="Each line becomes a tick box worth 1 mark. Wrap key words in **double stars** or [square brackets] to highlight them for students."
+            >
               <textarea
                 id="q-ms"
                 rows={7}
@@ -647,7 +666,11 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               {parsePoints(form.markScheme).length === 0 &&
                 ". With no points, students get the older plain scoring buttons."}
             </p>
-            <ImageUploader hint="PNG, JPG, WEBP or GIF. Paste with the cursor in this section to add it here" label="Mark scheme picture (optional)" onChange="{(urls)" urls="{form.markSchemeImages}"> set("markSchemeImages", urls)}
+            <ImageUploader
+              label="Mark scheme picture (optional)"
+              hint="PNG, JPG, WEBP or GIF. Paste with the cursor in this section to add it here"
+              urls={form.markSchemeImages}
+              onChange={(urls) => set("markSchemeImages", urls)}
               board={form.board}
               pending={pasting.markSchemeImages}
             />
@@ -655,16 +678,19 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field "Examiner "Explanation (optional)"} (shown : ? after answering)" id="q-notes" label="{mcq" notes tickTable ||>
+          <Field
+            label={mcq || tickTable ? "Explanation (shown after answering)" : "Examiner notes (optional)"}
+            id="q-notes"
+          >
             <textarea id="q-notes" rows={3} value={form.examinerNotes} onChange={(e) => set("examinerNotes", e.target.value)} className={textareaClass} />
           </Field>
-          <Field id="q-hint" label="Hint (optional)">
+          <Field label="Hint (optional)" id="q-hint">
             <textarea id="q-hint" rows={3} value={form.hint} onChange={(e) => set("hint", e.target.value)} className={textareaClass} />
           </Field>
         </div>
 
         <div className="space-y-2">
-          <Field hint="Paste a YouTube link. A thumbnail appears if it works." id="q-video" label="YouTube video explanation">
+          <Field label="YouTube video explanation" id="q-video" hint="Paste a YouTube link. A thumbnail appears if it works.">
             <input
               id="q-video"
               type="url"
@@ -674,19 +700,19 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               className={inputClass}
             />
           </Field>
-          <VideoPreview url="{form.videoUrl}"/>
+          <VideoPreview url={form.videoUrl} />
         </div>
 
         <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <Check checked="{form.isPublished}" onChange="{(v)"> set("isPublished", v)}>
+          <Check checked={form.isPublished} onChange={(v) => set("isPublished", v)}>
             Published (students can see it)
           </Check>
-          <Check checked="{form.isFree}" onChange="{(v)"> set("isFree", v)}>
+          <Check checked={form.isFree} onChange={(v) => set("isFree", v)}>
             Free for everyone (even outside Chapter 1)
           </Check>
         </div>
 
-        <FormError message="{error}"/>
+        <FormError message={error} />
 
         <div className="flex flex-wrap items-center gap-3">
           {editing ? (
@@ -695,7 +721,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               disabled={saving}
               className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
             >
-              {saving && <LoaderCircle className="size-4 animate-spin"/>}
+              {saving && <LoaderCircle className="size-4 animate-spin" />}
               Save changes
             </button>
           ) : (
@@ -714,7 +740,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
                 title="Ctrl+Enter (Cmd+Enter on a Mac)"
                 className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/30 transition hover:opacity-90 disabled:opacity-60"
               >
-                {saving && <LoaderCircle className="size-4 animate-spin"/>}
+                {saving && <LoaderCircle className="size-4 animate-spin" />}
                 Save &amp; Add Next
               </button>
               <span className="text-xs text-muted-foreground">Ctrl+Enter = Save &amp; Add Next</span>
@@ -722,7 +748,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           )}
         </div>
       </form>
-      <Toast onClose="{dismiss}" toast="{toast}"/>
+      <Toast toast={toast} onClose={dismiss} />
     </Card>
   );
 }
