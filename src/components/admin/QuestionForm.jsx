@@ -67,31 +67,63 @@ function Check({ checked, onChange, children }) {
   );
 }
 
-// Add a new question, or edit an existing one (when `editing` is set).
+const DEFAULT_TICK_TABLE = {
+  statementHeader: "Statement",
+  columns: ["Tick (✓)"],
+  onePerRow: false,
+  scoringMode: "net_ticks",
+  maxTicks: "",
+  rows: [
+    { text: "", correct: [] },
+    { text: "", correct: [] },
+    { text: "", correct: [] },
+  ],
+};
+
+function hydrateForm(raw) {
+  return {
+    ...raw,
+    tickTable: {
+      ...DEFAULT_TICK_TABLE,
+      ...(raw?.tickTable ?? {}),
+      columns:
+        Array.isArray(raw?.tickTable?.columns) && raw.tickTable.columns.length > 0
+          ? raw.tickTable.columns
+          : [...DEFAULT_TICK_TABLE.columns],
+      rows:
+        Array.isArray(raw?.tickTable?.rows) && raw.tickTable.rows.length > 0
+          ? raw.tickTable.rows.map((r) => ({
+              text: String(r?.text ?? ""),
+              correct: Array.isArray(r?.correct) ? r.correct : [],
+            }))
+          : DEFAULT_TICK_TABLE.rows.map((r) => ({ ...r, correct: [...r.correct] })),
+    },
+  };
+}
+
 export default function QuestionForm({ editing, onSaved, onCancel }) {
-  const [form, setForm] = useState(() => emptyForm());
+  const [form, setForm] = useState(() => hydrateForm(emptyForm()));
   const [topics, setTopics] = useState([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [pasting, setPasting] = useState({ stemImages: 0, markSchemeImages: 0 }); // uploads from a paste
-  const [chain, setChain] = useState(0); // questions saved in a row with "Save & Add Next"
+  const [pasting, setPasting] = useState({ stemImages: 0, markSchemeImages: 0 });
+  const [chain, setChain] = useState(0);
   const { toast, show, dismiss } = useToast();
   const top = useRef(null);
 
   const config = configFor(form.board);
   const mcq = form.format === "mcq";
+  const tickTable = form.format === "tick_table";
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
-  // Start editing: copy the saved question into the form
   useEffect(() => {
     if (!editing) return;
-    setForm(formFromQuestion(editing));
+    setForm(hydrateForm(formFromQuestion(editing)));
     setError("");
     setChain(0);
     top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [editing]);
 
-  // The chapter list always matches the chosen board's syllabus
   useEffect(() => {
     let cancelled = false;
     setTopics([]);
@@ -109,16 +141,19 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
 
   function changeBoard(board) {
     setChain(0);
-    // paper, chapter and variant belong to a board, so they restart
-    setForm((f) => ({ ...emptyForm(board), year: f.year, session: configFor(board).sessions.some((s) => s.value === f.session) ? f.session : "may_jun" }));
+    setForm((f) =>
+      hydrateForm({
+        ...emptyForm(board),
+        year: f.year,
+        session: configFor(board).sessions.some((s) => s.value === f.session) ? f.session : "may_jun",
+      })
+    );
   }
 
   function changePaper(paper) {
     setForm((f) => ({ ...f, paper, format: fixedFormat(paper) ?? f.format }));
   }
 
-  // Ctrl+V / Cmd+V anywhere in the form: a screenshot on the clipboard is uploaded as a picture.
-  // Pasting normal text still works as usual.
   async function onPaste(e) {
     const items = [...(e.clipboardData?.items ?? [])];
     const hasText = items.some((i) => i.kind === "string" && i.type === "text/plain");
@@ -129,9 +164,8 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
     if (files.length === 0 || hasText) return;
     e.preventDefault();
 
-    // Pasting while the cursor is in the mark scheme part adds a mark scheme picture
     const inMarkScheme = e.target.closest?.("[data-paste-target]")?.dataset.pasteTarget === "markScheme";
-    const field = inMarkScheme && !mcq ? "markSchemeImages" : "stemImages";
+    const field = inMarkScheme && !mcq && !tickTable ? "markSchemeImages" : "stemImages";
     const board = form.board;
 
     setError("");
@@ -151,7 +185,6 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
     if (added) show(added === 1 ? "Picture pasted and uploaded" : `${added} pictures pasted and uploaded`);
   }
 
-  // after: "done" = clear the form, "next" = keep board/paper/chapter/year/session for the next question
   async function save(after) {
     if (saving) return;
     setError("");
@@ -171,21 +204,20 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
     }
 
     if (editing) {
-      setForm(emptyForm(form.board));
+      setForm(hydrateForm(emptyForm(form.board)));
       setChain(0);
       show("Changes saved");
     } else if (after === "next") {
-      const next = nextQuestionForm(form);
+      const next = hydrateForm(nextQuestionForm(form));
       setForm(next);
       setChain((n) => n + 1);
       show(`Question saved! Ready for next${next.questionNumber ? ` (Q${next.questionNumber})` : ""}`);
-      // cursor straight into the question text, ready to type or paste
       requestAnimationFrame(() => {
         top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         document.getElementById("q-stem")?.focus({ preventScroll: true });
       });
     } else {
-      setForm(emptyForm(form.board));
+      setForm(hydrateForm(emptyForm(form.board)));
       setChain(0);
       show("Question saved!");
     }
@@ -197,13 +229,15 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
     save("done");
   }
 
-  // Ctrl+Enter / Cmd+Enter = Save & Add Next
   function onKeyDown(e) {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !editing) {
       e.preventDefault();
       save("next");
     }
   }
+
+  const tt = form.tickTable;
+  const setTT = (patch) => set("tickTable", { ...tt, ...patch });
 
   return (
     <Card className="p-5 sm:p-6">
@@ -216,7 +250,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           <button
             type="button"
             onClick={() => {
-              setForm(emptyForm());
+              setForm(hydrateForm(emptyForm()));
               setError("");
               setChain(0);
               onCancel();
@@ -239,7 +273,6 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           </p>
         )}
 
-        {/* Where the question belongs */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Exam board" id="q-board">
             <select id="q-board" value={form.board} onChange={(e) => changeBoard(e.target.value)} className={inputClass}>
@@ -262,15 +295,16 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             </select>
           </Field>
 
-          {fixedFormat(form.paper) ? (
+          {fixedFormat(form.paper) === "mcq" ? (
             <Field label="Question type" id="q-type">
-              <input id="q-type" value={mcq ? "Multiple choice" : "Written"} disabled className={cx(inputClass, "opacity-70")} />
+              <input id="q-type" value="Multiple choice" disabled className={cx(inputClass, "opacity-70")} />
             </Field>
           ) : (
-            <Field label="Question type" id="q-type" hint="Edexcel papers can hold either type.">
+            <Field label="Question type" id="q-type" hint={fixedFormat(form.paper) ? undefined : "Edexcel papers can hold any type."}>
               <select id="q-type" value={form.format} onChange={(e) => set("format", e.target.value)} className={inputClass}>
-                <option value="mcq">Multiple choice</option>
+                {!fixedFormat(form.paper) && <option value="mcq">Multiple choice</option>}
                 <option value="written">Written</option>
+                <option value="tick_table">Tick-box table (Auto-graded)</option>
               </select>
             </Field>
           )}
@@ -291,7 +325,6 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           </div>
         </div>
 
-        {/* Past paper source */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Field label="Year" id="q-year" hint="Blank if not from a past paper">
             <input
@@ -351,7 +384,6 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           </Field>
         </div>
 
-        {/* The question */}
         <div className="space-y-4">
           <Field
             label="Question text"
@@ -381,7 +413,6 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           />
         </div>
 
-        {/* The answer */}
         {mcq ? (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -422,6 +453,178 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
                 ))}
               </div>
             </Field>
+          </div>
+        ) : tickTable ? (
+          <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Max marks" id="q-marks">
+                <input
+                  id="q-marks"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={20}
+                  value={form.maxMarks}
+                  onChange={(e) => set("maxMarks", e.target.value)}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Scoring rule" id="q-tick-mode">
+                <select
+                  id="q-tick-mode"
+                  value={tt.scoringMode}
+                  onChange={(e) => setTT({ scoringMode: e.target.value })}
+                  className={inputClass}
+                >
+                  <option value="net_ticks">Cambridge (−1 per extra wrong tick)</option>
+                  <option value="per_row">Per complete row</option>
+                </select>
+              </Field>
+              <Field label="First column header" id="q-stmt-head">
+                <input
+                  id="q-stmt-head"
+                  value={tt.statementHeader}
+                  onChange={(e) => setTT({ statementHeader: e.target.value })}
+                  placeholder="Statement"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Check
+                checked={tt.onePerRow}
+                onChange={(v) => setTT({ onePerRow: v })}
+              >
+                Allow only 1 tick per row (for comparison columns)
+              </Check>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTT({
+                      columns: [...tt.columns, `Column ${tt.columns.length + 1}`],
+                    })
+                  }
+                  className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-muted"
+                >
+                  + Add Column
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTT({
+                      rows: [...tt.rows, { text: "", correct: [] }],
+                    })
+                  }
+                  className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+                >
+                  + Add Row
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-border bg-card">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-muted/50">
+                    <th className="p-2 text-left text-xs font-semibold">Row statement</th>
+                    {tt.columns.map((col, cIdx) => (
+                      <th key={cIdx} className="w-36 border-l border-border p-2 text-center">
+                        <div className="flex items-center gap-1">
+                          <input
+                            value={col}
+                            onChange={(e) => {
+                              const cols = [...tt.columns];
+                              cols[cIdx] = e.target.value;
+                              setTT({ columns: cols });
+                            }}
+                            className="w-full rounded border border-input bg-background px-2 py-1 text-center text-xs font-semibold"
+                          />
+                          {tt.columns.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const cols = tt.columns.filter((_, i) => i !== cIdx);
+                                const rows = tt.rows.map((r) => ({
+                                  ...r,
+                                  correct: r.correct
+                                    .filter((i) => i !== cIdx)
+                                    .map((i) => (i > cIdx ? i - 1 : i)),
+                                }));
+                                setTT({ columns: cols, rows });
+                              }}
+                              className="px-1 text-xs text-destructive"
+                              title="Remove column"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                      </th>
+                    ))}
+                    <th className="w-10 border-l border-border p-2" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {tt.rows.map((row, rIdx) => (
+                    <tr key={rIdx}>
+                      <td className="p-2">
+                        <input
+                          value={row.text}
+                          onChange={(e) => {
+                            const rows = [...tt.rows];
+                            rows[rIdx] = { ...rows[rIdx], text: e.target.value };
+                            setTT({ rows });
+                          }}
+                          placeholder={`Statement ${rIdx + 1}`}
+                          className="w-full rounded-lg border border-input bg-background px-3 py-1.5 text-sm"
+                        />
+                      </td>
+                      {tt.columns.map((_, cIdx) => {
+                        const checked = row.correct.includes(cIdx);
+                        return (
+                          <td key={cIdx} className="border-l border-border p-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => {
+                                const rows = [...tt.rows];
+                                const cur = rows[rIdx].correct;
+                                const next = checked
+                                  ? cur.filter((i) => i !== cIdx)
+                                  : tt.onePerRow
+                                    ? [cIdx]
+                                    : [...cur, cIdx];
+                                rows[rIdx] = { ...rows[rIdx], correct: next };
+                                setTT({ rows });
+                              }}
+                              className="size-5 cursor-pointer accent-emerald-600"
+                            />
+                          </td>
+                        );
+                      })}
+                      <td className="border-l border-border p-2 text-center">
+                        {tt.rows.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTT({
+                                rows: tt.rows.filter((_, i) => i !== rIdx),
+                              })
+                            }
+                            className="text-xs text-destructive hover:underline"
+                            title="Remove row"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : (
           <div className="space-y-4" data-paste-target="markScheme">
@@ -475,7 +678,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label={mcq ? "Explanation (shown after answering)" : "Examiner notes (optional)"}
+            label={mcq || tickTable ? "Explanation (shown after answering)" : "Examiner notes (optional)"}
             id="q-notes"
           >
             <textarea id="q-notes" rows={3} value={form.examinerNotes} onChange={(e) => set("examinerNotes", e.target.value)} className={textareaClass} />
@@ -548,3 +751,6 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
     </Card>
   );
 }
+```[cite: 1, 4]
+
+ابعتلي بقى `src/lib/admin.js` عشان أرسلهولك كامل هو كمان متظبط عليه نفس الشغل[cite: 1].
