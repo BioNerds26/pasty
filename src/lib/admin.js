@@ -2,6 +2,7 @@ import { parsePoints, pointsOf } from "./markScheme";
 import { configFor } from "./practice";
 import { convertToWebP } from "./convertToWebP";
 import { supabase } from "./supabase";
+import { normalizeMatchingOptions } from "./matching";
 import { normalizeTickTableOptions } from "./tickTable";
 
 export const BUCKET = "question-images";
@@ -18,6 +19,14 @@ export const DEFAULT_TICK_TABLE = {
     { text: "", correct: [] },
     { text: "", correct: [] },
   ],
+};
+
+export const DEFAULT_MATCHING = {
+  leftHeader: "",
+  rightHeader: "",
+  left: ["", "", ""],
+  right: ["", "", ""],
+  correct: {},
 };
 
 /* ------------------------------ images ------------------------------ */
@@ -68,6 +77,12 @@ export function emptyForm(board = "cambridge_0610") {
       columns: [...DEFAULT_TICK_TABLE.columns],
       rows: DEFAULT_TICK_TABLE.rows.map((r) => ({ ...r, correct: [...r.correct] })),
     },
+    matching: {
+      ...DEFAULT_MATCHING,
+      left: [...DEFAULT_MATCHING.left],
+      right: [...DEFAULT_MATCHING.right],
+      correct: {},
+    },
     markScheme: "",
     markSchemeImages: [],
     examinerNotes: "",
@@ -86,6 +101,8 @@ export function formFromQuestion(q) {
 
   const parsedTable =
     q.format === "tick_table" ? normalizeTickTableOptions(q.options) : null;
+  const parsedMatching =
+    q.format === "matching" ? normalizeMatchingOptions(q.options) : null;
 
   return {
     board: q.board,
@@ -117,6 +134,28 @@ export function formFromQuestion(q) {
           columns: [...DEFAULT_TICK_TABLE.columns],
           rows: DEFAULT_TICK_TABLE.rows.map((r) => ({ ...r, correct: [...r.correct] })),
         },
+    matching: parsedMatching
+      ? {
+          leftHeader: parsedMatching.leftHeader ?? "",
+          rightHeader: parsedMatching.rightHeader ?? "",
+          left:
+            parsedMatching.left.length >= 2
+              ? [...parsedMatching.left]
+              : [...DEFAULT_MATCHING.left],
+          right:
+            parsedMatching.right.length >= 2
+              ? [...parsedMatching.right]
+              : [...DEFAULT_MATCHING.right],
+          correct: Object.fromEntries(
+            Object.entries(parsedMatching.correct ?? {}).map(([k, v]) => [String(k), String(v)])
+          ),
+        }
+      : {
+          ...DEFAULT_MATCHING,
+          left: [...DEFAULT_MATCHING.left],
+          right: [...DEFAULT_MATCHING.right],
+          correct: {},
+        },
     markScheme: pointsOf(q).length ? pointsOf(q).join("\n") : q.mark_scheme ?? "",
     markSchemeImages: q.mark_scheme_image_urls ?? [],
     examinerNotes: q.examiner_notes ?? "",
@@ -131,6 +170,7 @@ export function formFromQuestion(q) {
 export function buildPayload(f) {
   const mcq = f.format === "mcq";
   const tickTable = f.format === "tick_table";
+  const matching = f.format === "matching";
   const text = (v) => (v.trim() ? v.trim() : null);
 
   if (!f.topicId) return { error: "Choose a chapter." };
@@ -173,6 +213,46 @@ export function buildPayload(f) {
       maxTicks: Number.isInteger(parsedMaxTicks) && parsedMaxTicks > 0 ? parsedMaxTicks : null,
       rows: cleanRows,
     };
+  } else if (matching) {
+    const leftEntries = (f.matching?.left ?? [])
+      .map((text, oldIdx) => ({ text: String(text ?? "").trim(), oldIdx }))
+      .filter((x) => x.text !== "");
+    const rightEntries = (f.matching?.right ?? [])
+      .map((text, oldIdx) => ({ text: String(text ?? "").trim(), oldIdx }))
+      .filter((x) => x.text !== "");
+
+    if (leftEntries.length < 2) {
+      return { error: "Add at least 2 non-empty items on the left side." };
+    }
+    if (rightEntries.length < 2) {
+      return { error: "Add at least 2 non-empty items on the right side." };
+    }
+
+    const oldRightToNew = new Map(rightEntries.map((r, newIdx) => [r.oldIdx, newIdx]));
+    const cleanCorrect = {};
+    for (let i = 0; i < leftEntries.length; i += 1) {
+      const entry = leftEntries[i];
+      const rawTarget = f.matching?.correct?.[String(entry.oldIdx)];
+      if (rawTarget === "" || rawTarget == null) {
+        return { error: `Choose the correct match for left item #${i + 1} ("${entry.text}").` };
+      }
+      const newRightIdx = oldRightToNew.get(Number(rawTarget));
+      if (newRightIdx === undefined) {
+        return {
+          error: `The selected match for left item #${i + 1} ("${entry.text}") is empty. Fill in that right-side item or pick another.`,
+        };
+      }
+      cleanCorrect[String(i)] = newRightIdx;
+    }
+
+    options = {
+      type: "matching",
+      leftHeader: String(f.matching?.leftHeader ?? "").trim(),
+      rightHeader: String(f.matching?.rightHeader ?? "").trim(),
+      left: leftEntries.map((x) => x.text),
+      right: rightEntries.map((x) => x.text),
+      correct: cleanCorrect,
+    };
   }
 
   const maxMarks = mcq ? 1 : Number(f.maxMarks);
@@ -186,7 +266,7 @@ export function buildPayload(f) {
   }
   const hasVariants = configFor(f.board).hasVariants;
 
-  const isWritten = !mcq && !tickTable;
+  const isWritten = !mcq && !tickTable && !matching;
   const points = isWritten ? parsePoints(f.markScheme) : [];
   if (isWritten && points.length > 0 && points.length < maxMarks) {
     return {
