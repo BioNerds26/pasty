@@ -337,7 +337,7 @@ export default function PracticeSession() {
     const nextResults = {};
     for (const q of questions) {
       const d = latest[q.id];
-      if (q.format === "mcq" && d?.selected) {
+      if ((q.format === "mcq" || q.format === "mcq_table") && d?.selected) {
         const ok = d.selected === q.correct_option;
         nextResults[q.id] = ok ? "correct" : "wrong";
         rows.push({
@@ -604,7 +604,7 @@ export default function PracticeSession() {
 
   const isAnswered = (q) => {
     const d = drafts[q.id];
-    if (q.format === "mcq") return Boolean(d?.selected);
+    if (q.format === "mcq" || q.format === "mcq_table") return Boolean(d?.selected);
     if (q.format === "tick_table") return hasAnyTick(d?.tickTableSelected);
     if (q.format === "matching") return hasAnyLink(d?.matchingPairs);
     return Boolean(d?.text?.trim());
@@ -620,7 +620,7 @@ export default function PracticeSession() {
     for (const q of questions) {
       maxScore += q.max_marks;
       const d = drafts[q.id];
-      if (q.format === "mcq") {
+      if (q.format === "mcq" || q.format === "mcq_table") {
         if (d?.selected && d.selected === q.correct_option) score += q.max_marks;
       } else if (q.format === "tick_table") {
         if (hasAnyTick(d?.tickTableSelected)) {
@@ -652,6 +652,7 @@ export default function PracticeSession() {
   const confirming =
     !exam &&
     question.format !== "mcq" &&
+    question.format !== "mcq_table" &&
     question.format !== "tick_table" &&
     question.format !== "matching" &&
     pointsOf(question).length > 0 &&

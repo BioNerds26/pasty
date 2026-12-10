@@ -20,13 +20,25 @@ const noop = () => {};
 
 const isBoard = (value) => typeof value === "string" && Object.prototype.hasOwnProperty.call(BOARD_CONFIG, value);
 
-// Supports both MCQ and Theory questions
+// Supports MCQ, Table MCQ, and Theory questions
 function isPlayable(q) {
   const hasBody = Boolean(q.stem?.trim()) || (Array.isArray(q.stem_image_urls) && q.stem_image_urls.length > 0);
   if (!hasBody) return false;
   if (q.format === "mcq") {
     const options = normalizeOptions(q.options);
     return options.length >= 2 && options.some((o) => o.key === q.correct_option);
+  }
+  if (q.format === "mcq_table") {
+    let opts = q.options;
+    if (typeof opts === "string") {
+      try {
+        opts = JSON.parse(opts);
+      } catch {
+        opts = {};
+      }
+    }
+    const keys = ["A", "B", "C", "D"].filter((k) => Array.isArray(opts?.[k]) && opts[k].length > 0);
+    return keys.length >= 2 && keys.includes(q.correct_option);
   }
   return true;
 }
@@ -279,7 +291,9 @@ function GuestSession({ board }) {
     const marks = questions.map((q) => {
       const a = answerOf.get(q.id);
       if (!a) return "skipped";
-      if (q.format !== "mcq") return a.selected === "correct" ? "correct" : a.selected === "wrong" ? "wrong" : "correct";
+      if (q.format !== "mcq" && q.format !== "mcq_table") {
+        return a.selected === "correct" ? "correct" : a.selected === "wrong" ? "wrong" : "correct";
+      }
       return a.selected === q.correct_option ? "correct" : "wrong";
     });
     const correct = marks.filter((m) => m === "correct").length;
@@ -402,7 +416,7 @@ function GuestSession({ board }) {
             </button>
           ) : (
             <p className="text-sm text-muted-foreground">
-              {question.format === "mcq"
+              {question.format === "mcq" || question.format === "mcq_table"
                 ? "Choose an answer to continue."
                 : "Write your answer and check the mark scheme to continue."}
             </p>
