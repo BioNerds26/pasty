@@ -26,6 +26,7 @@ import AssistantHelp from "./AssistantHelp";
 import Collapse from "./Collapse";
 import KeywordText from "./KeywordText";
 import MatchingQuestion from "./MatchingQuestion";
+import McqTableQuestion from "./McqTableQuestion";
 import ReportModal from "./ReportModal";
 import TickTableQuestion from "./TickTableQuestion";
 import VideoPanel from "./VideoPanel";
@@ -105,6 +106,7 @@ export default function QuestionCard({
   guest = false,
 }) {
   const isMcq = question.format === "mcq";
+  const isMcqTable = question.format === "mcq_table";
   const isTickTable = question.format === "tick_table";
   const isMatching = question.format === "matching";
   const options = normalizeOptions(question.options);
@@ -138,7 +140,7 @@ export default function QuestionCard({
   const showVideo = videoOpen && canWatch;
   const submitted =
     review ||
-    (isMcq
+    (isMcq || isMcqTable
       ? selected !== null
       : isTickTable
         ? tickTableSubmitted
@@ -463,6 +465,14 @@ export default function QuestionCard({
                 </div>
               )}
             </>
+          ) : isMcqTable ? (
+            <McqTableQuestion
+              question={question}
+              selected={selected}
+              onSelect={chooseOption}
+              exam={exam}
+              review={review}
+            />
           ) : isTickTable ? (
             <TickTableQuestion
               question={question}

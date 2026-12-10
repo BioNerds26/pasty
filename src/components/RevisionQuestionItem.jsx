@@ -13,6 +13,34 @@ function sourceOf(q) {
   return `${q.session ? sessionLabel(q.session) + " " : ""}${q.year}${q.variant ? ` · V${q.variant}` : ""}`;
 }
 
+function parseTableOptions(rawOptions) {
+  let obj = rawOptions;
+  if (typeof obj === "string") {
+    try {
+      obj = JSON.parse(obj);
+    } catch {
+      obj = {};
+    }
+  }
+  obj = obj && typeof obj === "object" ? obj : {};
+  const headers = Array.isArray(obj.headers) ? obj.headers : [];
+  const rows = ["A", "B", "C", "D"]
+    .map((key) => ({
+      key,
+      cells: Array.isArray(obj[key]) ? obj[key] : [],
+    }))
+    .filter((r) => r.cells.length > 0);
+
+  const colCount = Math.max(headers.length, ...rows.map((r) => r.cells.length), 0);
+  return {
+    headers: Array.from({ length: colCount }, (_, i) => headers[i] ?? ""),
+    rows: rows.map((r) => ({
+      key: r.key,
+      cells: Array.from({ length: colCount }, (_, i) => r.cells[i] ?? ""),
+    })),
+  };
+}
+
 export default function RevisionQuestionItem({
   question: q,
   topic,
@@ -25,8 +53,11 @@ export default function RevisionQuestionItem({
   if (!q) return null;
 
   const isMcq = q.format === "mcq";
+  const isMcqTable = q.format === "mcq_table";
+  const isAnyMcq = isMcq || isMcqTable;
   const options = isMcq ? normalizeOptions(q.options) : [];
-  const points = !isMcq ? pointsOf(q) : [];
+  const tableData = isMcqTable ? parseTableOptions(q.options) : { headers: [], rows: [] };
+  const points = !isAnyMcq ? pointsOf(q) : [];
   const source = sourceOf(q);
   const previousWrong = lastAttempt?.selected_option && !lastAttempt.is_correct ? lastAttempt.selected_option : null;
 
@@ -48,7 +79,7 @@ export default function RevisionQuestionItem({
               {source}
             </span>
           )}
-          {!isMcq && q.max_marks && (
+          {!isAnyMcq && q.max_marks && (
             <span className="rounded-full border border-border/60 px-2.5 py-1 text-muted-foreground">
               {q.max_marks} {q.max_marks === 1 ? "mark" : "marks"}
             </span>
@@ -125,22 +156,98 @@ export default function RevisionQuestionItem({
         </ul>
       )}
 
-      {/* Picture-only MCQ revealed answer fallback */}
-      {revealed && isMcq && options.length === 0 && q.correct_option && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-sm">
-          <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-            Correct answer: {q.correct_option}
-          </span>
-          {previousWrong && (
-            <span className="ml-3 text-xs text-red-600 dark:text-red-400">
-              (Your previous pick: {previousWrong})
-            </span>
-          )}
+      {/* Table MCQ Options (always shown neutrally first; highlighted when revealed) */}
+      {isMcqTable && tableData.rows.length > 0 && (
+        <div className="overflow-x-auto rounded-xl border border-border/60 bg-background/60">
+          <table className="w-full border-collapse text-center text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-border/60 bg-muted/60 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="w-14 px-3 py-2.5 text-left">Option</th>
+                {tableData.headers.map((hdr, idx) => (
+                  <th key={idx} className="border-l border-border/60 px-3 py-2.5 text-center">
+                    {hdr}
+                  </th>
+                ))}
+                {revealed && <th className="w-10 border-l border-border/60 px-2 py-2.5" />}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {tableData.rows.map((row) => {
+                const isCorrect = revealed && row.key === q.correct_option;
+                const isUserWrong = revealed && previousWrong === row.key && row.key !== q.correct_option;
+                return (
+                  <tr
+                    key={row.key}
+                    className={cx(
+                      "transition-colors",
+                      isCorrect
+                        ? "bg-emerald-500/10 text-foreground"
+                        : isUserWrong
+                          ? "bg-red-500/10 text-foreground"
+                          : "text-foreground/90"
+                    )}
+                  >
+                    <td className="px-3 py-2.5 text-left">
+                      <span
+                        className={cx(
+                          "inline-flex size-6 items-center justify-center rounded-md text-xs font-bold",
+                          isCorrect
+                            ? "bg-emerald-500 text-white"
+                            : isUserWrong
+                              ? "bg-red-500 text-white"
+                              : "bg-muted text-muted-foreground"
+                        )}
+                      >
+                        {row.key}
+                      </span>
+                    </td>
+                    {row.cells.map((val, cIdx) => (
+                      <td key={cIdx} className="border-l border-border/60 px-3 py-2.5 leading-snug">
+                        {val}
+                      </td>
+                    ))}
+                    {revealed && (
+                      <td className="border-l border-border/60 px-2 py-2.5 text-center">
+                        {isCorrect && (
+                          <CheckCircle2
+                            aria-label="Correct answer"
+                            className="mx-auto size-4 text-emerald-600 dark:text-emerald-400"
+                          />
+                        )}
+                        {isUserWrong && (
+                          <XCircle
+                            aria-label="Your previous pick"
+                            className="mx-auto size-4 text-red-600 dark:text-red-400"
+                          />
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
+      {/* Picture-only MCQ / Table MCQ revealed answer fallback */}
+      {revealed &&
+        ((isMcq && options.length === 0) || (isMcqTable && tableData.rows.length === 0)) &&
+        q.correct_option && (
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-sm">
+            <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+              Correct answer: {q.correct_option}
+            </span>
+            {previousWrong && (
+              <span className="ml-3 text-xs text-red-600 dark:text-red-400">
+                (Your previous pick: {previousWrong})
+              </span>
+            )}
+          </div>
+        )}
+
       {/* Written / Theory Mark Scheme (shown when revealed) */}
-      {revealed && !isMcq && (
+      {revealed && !isAnyMcq && (
         <div className="space-y-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/[0.06] p-3.5 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
