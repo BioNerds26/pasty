@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BellPlus, FileUp, ShieldCheck, TriangleAlert } from "lucide-react";
+import { BellPlus, FileUp, Power, ShieldCheck, TriangleAlert, Wrench } from "lucide-react";
 
 import AnnouncementsManager from "../../components/admin/AnnouncementsManager";
 import BulkImportModal from "../../components/admin/BulkImportModal";
@@ -14,7 +14,55 @@ import ReportedQuestions, { countPendingReports } from "../../components/admin/R
 import StudentsManager from "../../components/admin/StudentsManager";
 import Segmented from "../../components/Segmented";
 import Toast, { useToast } from "../../components/Toast";
+import { fetchMaintenance, setMaintenance } from "../../lib/maintenance";
 import { isConfigured } from "../../lib/plan";
+
+// Button that closes the site to all students (maintenance page) and opens it again. Admins are never blocked.
+function MaintenanceSwitch() {
+  const [on, setOn] = useState(null); // null = loading
+  const [busy, setBusy] = useState(false);
+  const { toast, show, dismiss } = useToast();
+
+  useEffect(() => {
+    fetchMaintenance().then((v) => setOn(v ?? false));
+  }, []);
+
+  async function toggle() {
+    const next = !on;
+    const ok = window.confirm(
+      next
+        ? "Turn ON maintenance mode?\nEvery student will see the 'Under maintenance' page. You (admin) can still use the site."
+        : "Turn OFF maintenance mode and open the site to students again?"
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      setOn(await setMaintenance(next));
+      show(next ? "Maintenance mode is ON: students can't open the site" : "Site is open for students again");
+    } catch (e) {
+      show(e.message || "Could not change it");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Toast toast={toast} onClose={dismiss} />
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={busy || on === null}
+        className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:opacity-60 ${
+          on ? "bg-amber-500 text-white hover:opacity-90" : "border border-border bg-card hover:border-primary"
+        }`}
+      >
+        {on ? <Power className="size-4" /> : <Wrench className="size-4" />}
+        {on === null ? "…" : on ? "Maintenance ON: open site to students" : "Close site for maintenance"}
+      </button>
+    </>
+  );
+}
 
 function QuestionBank({ initialEditing }) {
   const [editing, setEditing] = useState(initialEditing ?? null);
@@ -98,6 +146,8 @@ export default function Admin() {
           <p className="mt-1 text-sm text-muted-foreground">Add questions, manage student plans, send messages & weekly quizzes.</p>
         </div>
 
+        <div className="flex flex-wrap gap-2">
+        <MaintenanceSwitch />
         <button
           type="button"
           onClick={() => setTab("messages")}
@@ -105,6 +155,7 @@ export default function Admin() {
         >
           <BellPlus className="size-4" /> Send Message / Weekly Quiz
         </button>
+        </div>
       </div>
 
       <div className="max-w-full overflow-x-auto">

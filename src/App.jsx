@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Footer from "./components/Footer";
 import MobileBottomNav from "./components/MobileBottomNav";
 import Navbar from "./components/Navbar";
+import MaintenancePage from "./components/MaintenancePage";
 import OfflineBanner from "./components/OfflineBanner";
 import PlanBanner from "./components/PlanBanner";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
@@ -27,6 +28,7 @@ import Profile from "./pages/Profile";
 import Revision from "./pages/Revision";
 import Signup from "./pages/Signup";
 import { useAuth } from "./lib/auth";
+import { useMaintenance } from "./lib/maintenance";
 import { captureRefFromUrl } from "./lib/referral";
 import { pageWidth } from "./lib/layout";
 import { cx } from "./lib/utils";
@@ -42,7 +44,8 @@ function Placeholder({ title }) {
 
 export default function App() {
   const { pathname, search } = useLocation();
-  const { user } = useAuth();
+  const { user, profile, profileLoading, isAdmin } = useAuth();
+  const [maintenance] = useMaintenance();
 
   useEffect(() => {
     captureRefFromUrl(search);
@@ -54,6 +57,14 @@ export default function App() {
         <Route path="/p/:token" element={<ParentPublicReport />} />
       </Routes>
     );
+  }
+
+  // Maintenance mode: everyone except admins sees the maintenance page. Logged-out visitors can still open the
+  // login pages, so the admin can sign in (a student who signs in is shown the maintenance page right after).
+  if (maintenance && !isAdmin) {
+    const loginPage = pathname === "/login" || pathname === "/forgot-password";
+    if (user && (profileLoading || !profile)) return <div className="min-h-screen bg-white" />; // wait: could be the admin
+    if (user || !loginPage) return <MaintenancePage showAdminLink={!user} />;
   }
 
   return (
