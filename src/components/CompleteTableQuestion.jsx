@@ -40,19 +40,18 @@ export default function CompleteTableQuestion({
   return (
     <div className="mt-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>Complete each row below. Short blanks accept typing; slots with choices let you tap to fill.</span>
+        <span>Complete each row below.</span>
         {!submitted && hasAnyTableEntry(answers) && (
           <button
             type="button"
             onClick={() => onChangeAnswers({})}
             className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
           >
-            <RotateCcw className="size-3.5" /> Clear
+            <RotateCcw className="size-3.5" /> Clear all
           </button>
         )}
       </div>
 
-      {/* Row Cards — Mobile-first */}
       <div className="space-y-3">
         {rows.map((row, rIdx) => {
           const givenCells = row.cells.filter((c) => c.kind === "given");
@@ -63,28 +62,29 @@ export default function CompleteTableQuestion({
               key={row.id}
               className="rounded-xl border border-border/60 bg-muted/25 p-4 transition"
             >
-              {/* عنوان الصف أو القيم المعطاة (Given) */}
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {row.title || `Row ${rIdx + 1}`}
+              {/* رأس الكارت: رقم صغير + القيمة المعطاة بشكل بارز وواضح */}
+              <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-border/50 pb-2.5">
+                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-bold text-muted-foreground">
+                  {rIdx + 1}
                 </span>
-                {givenCells.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+                {givenCells.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2">
                     {givenCells.map((gc) => (
-                      <span
-                        key={gc.id}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-card px-2.5 py-1 text-xs border border-border/60"
-                      >
-                        <span className="text-muted-foreground">{gc.label}:</span>
+                      <div key={gc.id} className="flex flex-wrap items-baseline gap-1.5 text-sm">
+                        <span className="text-xs text-muted-foreground">{gc.label}:</span>
                         <strong className="font-semibold text-foreground">{gc.text}</strong>
-                      </span>
+                      </div>
                     ))}
                   </div>
+                ) : (
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    {row.title || `Row ${rIdx + 1}`}
+                  </span>
                 )}
               </div>
 
-              {/* الخانات المطلوب ملؤها في هذا الصف */}
-              <div className="grid gap-3 sm:grid-cols-2">
+              {/* الخانات المطلوب ملؤها */}
+              <div className={cx("grid gap-3", inputCells.length > 1 && "sm:grid-cols-2")}>
                 {inputCells.map((cell) => {
                   const val = answers[cell.id] ?? "";
                   const cellRes = result?.cellResults?.[cell.id];
@@ -104,7 +104,7 @@ export default function CompleteTableQuestion({
                       key={cell.id}
                       className={cx(
                         "space-y-1.5",
-                        cell.kind === "choice" && "sm:col-span-2"
+                        cell.kind === "choice" && inputCells.length > 1 && "sm:col-span-2"
                       )}
                     >
                       <label className="block text-xs font-medium text-muted-foreground">
@@ -112,7 +112,7 @@ export default function CompleteTableQuestion({
                       </label>
 
                       {cell.kind === "short" ? (
-                        <div className={cx("flex items-center gap-2 rounded-xl border px-3 py-2 transition", toneClass)}>
+                        <div className={cx("flex items-center gap-2 rounded-xl border px-3 py-2.5 transition", toneClass)}>
                           <input
                             type="text"
                             value={val}
@@ -167,7 +167,6 @@ export default function CompleteTableQuestion({
                               ))}
                           </button>
 
-                          {/* اختيارات Tap-to-Fill بتفتح مباشرة تحت الخانة */}
                           {!locked && isActiveChoice && choices.length > 0 && (
                             <div className="flex flex-wrap gap-2 rounded-xl border border-primary/30 bg-card p-3">
                               {choices.map((opt) => {
@@ -196,7 +195,6 @@ export default function CompleteTableQuestion({
                         </div>
                       )}
 
-                      {/* إظهار الإجابة الصحيحة تحت الخانة الغلط بعد التصحيح */}
                       {submitted && !cellRes?.isCorrect && cellRes?.expected && (
                         <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
                           Correct: <span className="underline">{cellRes.expected}</span>
