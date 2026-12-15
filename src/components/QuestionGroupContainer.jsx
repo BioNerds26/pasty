@@ -1,14 +1,16 @@
 // src/components/QuestionGroupContainer.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronDown, ChevronUp, PinOff } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronUp } from "lucide-react";
 import { normalizeCompleteTableOptions } from "../lib/completeTable";
+import { paperShort, sessionLabel } from "../lib/practice";
 import { cx } from "../lib/utils";
 import {
   cleanStemBreaks,
-  ImageLightbox,
-  MediaTray,
+  InlineImageBox,
+  InlineMediaViewer,
   normalizeMediaList,
   RichStemText,
+  StickyMediaChips,
 } from "./QuestionMedia";
 
 export default function QuestionGroupContainer({
@@ -21,11 +23,11 @@ export default function QuestionGroupContainer({
   const headerRef = useRef(null);
   const [compactSticky, setCompactSticky] = useState(false);
   const [introExpanded, setIntroExpanded] = useState(false);
-  const [lightboxItem, setLightboxItem] = useState(null);
-  const [pinnedItem, setPinnedItem] = useState(null);
+  const [activeHeaderUrl, setActiveHeaderUrl] = useState(null);
+  const [stickyImageUrl, setStickyImageUrl] = useState(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  // مراقبة اختفاء المقدمة من الشاشة عشان الشريط المنكمش يظهر وقتها بس
+  // مراقبة اختفاء المقدمة عشان الشريط المنكمش يظهر وقت النزول فقط
   useEffect(() => {
     const el = headerRef.current;
     if (!el) return;
@@ -37,7 +39,7 @@ export default function QuestionGroupContainer({
     return () => observer.disconnect();
   }, []);
 
-  // تصغير الرسمة المثبتة تلقائياً لما كيبورد الموبايل يفتح
+  // إخفاء درج الصورة المؤقت لو كيبورد الموبايل فتح أثناء الكتابة
   useEffect(() => {
     const onFocusIn = (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") {
@@ -53,7 +55,7 @@ export default function QuestionGroupContainer({
     };
   }, []);
 
-  // تجميع وإزالة تكرار الصور المشتركة على مستوى المجموعة
+  // تجميع وإزالة تكرار الصور المشتركة على مستوى السؤال الكبير
   const { sharedMedia, sharedUrlSet } = useMemo(() => {
     const excludedTableUrls = new Set(
       questions
@@ -72,10 +74,14 @@ export default function QuestionGroupContainer({
       });
     });
 
-    // أي صورة ظهرت في أكتر من جزئية (أو في الجزئية الأولى مع وجود shared_stem) تطلع فوق مرة واحدة
     const sharedUrls = [];
     urlCounts.forEach((cnt, url) => {
-      if (cnt > 1 || (questions.length > 1 && first.shared_stem && (first.stem_image_urls || []).includes(url))) {
+      if (
+        cnt > 1 ||
+        (questions.length > 1 &&
+          first.shared_stem &&
+          (first.stem_image_urls || []).includes(url))
+      ) {
         sharedUrls.push(url);
       }
     });
@@ -92,12 +98,32 @@ export default function QuestionGroupContainer({
     ? `Question ${first.question_number}`
     : `Question ${startIndex + 1}`;
 
-  // إزاحة الشريط اللازق عشان ميركبش فوق الـ Navbar أو شريط تايمر الامتحان
+  const sourceLabel = first.year
+    ? `${first.session ? sessionLabel(first.session) + " " : ""}${first.year}${
+        first.variant ? ` · V${first.variant}` : ""
+      }`
+    : null;
+
   const stickyTopClass = examRunning ? "top-32" : "top-16";
+  const activeStickyItem = sharedMedia.find((m) => m.url === stickyImageUrl) || null;
+
+  // لما الطالب يدوس على كبسولة Fig. جوه أي جزئية: تفتح جوه الشريط لو نازل، أو جوه المقدمة لو فوق
+  function handleOpenGroupMedia(item) {
+    if (!item) return;
+    if (compactSticky) {
+      setStickyImageUrl((prev) => (prev === item.url ? null : item.url));
+      setIntroExpanded(false);
+    } else {
+      if (sharedMedia.length >= 2) {
+        setActiveHeaderUrl((prev) => (prev === item.url ? null : item.url));
+      }
+      headerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl rounded-2xl border border-border/70 border-t-4 border-t-primary bg-muted/45 p-2.5 sm:p-4">
-      {/* 1. الشريط المنكمش المحبوس جوه الحاضنة بس */}
+      {/* 1. الشريط المنكمش المحبوس جوه الحاضنة — بدون Popup */}
       {compactSticky && (sharedStem || sharedMedia.length > 0) && (
         <div
           className={cx(
@@ -113,52 +139,78 @@ export default function QuestionGroupContainer({
               {sharedStem && (
                 <button
                   type="button"
-                  onClick={() => setIntroExpanded((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border/60 bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
+                  onClick={() => {
+                    setIntroExpanded((v) => !v);
+                    setStickyImageUrl(null);
+                  }}
+                  className={cx(
+                    "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition",
+                    introExpanded
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border/60 bg-background text-foreground hover:bg-muted"
+                  )}
                 >
-                  <BookOpen className="size-3.5 text-primary" />
+                  <BookOpen className="size-3.5" />
                   Intro
-                  {introExpanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+                  {introExpanded ? (
+                    <ChevronUp className="size-3.5" />
+                  ) : (
+                    <ChevronDown className="size-3.5" />
+                  )}
                 </button>
               )}
             </div>
-            <MediaTray media={sharedMedia} onOpenMedia={setLightboxItem} compact />
+
+            <StickyMediaChips
+              media={sharedMedia}
+              activeUrl={stickyImageUrl}
+              onToggleMedia={(item) => {
+                setStickyImageUrl((prev) => (prev === item.url ? null : item.url));
+                setIntroExpanded(false);
+              }}
+            />
           </div>
 
+          {/* درج المقدمة جوه الشريط */}
           {introExpanded && sharedStem && (
             <div className="mt-2 max-h-40 overflow-y-auto rounded-xl border border-border/60 bg-background p-3 text-xs leading-relaxed text-foreground">
-              <RichStemText text={sharedStem} media={sharedMedia} onOpenMedia={setLightboxItem} />
+              <RichStemText
+                text={sharedStem}
+                media={sharedMedia}
+                onSelectMedia={(item) => {
+                  setStickyImageUrl(item.url);
+                  setIntroExpanded(false);
+                }}
+              />
             </div>
           )}
 
-          {/* الرسمة المثبتة مؤقتاً (بتنكمش لو الكيبورد فتح) */}
-          {pinnedItem && !keyboardOpen && (
-            <div className="relative mt-2 rounded-xl border border-primary/40 bg-white p-2">
-              <button
-                type="button"
-                onClick={() => setPinnedItem(null)}
-                className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-[11px] font-medium text-white hover:bg-black"
-              >
-                <PinOff className="size-3" /> Unpin
-              </button>
-              <img
-                src={pinnedItem.url}
-                alt={pinnedItem.label}
-                onClick={() => setLightboxItem(pinnedItem)}
-                className="mx-auto max-h-44 cursor-zoom-in object-contain"
-              />
+          {/* درج الصورة جوه الشريط مباشرة (بيختفي لو الكيبورد فتح) */}
+          {activeStickyItem && !keyboardOpen && (
+            <div className="mt-2">
+              <InlineImageBox item={activeStickyItem} compactHeight />
             </div>
           )}
         </div>
       )}
 
-      {/* 2. راس السؤال الكبير (المقدمة المشتركة + أزرار الصور) */}
+      {/* 2. راس السؤال الكبير (بيانات الورقة مرة واحدة + المقدمة + الصور) */}
       <div ref={headerRef} className="mb-3 px-1.5 pt-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
               {qLabel}
             </h2>
+            {first.paper && (
+              <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-foreground border border-border/60">
+                {paperShort(first.paper)}
+              </span>
+            )}
+            {sourceLabel && (
+              <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground border border-border/60">
+                {sourceLabel}
+              </span>
+            )}
             <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground border border-border/60">
               {questions.length} parts · {totalMarks} {totalMarks === 1 ? "mark" : "marks"}
             </span>
@@ -169,15 +221,23 @@ export default function QuestionGroupContainer({
           <RichStemText
             text={sharedStem}
             media={sharedMedia}
-            onOpenMedia={setLightboxItem}
+            onSelectMedia={(item) =>
+              sharedMedia.length >= 2 &&
+              setActiveHeaderUrl((prev) => (prev === item.url ? null : item.url))
+            }
             className="mt-2.5 text-sm leading-relaxed text-foreground sm:text-base"
           />
         )}
 
         {sharedMedia.length > 0 && (
-          <div className="mt-3">
-            <MediaTray media={sharedMedia} onOpenMedia={setLightboxItem} />
-          </div>
+          <InlineMediaViewer
+            media={sharedMedia}
+            activeUrl={activeHeaderUrl}
+            onToggleMedia={(item) =>
+              setActiveHeaderUrl((prev) => (prev === item.url ? null : item.url))
+            }
+            className="mt-3"
+          />
         )}
       </div>
 
@@ -188,19 +248,10 @@ export default function QuestionGroupContainer({
             inGroup: true,
             sharedMedia,
             sharedUrlSet,
-            onOpenGroupMedia: setLightboxItem,
+            onOpenGroupMedia: handleOpenGroupMedia,
           })
         )}
       </div>
-
-      <ImageLightbox
-        item={lightboxItem}
-        pinned={pinnedItem?.url === lightboxItem?.url}
-        onPinToggle={(item) =>
-          setPinnedItem((prev) => (prev?.url === item.url ? null : item))
-        }
-        onClose={() => setLightboxItem(null)}
-      />
     </div>
   );
 }
