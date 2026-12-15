@@ -29,7 +29,7 @@ import CompleteTableQuestion from "./CompleteTableQuestion";
 import KeywordText from "./KeywordText";
 import MatchingQuestion from "./MatchingQuestion";
 import McqTableQuestion from "./McqTableQuestion";
-import { ImageLightbox, MediaTray, normalizeMediaList, RichStemText } from "./QuestionMedia";
+import { InlineMediaViewer, normalizeMediaList, RichStemText } from "./QuestionMedia";
 import ReportModal from "./ReportModal";
 import TickTableQuestion from "./TickTableQuestion";
 import VideoPanel from "./VideoPanel";
@@ -145,7 +145,7 @@ export default function QuestionCard({
   const [hintOpen, setHintOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [localLightbox, setLocalLightbox] = useState(null);
+  const [activeOwnUrl, setActiveOwnUrl] = useState(null);
 
   const sourceTableUrl = isCompleteTable
     ? normalizeCompleteTableOptions(question.options).sourceTableImage
@@ -155,7 +155,17 @@ export default function QuestionCard({
   );
   const ownMedia = normalizeMediaList(ownUrls);
   const clickableMedia = [...ownMedia, ...sharedMedia];
-  const openMedia = onOpenGroupMedia || setLocalLightbox;
+
+  function handleSelectInlineRef(item) {
+    if (!item) return;
+    if (ownMedia.some((m) => m.url === item.url)) {
+      if (ownMedia.length >= 2) {
+        setActiveOwnUrl((prev) => (prev === item.url ? null : item.url));
+      }
+      return;
+    }
+    onOpenGroupMedia?.(item);
+  }
 
   const canWatch = !exam;
   const showVideo = videoOpen && canWatch;
@@ -362,15 +372,28 @@ export default function QuestionCard({
   return (
     <div className={cx("grid gap-6", wide ? "lg:grid-cols-[minmax(0,1fr)_480px]" : "mx-auto max-w-3xl")}>
       <div className="min-w-0 space-y-6">
-        <section className="rounded-2xl border border-border/60 bg-card p-6 shadow-none sm:p-8">
+        <section className="rounded-2xl border border-border/60 bg-card p-5 shadow-none sm:p-7">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium">
-              <span className="rounded-full bg-muted px-2.5 py-1 text-foreground">{paperShort(question.paper)}</span>
-              {sourceLabel && (
-                <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{sourceLabel}</span>
+              {!inGroup && (
+                <span className="rounded-full bg-muted px-2.5 py-1 text-foreground">
+                  {paperShort(question.paper)}
+                </span>
+              )}
+              {!inGroup && sourceLabel && (
+                <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
+                  {sourceLabel}
+                </span>
               )}
               {question.question_number && (
-                <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
+                <span
+                  className={cx(
+                    "rounded-full px-2.5 py-1",
+                    inGroup
+                      ? "bg-primary/10 font-semibold text-primary"
+                      : "bg-muted text-muted-foreground"
+                  )}
+                >
                   Q{question.question_number}
                   {question.sub_label || ""}
                 </span>
@@ -392,7 +415,7 @@ export default function QuestionCard({
               <RichStemText
                 text={question.shared_stem}
                 media={clickableMedia}
-                onOpenMedia={openMedia}
+                onSelectMedia={handleSelectInlineRef}
               />
             </div>
           )}
@@ -401,15 +424,20 @@ export default function QuestionCard({
             <RichStemText
               text={question.stem}
               media={clickableMedia}
-              onOpenMedia={openMedia}
-              className="mt-6 text-base leading-relaxed sm:text-lg"
+              onSelectMedia={handleSelectInlineRef}
+              className="mt-5 text-base leading-relaxed sm:text-lg"
             />
           )}
 
           {ownMedia.length > 0 && (
-            <div className="mt-4">
-              <MediaTray media={ownMedia} onOpenMedia={openMedia} />
-            </div>
+            <InlineMediaViewer
+              media={ownMedia}
+              activeUrl={activeOwnUrl}
+              onToggleMedia={(item) =>
+                setActiveOwnUrl((prev) => (prev === item.url ? null : item.url))
+              }
+              className="mt-4"
+            />
           )}
 
           <div className="mt-5 flex items-center justify-end gap-0.5">
@@ -437,7 +465,7 @@ export default function QuestionCard({
             </div>
           )}
 
-          <div className="mt-6 space-y-3">
+          <div className="mt-5 space-y-3">
             {!exam && (
               <>
                 <VideoButton unlocked={canWatch} open={showVideo} onClick={toggleVideo} />
@@ -753,10 +781,6 @@ export default function QuestionCard({
           questionId={question.id}
           userId={userId}
         />
-      )}
-
-      {!onOpenGroupMedia && (
-        <ImageLightbox item={localLightbox} onClose={() => setLocalLightbox(null)} />
       )}
     </div>
   );
