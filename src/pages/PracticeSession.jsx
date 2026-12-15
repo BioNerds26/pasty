@@ -11,11 +11,13 @@ import {
 } from "lucide-react";
 
 import Modal from "../components/Modal";
+import QuestionGroupContainer from "../components/QuestionGroupContainer";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import QuestionCard from "../components/QuestionCard";
 import UpgradeModal from "../components/UpgradeModal";
 import { clearActiveSession, readActiveSession, saveActiveSession } from "../lib/activeSession";
 import { latestMissedIds } from "../lib/analytics";
+import { gradeCompleteTable, hasAnyTableEntry } from "../lib/completeTable";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
@@ -373,6 +375,18 @@ export default function PracticeSession() {
           marking_status: "auto_marked",
           time_spent_seconds: perQuestion,
         });
+      } else if (q.format === "complete_table" && hasAnyTableEntry(d?.completeTableAnswers)) {
+        const graded = gradeCompleteTable(q, d.completeTableAnswers);
+        nextResults[q.id] = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+        rows.push({
+          user_id: userId,
+          question_id: q.id,
+          answer_text: JSON.stringify(d.completeTableAnswers),
+          is_correct: graded.isCorrect,
+          marks_awarded: graded.score,
+          marking_status: "auto_marked",
+          time_spent_seconds: perQuestion,
+        });
       }
     }
 
@@ -448,6 +462,22 @@ export default function PracticeSession() {
       updatedAt: Date.now(),
     });
   }, [userId, exam, board, questions, results, drafts, index, finished, title, mode, style, vertical]);
+
+  // تجميع الأسئلة المتتالية اللي ليها نفس group_id عشان تظهر جوه حاضنة واحدة في الوضع العمودي
+  const verticalBlocks = useMemo(() => {
+    if (!questions?.length) return [];
+    const blocks = [];
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i];
+      const prev = blocks[blocks.length - 1];
+      if (q.group_id && prev?.groupId === q.group_id) {
+        prev.items.push(q);
+      } else {
+        blocks.push({ groupId: q.group_id || null, startIndex: i, items: [q] });
+      }
+    }
+    return blocks;
+  }, [questions]);
 
   const header = (
     <div className="mb-6">
@@ -607,6 +637,7 @@ export default function PracticeSession() {
     if (q.format === "mcq" || q.format === "mcq_table") return Boolean(d?.selected);
     if (q.format === "tick_table") return hasAnyTick(d?.tickTableSelected);
     if (q.format === "matching") return hasAnyLink(d?.matchingPairs);
+    if (q.format === "complete_table") return hasAnyTableEntry(d?.completeTableAnswers);
     return Boolean(d?.text?.trim());
   };
   const answeredCount =
@@ -629,6 +660,10 @@ export default function PracticeSession() {
       } else if (q.format === "matching") {
         if (hasAnyLink(d?.matchingPairs)) {
           score += gradeMatching(q, d.matchingPairs).score;
+        }
+      } else if (q.format === "complete_table") {
+        if (hasAnyTableEntry(d?.completeTableAnswers)) {
+          score += gradeCompleteTable(q, d.completeTableAnswers).score;
         }
       } else if (d?.selfMarks != null) {
         score += d.selfMarks;
@@ -655,6 +690,7 @@ export default function PracticeSession() {
     question.format !== "mcq_table" &&
     question.format !== "tick_table" &&
     question.format !== "matching" &&
+    question.format !== "complete_table" &&
     pointsOf(question).length > 0 &&
     Boolean(d.revealed) &&
     d.selfMarks == null;
@@ -731,150 +767,184 @@ export default function PracticeSession() {
       )}
 
       <div className={column}>
-      {review && (
-        <div className={cx("mb-6 rounded-2xl border border-border/60 bg-card p-6 shadow-none", vertical && narrow)}>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Paper submitted
-              </p>
-              <p className="mt-1 text-3xl font-semibold tracking-tight">
-                {score} <span className="text-muted-foreground">/ {maxScore}</span>
-                <span className="ml-3 text-lg text-primary">{percent}%</span>
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Time used {formatTime(usedSeconds)}
-                {duration ? ` of ${formatTime(duration)}` : ""}
-              </p>
-            </div>
-            <Link
-              to="/practice"
-              className="inline-flex h-10 items-center rounded-xl border border-border/60 px-4 text-sm font-medium transition hover:bg-muted"
-            >
-              Back to practice
-            </Link>
-          </div>
-          <p className="mt-4 rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
-            {waitingToMark > 0
-              ? `Go through each question to see the corrections and video explanations. ${waitingToMark} written ${
-                  waitingToMark === 1 ? "answer is" : "answers are"
-                } waiting for you to self-mark, and your score updates as you do.`
-              : "Go through each question to see the corrections and video explanations."}
-          </p>
-          {examError && <p className="mt-3 text-xs text-destructive">{examError}</p>}
-        </div>
-      )}
-
-      <div className={cx("mb-5 space-y-3", vertical && narrow)}>
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            {vertical ? `${questions.length} questions` : `Question ${index + 1} of ${questions.length}`}
-          </span>
-          <span>{answeredCount} answered</span>
-        </div>
-        <div className="h-1 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-primary transition-all"
-            style={{ width: `${(answeredCount / questions.length) * 100}%` }}
-          />
-        </div>
-        <div ref={navRef} className="flex w-full min-w-0 max-w-full gap-1.5 overflow-x-auto px-1.5 py-1.5">
-          {questions.map((q, i) => (
-            <button
-              key={q.id}
-              type="button"
-              onClick={() => (vertical ? scrollToQuestion(i) : setIndex(i))}
-              aria-label={`Go to question ${i + 1}`}
-              aria-current={i === index}
-              className={cx(
-                "size-8 min-w-8 shrink-0 rounded-lg border text-xs font-medium transition",
-                chipTone(q) ?? "border-border/60 bg-card text-muted-foreground hover:bg-muted",
-                i === index && "ring-2 ring-primary"
-              )}
-            >
-              {i + 1}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {vertical ? (
-        <div className="space-y-10">
-          {questions.map((q, i) => (
-            <div key={q.id} id={`question-${i}`} className="scroll-mt-24">
-              <p className="mx-auto mb-3 max-w-3xl text-sm font-medium text-muted-foreground">
-                Question {i + 1} of {questions.length}
-              </p>
-              <QuestionCard
-                question={q}
-                userId={userId}
-                mode={cardMode}
-                draft={drafts[q.id] ?? {}}
-                onDraft={(patch) => patchDraft(q.id, patch)}
-                bookmarked={bookmarks.has(q.id)}
-                onToggleBookmark={toggleBookmark}
-                onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
-                isLast={i === questions.length - 1}
-                onWide={ignoreWide}
-                onNext={() => {
-                  if (i < questions.length - 1) scrollToQuestion(i + 1);
-                  else if (!exam) setFinished(true);
-                }}
-              />
-            </div>
-          ))}
-          <div className={cx(narrow, "flex justify-end")}>{endButton}</div>
-        </div>
-      ) : (
-        <>
-          <QuestionCard
-            key={question.id}
-            question={question}
-            userId={userId}
-            mode={cardMode}
-            draft={drafts[question.id] ?? {}}
-            onDraft={(patch) => patchDraft(question.id, patch)}
-            bookmarked={bookmarks.has(question.id)}
-            onToggleBookmark={toggleBookmark}
-            onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
-            isLast={isLast}
-            onWide={setWide}
-            onNext={() => {
-              if (!isLast) setIndex((i) => i + 1);
-              else if (!exam) setFinished(true);
-            }}
-          />
-
-          <div className="mt-8 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setIndex((i) => Math.max(0, i - 1))}
-              disabled={index === 0}
-              className={cx(navOutline, "disabled:opacity-40")}
-            >
-              <ChevronLeft className="size-4" /> Previous
-            </button>
-            {!isLast ? (
-              <button type="button" onClick={() => setIndex((i) => i + 1)} className={navButton}>
-                Next <ChevronRight className="size-4" />
-              </button>
-            ) : review ? (
-              <Link to="/practice" className={navButton}>
-                Done <FinishIcon className="size-4" />
+        {review && (
+          <div className={cx("mb-6 rounded-2xl border border-border/60 bg-card p-6 shadow-none", vertical && narrow)}>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Paper submitted
+                </p>
+                <p className="mt-1 text-3xl font-semibold tracking-tight">
+                  {score} <span className="text-muted-foreground">/ {maxScore}</span>
+                  <span className="ml-3 text-lg text-primary">{percent}%</span>
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Time used {formatTime(usedSeconds)}
+                  {duration ? ` of ${formatTime(duration)}` : ""}
+                </p>
+              </div>
+              <Link
+                to="/practice"
+                className="inline-flex h-10 items-center rounded-xl border border-border/60 px-4 text-sm font-medium transition hover:bg-muted"
+              >
+                Back to practice
               </Link>
-            ) : exam ? (
-              <button type="button" onClick={() => setConfirmOpen(true)} className={navButton}>
-                Submit Paper <ClipboardCheck className="size-4" />
-              </button>
-            ) : (
-              <button type="button" onClick={() => setFinished(true)} className={navButton}>
-                Finish <FinishIcon className="size-4" />
-              </button>
-            )}
+            </div>
+            <p className="mt-4 rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
+              {waitingToMark > 0
+                ? `Go through each question to see the corrections and video explanations. ${waitingToMark} written ${
+                    waitingToMark === 1 ? "answer is" : "answers are"
+                  } waiting for you to self-mark, and your score updates as you do.`
+                : "Go through each question to see the corrections and video explanations."}
+            </p>
+            {examError && <p className="mt-3 text-xs text-destructive">{examError}</p>}
           </div>
-        </>
-      )}
+        )}
 
+        <div className={cx("mb-5 space-y-3", vertical && narrow)}>
+          <div className="flex items-center justify-between text-sm text-muted-foreground">
+            <span>
+              {vertical ? `${questions.length} questions` : `Question ${index + 1} of ${questions.length}`}
+            </span>
+            <span>{answeredCount} answered</span>
+          </div>
+          <div className="h-1 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{ width: `${(answeredCount / questions.length) * 100}%` }}
+            />
+          </div>
+          <div ref={navRef} className="flex w-full min-w-0 max-w-full gap-1.5 overflow-x-auto px-1.5 py-1.5">
+            {questions.map((q, i) => (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => (vertical ? scrollToQuestion(i) : setIndex(i))}
+                aria-label={`Go to question ${i + 1}`}
+                aria-current={i === index}
+                className={cx(
+                  "size-8 min-w-8 shrink-0 rounded-lg border text-xs font-medium transition",
+                  chipTone(q) ?? "border-border/60 bg-card text-muted-foreground hover:bg-muted",
+                  i === index && "ring-2 ring-primary"
+                )}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {vertical ? (
+          <div className="space-y-8">
+            {verticalBlocks.map((block) =>
+              block.groupId && block.items.length > 1 ? (
+                <QuestionGroupContainer
+                  key={`${block.groupId}-${block.startIndex}`}
+                  questions={block.items}
+                  startIndex={block.startIndex}
+                  examRunning={examRunning}
+                  renderPart={(q, idx, groupProps) => (
+                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-36">
+                      <QuestionCard
+                        question={q}
+                        userId={userId}
+                        mode={cardMode}
+                        draft={drafts[q.id] ?? {}}
+                        onDraft={(patch) => patchDraft(q.id, patch)}
+                        bookmarked={bookmarks.has(q.id)}
+                        onToggleBookmark={toggleBookmark}
+                        onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
+                        isLast={idx === questions.length - 1}
+                        onWide={ignoreWide}
+                        onNext={() => {
+                          if (idx < questions.length - 1) scrollToQuestion(idx + 1);
+                          else if (!exam) setFinished(true);
+                        }}
+                        {...groupProps}
+                      />
+                    </div>
+                  )}
+                />
+              ) : (
+                block.items.map((q, offset) => {
+                  const idx = block.startIndex + offset;
+                  return (
+                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-24">
+                      <p className="mx-auto mb-3 max-w-3xl text-sm font-medium text-muted-foreground">
+                        Question {idx + 1} of {questions.length}
+                      </p>
+                      <QuestionCard
+                        question={q}
+                        userId={userId}
+                        mode={cardMode}
+                        draft={drafts[q.id] ?? {}}
+                        onDraft={(patch) => patchDraft(q.id, patch)}
+                        bookmarked={bookmarks.has(q.id)}
+                        onToggleBookmark={toggleBookmark}
+                        onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
+                        isLast={idx === questions.length - 1}
+                        onWide={ignoreWide}
+                        onNext={() => {
+                          if (idx < questions.length - 1) scrollToQuestion(idx + 1);
+                          else if (!exam) setFinished(true);
+                        }}
+                      />
+                    </div>
+                  );
+                })
+              )
+            )}
+            <div className={cx(narrow, "flex justify-end")}>{endButton}</div>
+          </div>
+        ) : (
+          <>
+            <QuestionCard
+              key={question.id}
+              question={question}
+              userId={userId}
+              mode={cardMode}
+              draft={drafts[question.id] ?? {}}
+              onDraft={(patch) => patchDraft(question.id, patch)}
+              bookmarked={bookmarks.has(question.id)}
+              onToggleBookmark={toggleBookmark}
+              onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
+              isLast={isLast}
+              onWide={setWide}
+              onNext={() => {
+                if (!isLast) setIndex((i) => i + 1);
+                else if (!exam) setFinished(true);
+              }}
+            />
+
+            <div className="mt-8 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setIndex((i) => Math.max(0, i - 1))}
+                disabled={index === 0}
+                className={cx(navOutline, "disabled:opacity-40")}
+              >
+                <ChevronLeft className="size-4" /> Previous
+              </button>
+              {!isLast ? (
+                <button type="button" onClick={() => setIndex((i) => i + 1)} className={navButton}>
+                  Next <ChevronRight className="size-4" />
+                </button>
+              ) : review ? (
+                <Link to="/practice" className={navButton}>
+                  Done <FinishIcon className="size-4" />
+                </Link>
+              ) : exam ? (
+                <button type="button" onClick={() => setConfirmOpen(true)} className={navButton}>
+                  Submit Paper <ClipboardCheck className="size-4" />
+                </button>
+              ) : (
+                <button type="button" onClick={() => setFinished(true)} className={navButton}>
+                  Finish <FinishIcon className="size-4" />
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Submit this paper?" maxWidth="max-w-md">
