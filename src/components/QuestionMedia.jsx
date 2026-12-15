@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  ChevronUp,
   Image as ImageIcon,
   RotateCcw,
   ZoomIn,
@@ -44,11 +45,9 @@ function findMatchingMedia(part, media) {
   const digits = part.match(/\d+(?:\.\d+)?/)?.[0] || "";
   const major = digits.split(".")[0];
 
-  // نفصل صور الجداول عن صور الرسومات عشان Table 2.1 متفتحش Fig. 2 بالغلط
   const pool = media.filter((m) => (wantsTable ? m.isTable : !m.isTable));
   if (!pool.length) return null;
 
-  // 1. تطابق تام بالرقم (مثل 2.1)
   const exact = pool.find(
     (m) =>
       digits &&
@@ -58,11 +57,9 @@ function findMatchingMedia(part, media) {
   );
   if (exact) return exact;
 
-  // 2. تطابق بالرقم الرئيسي لو في صورة واحدة مطابقة (مثل Fig. 2.1 مع Fig. 2)
   const majorMatch = pool.find((m) => major && m.label.includes(major));
   if (majorMatch) return majorMatch;
 
-  // 3. لو فيه رسمة واحدة فقط في المجموعة والنص يشير لـ Fig
   if (!wantsTable && pool.length === 1) return pool[0];
 
   return null;
@@ -103,7 +100,7 @@ export function RichStemText({ text, media = [], onSelectMedia, className }) {
 }
 
 /** صندوق عرض الصورة جوه السؤال نفسه مع Zoom داخلي ومعالجة نظيفة لأخطاء التحميل */
-export function InlineImageBox({ item, compactHeight = false }) {
+export function InlineImageBox({ item, compactHeight = false, onHide = null }) {
   const [zoomed, setZoomed] = useState(false);
   const [failed, setFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
@@ -116,7 +113,10 @@ export function InlineImageBox({ item, compactHeight = false }) {
 
   if (!item) return null;
 
-  const src = retryKey > 0 ? `${item.url}${item.url.includes("?") ? "&" : "?"}r=${retryKey}` : item.url;
+  const src =
+    retryKey > 0
+      ? `${item.url}${item.url.includes("?") ? "&" : "?"}r=${retryKey}`
+      : item.url;
 
   if (failed) {
     return (
@@ -127,16 +127,27 @@ export function InlineImageBox({ item, compactHeight = false }) {
             <strong className="text-foreground">{item.label}</strong> couldn't be loaded.
           </span>
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            setFailed(false);
-            setRetryKey((k) => k + 1);
-          }}
-          className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 font-medium text-foreground hover:bg-muted"
-        >
-          <RotateCcw className="size-3.5" /> Retry
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setFailed(false);
+              setRetryKey((k) => k + 1);
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 font-medium text-foreground hover:bg-muted"
+          >
+            <RotateCcw className="size-3.5" /> Retry
+          </button>
+          {onHide && (
+            <button
+              type="button"
+              onClick={onHide}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ChevronUp className="size-3.5" /> Hide
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -169,23 +180,34 @@ export function InlineImageBox({ item, compactHeight = false }) {
         />
       </div>
 
-      <div className="flex items-center justify-between border-t border-border/50 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 border-t border-border/50 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{item.label}</span>
-        <button
-          type="button"
-          onClick={() => setZoomed((z) => !z)}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium text-primary hover:bg-primary/10"
-        >
-          {zoomed ? (
-            <>
-              <ZoomOut className="size-3.5" /> Fit
-            </>
-          ) : (
-            <>
-              <ZoomIn className="size-3.5" /> Zoom
-            </>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setZoomed((z) => !z)}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium text-primary hover:bg-primary/10"
+          >
+            {zoomed ? (
+              <>
+                <ZoomOut className="size-3.5" /> Fit
+              </>
+            ) : (
+              <>
+                <ZoomIn className="size-3.5" /> Zoom
+              </>
+            )}
+          </button>
+          {onHide && (
+            <button
+              type="button"
+              onClick={onHide}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ChevronUp className="size-3.5" /> Hide
+            </button>
           )}
-        </button>
+        </div>
       </div>
     </div>
   );
@@ -193,16 +215,16 @@ export function InlineImageBox({ item, compactHeight = false }) {
 
 /**
  * عارض الصور جوه السؤال:
- * - لو صورة واحدة: تتعرض مباشرة وكاملة من غير Thumbnail.
- * - لو صورتين أو أكتر: تظهر مصغّرات، ولما تدوس على واحدة تفتح تحتهم جوه السؤال نفسه.
+ * - لو صورة واحدة: تتعرض مباشرة وكاملة.
+ * - لو صورتين أو أكتر: تظهر مصغّرات، وكل صورة بتفتح وتتقفل بشكل مستقل (ممكن أكتر من صورة يبقوا مفتوحين مع بعض للمقارنة).
  */
 export function InlineMediaViewer({
   media = [],
-  activeUrl = null,
-  onToggleMedia,
+  openUrls = null,
+  onToggleMedia = null,
   className,
 }) {
-  const [internalUrl, setInternalUrl] = useState(null);
+  const [internalUrls, setInternalUrls] = useState([]);
   const [failedThumbs, setFailedThumbs] = useState(() => new Set());
 
   if (!media.length) return null;
@@ -216,15 +238,19 @@ export function InlineMediaViewer({
     );
   }
 
-  // حالة صورتين فأكثر: أزرار مصغّرة + فتح جوه السؤال
-  const currentUrl = onToggleMedia ? activeUrl : internalUrl;
-  const activeItem = media.find((m) => m.url === currentUrl) || null;
+  // حالة صورتين فأكثر: فتح مستقل لأي عدد من الصور
+  const currentUrls = onToggleMedia ? openUrls || [] : internalUrls;
+  const openItems = media.filter((m) => currentUrls.includes(m.url));
 
-  function handleClick(item) {
+  function handleToggle(item) {
     if (onToggleMedia) {
       onToggleMedia(item);
     } else {
-      setInternalUrl((prev) => (prev === item.url ? null : item.url));
+      setInternalUrls((prev) =>
+        prev.includes(item.url)
+          ? prev.filter((u) => u !== item.url)
+          : [...prev, item.url]
+      );
     }
   }
 
@@ -232,7 +258,7 @@ export function InlineMediaViewer({
     <div className={cx("space-y-3", className)}>
       <div className="flex flex-wrap gap-2">
         {media.map((item) => {
-          const isOpen = currentUrl === item.url;
+          const isOpen = currentUrls.includes(item.url);
           const thumbBroken = failedThumbs.has(item.url);
 
           return (
@@ -240,7 +266,7 @@ export function InlineMediaViewer({
               key={item.url}
               type="button"
               aria-expanded={isOpen}
-              onClick={() => handleClick(item)}
+              onClick={() => handleToggle(item)}
               className={cx(
                 "inline-flex items-center gap-2.5 rounded-xl border p-1.5 pr-3 text-left transition",
                 isOpen
@@ -276,12 +302,22 @@ export function InlineMediaViewer({
         })}
       </div>
 
-      {activeItem && <InlineImageBox item={activeItem} />}
+      {openItems.length > 0 && (
+        <div className={cx("grid gap-3", openItems.length >= 2 && "sm:grid-cols-2")}>
+          {openItems.map((item) => (
+            <InlineImageBox
+              key={item.url}
+              item={item}
+              onHide={() => handleToggle(item)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-/** أزرار مضغوطة للشريط اللازق أثناء الـ Scroll — بتفتح الصورة تحت الشريط مباشرة */
+/** أزرار مضغوطة للشريط اللازق أثناء الـ Scroll — بتفتح صورة واحدة في المرة عشان مياكلش الشاشة */
 export function StickyMediaChips({ media = [], activeUrl = null, onToggleMedia }) {
   if (!media.length) return null;
 
