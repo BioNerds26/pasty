@@ -5,8 +5,6 @@ import {
   ChevronUp,
   Image as ImageIcon,
   RotateCcw,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import { cx } from "../lib/utils";
 
@@ -154,13 +152,7 @@ export function InlineImageBox({ item, compactHeight = false, onHide = null }) {
 
   return (
     <div className="overflow-hidden rounded-xl border border-border/70 bg-white">
-      <div
-        onClick={() => setZoomed((z) => !z)}
-        className={cx(
-          "relative cursor-zoom-in p-2 sm:p-3",
-          zoomed && "cursor-zoom-out overflow-auto"
-        )}
-      >
+      <div className="relative p-2 sm:p-3">
         <img
           src={src}
           alt={item.label}
@@ -183,21 +175,6 @@ export function InlineImageBox({ item, compactHeight = false, onHide = null }) {
       <div className="flex items-center justify-between gap-2 border-t border-border/50 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{item.label}</span>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setZoomed((z) => !z)}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium text-primary hover:bg-primary/10"
-          >
-            {zoomed ? (
-              <>
-                <ZoomOut className="size-3.5" /> Fit
-              </>
-            ) : (
-              <>
-                <ZoomIn className="size-3.5" /> Zoom
-              </>
-            )}
-          </button>
           {onHide && (
             <button
               type="button"
