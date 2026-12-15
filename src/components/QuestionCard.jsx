@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 
+import { gradeCompleteTable, normalizeCompleteTableOptions } from "../lib/completeTable";
 import { pointsOf } from "../lib/markScheme";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
@@ -24,9 +25,11 @@ import { cx } from "../lib/utils";
 import AiGraderBox from "./AiGraderBox";
 import AssistantHelp from "./AssistantHelp";
 import Collapse from "./Collapse";
+import CompleteTableQuestion from "./CompleteTableQuestion";
 import KeywordText from "./KeywordText";
 import MatchingQuestion from "./MatchingQuestion";
 import McqTableQuestion from "./McqTableQuestion";
+import { ImageLightbox, MediaTray, normalizeMediaList, RichStemText } from "./QuestionMedia";
 import ReportModal from "./ReportModal";
 import TickTableQuestion from "./TickTableQuestion";
 import VideoPanel from "./VideoPanel";
@@ -104,11 +107,16 @@ export default function QuestionCard({
   onDraft,
   onWide,
   guest = false,
+  inGroup = false,
+  sharedMedia = [],
+  sharedUrlSet = null,
+  onOpenGroupMedia = null,
 }) {
   const isMcq = question.format === "mcq";
   const isMcqTable = question.format === "mcq_table";
   const isTickTable = question.format === "tick_table";
   const isMatching = question.format === "matching";
+  const isCompleteTable = question.format === "complete_table";
   const options = normalizeOptions(question.options);
   const exam = mode === "exam";
   const review = mode === "review";
@@ -119,6 +127,8 @@ export default function QuestionCard({
   const tickTableSubmitted = review || Boolean(draft.tickTableSubmitted);
   const matchingPairs = draft.matchingPairs ?? [];
   const matchingSubmitted = review || Boolean(draft.matchingSubmitted);
+  const completeTableAnswers = draft.completeTableAnswers ?? {};
+  const completeTableSubmitted = review || Boolean(draft.completeTableSubmitted);
 
   const answerText = draft.text ?? "";
   const selfMarks = draft.selfMarks ?? null;
@@ -135,6 +145,17 @@ export default function QuestionCard({
   const [hintOpen, setHintOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [localLightbox, setLocalLightbox] = useState(null);
+
+  const sourceTableUrl = isCompleteTable
+    ? normalizeCompleteTableOptions(question.options).sourceTableImage
+    : null;
+  const ownUrls = (question.stem_image_urls || []).filter(
+    (u) => (!sharedUrlSet || !sharedUrlSet.has(u)) && u !== sourceTableUrl
+  );
+  const ownMedia = normalizeMediaList(ownUrls);
+  const clickableMedia = [...ownMedia, ...sharedMedia];
+  const openMedia = onOpenGroupMedia || setLocalLightbox;
 
   const canWatch = !exam;
   const showVideo = videoOpen && canWatch;
@@ -146,7 +167,9 @@ export default function QuestionCard({
         ? tickTableSubmitted
         : isMatching
           ? matchingSubmitted
-          : selfMarks !== null);
+          : isCompleteTable
+            ? completeTableSubmitted
+            : selfMarks !== null);
 
   const startedAt = useRef(draft.startedAt ?? Date.now());
   useEffect(() => {
@@ -242,6 +265,21 @@ export default function QuestionCard({
     });
   }
 
+  async function submitCompleteTable(finalAnswers) {
+    if (exam || review || completeTableSubmitted) return;
+    const graded = gradeCompleteTable(question, finalAnswers);
+    onDraft({ completeTableAnswers: finalAnswers, completeTableSubmitted: true });
+    const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+    onAnswered(question.id, resultStatus, graded);
+    if (guest) return;
+    await saveAnswer({
+      answer_text: JSON.stringify(finalAnswers),
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
+      marking_status: "auto_marked",
+    });
+  }
+
   async function submitSelfMark(marks) {
     if (selfMarks !== null) return;
     onDraft({ selfMarks: marks });
@@ -313,6 +351,7 @@ export default function QuestionCard({
 
   const mcqCorrect = selected && selected === question.correct_option;
   const closeVideo = () => setVideoOpen(false);
+  const answerInputId = `answer-${question.id}`;
 
   const wide = isDesktop && showVideo;
   useEffect(() => {
@@ -348,23 +387,28 @@ export default function QuestionCard({
             </div>
           </div>
 
-          {question.stem?.trim() && (
-            <p className="mt-6 whitespace-pre-wrap text-base leading-relaxed sm:text-lg">
-              {question.stem}
-            </p>
+          {!inGroup && question.shared_stem?.trim() && (
+            <div className="mt-5 rounded-xl border border-border/60 bg-muted/40 p-4 text-sm leading-relaxed">
+              <RichStemText
+                text={question.shared_stem}
+                media={clickableMedia}
+                onOpenMedia={openMedia}
+              />
+            </div>
           )}
 
-          {question.stem_image_urls?.length > 0 && (
-            <div className="mt-4 space-y-3">
-              {question.stem_image_urls.map((url) => (
-                <img
-                  key={url}
-                  src={url}
-                  alt="Diagram for this question"
-                  loading="lazy"
-                  className="max-h-96 rounded-xl border border-border bg-white object-contain"
-                />
-              ))}
+          {question.stem?.trim() && (
+            <RichStemText
+              text={question.stem}
+              media={clickableMedia}
+              onOpenMedia={openMedia}
+              className="mt-6 text-base leading-relaxed sm:text-lg"
+            />
+          )}
+
+          {ownMedia.length > 0 && (
+            <div className="mt-4">
+              <MediaTray media={ownMedia} onOpenMedia={openMedia} />
             </div>
           )}
 
@@ -493,14 +537,24 @@ export default function QuestionCard({
               onSubmit={submitMatching}
               saving={saving}
             />
+          ) : isCompleteTable ? (
+            <CompleteTableQuestion
+              question={question}
+              answers={completeTableAnswers}
+              onChangeAnswers={(nextAns) => onDraft({ completeTableAnswers: nextAns })}
+              submitted={completeTableSubmitted}
+              exam={exam}
+              onSubmit={submitCompleteTable}
+              saving={saving}
+            />
           ) : (
             <div className="mt-6 space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="answer" className="text-sm font-medium">
+                <label htmlFor={answerInputId} className="text-sm font-medium">
                   Your answer <span className="font-normal text-muted-foreground">(optional)</span>
                 </label>
                 <textarea
-                  id="answer"
+                  id={answerInputId}
                   rows={8}
                   value={answerText}
                   onChange={(e) => onDraft({ text: e.target.value })}
@@ -699,6 +753,10 @@ export default function QuestionCard({
           questionId={question.id}
           userId={userId}
         />
+      )}
+
+      {!onOpenGroupMedia && (
+        <ImageLightbox item={localLightbox} onClose={() => setLocalLightbox(null)} />
       )}
     </div>
   );
