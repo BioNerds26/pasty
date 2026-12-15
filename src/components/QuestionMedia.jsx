@@ -1,6 +1,12 @@
 // src/components/QuestionMedia.jsx
 import { useEffect, useState } from "react";
-import { Image as ImageIcon, Pin, PinOff, X, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  AlertTriangle,
+  Image as ImageIcon,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { cx } from "../lib/utils";
 
 const REF_REGEX = /\b((?:Fig(?:ure)?\.?|Table)\s*\d+(?:\.\d+)?)\b/gi;
@@ -28,15 +34,46 @@ export function normalizeMediaList(urls = [], excludeUrl = null) {
   return unique.map((url, idx) => ({
     url,
     label: inferMediaLabel(url, idx),
+    isTable: /table/i.test(url),
   }));
 }
 
-/** يحوّل <br> لسطر جديد وأي Fig. X.X جوه النص لزرار يفتح الصورة */
-export function RichStemText({ text, media = [], onOpenMedia, className }) {
+function findMatchingMedia(part, media) {
+  if (!media?.length) return null;
+  const wantsTable = /^table/i.test(part);
+  const digits = part.match(/\d+(?:\.\d+)?/)?.[0] || "";
+  const major = digits.split(".")[0];
+
+  // نفصل صور الجداول عن صور الرسومات عشان Table 2.1 متفتحش Fig. 2 بالغلط
+  const pool = media.filter((m) => (wantsTable ? m.isTable : !m.isTable));
+  if (!pool.length) return null;
+
+  // 1. تطابق تام بالرقم (مثل 2.1)
+  const exact = pool.find(
+    (m) =>
+      digits &&
+      (m.label.includes(digits) ||
+        m.url.includes(digits.replace(".", "_")) ||
+        m.url.includes(digits))
+  );
+  if (exact) return exact;
+
+  // 2. تطابق بالرقم الرئيسي لو في صورة واحدة مطابقة (مثل Fig. 2.1 مع Fig. 2)
+  const majorMatch = pool.find((m) => major && m.label.includes(major));
+  if (majorMatch) return majorMatch;
+
+  // 3. لو فيه رسمة واحدة فقط في المجموعة والنص يشير لـ Fig
+  if (!wantsTable && pool.length === 1) return pool[0];
+
+  return null;
+}
+
+/** يحوّل <br> لسطر جديد وأي Fig./Table موجودة صورتها فعلاً لزرار يفتحها جوه السؤال */
+export function RichStemText({ text, media = [], onSelectMedia, className }) {
   const cleaned = cleanStemBreaks(text);
   if (!cleaned) return null;
 
-  if (!media.length || !onOpenMedia) {
+  if (!media.length || !onSelectMedia) {
     return <p className={cx("whitespace-pre-wrap", className)}>{cleaned}</p>;
   }
 
@@ -45,15 +82,13 @@ export function RichStemText({ text, media = [], onOpenMedia, className }) {
     <p className={cx("whitespace-pre-wrap", className)}>
       {parts.map((part, idx) => {
         if (idx % 2 === 1) {
-          // نطابق الرقم مع الصورة المناسبة وإلا نفتح أول صورة
-          const digits = part.match(/\d+(?:\.\d+)?/)?.[0];
-          const matched =
-            media.find((m) => digits && m.label.includes(digits)) || media[0];
+          const matched = findMatchingMedia(part, media);
+          if (!matched) return <span key={idx}>{part}</span>;
           return (
             <button
               key={idx}
               type="button"
-              onClick={() => onOpenMedia(matched)}
+              onClick={() => onSelectMedia(matched)}
               className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[0.92em] font-semibold text-primary transition hover:bg-primary/20"
             >
               <ImageIcon className="size-3.5 shrink-0" />
@@ -67,122 +102,211 @@ export function RichStemText({ text, media = [], onOpenMedia, className }) {
   );
 }
 
-/** أزرار الصور المصغّرة جوه السؤال أو الحاضنة */
-export function MediaTray({ media = [], onOpenMedia, compact = false }) {
-  if (!media.length) return null;
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      {media.map((item) => (
-        <button
-          key={item.url}
-          type="button"
-          onClick={() => onOpenMedia(item)}
-          className={cx(
-            "group inline-flex items-center gap-2.5 rounded-xl border border-border/70 bg-card text-left transition hover:border-primary/50 hover:bg-accent/50",
-            compact ? "px-2.5 py-1.5" : "p-2 pr-3.5"
-          )}
-        >
-          {!compact && (
-            <img
-              src={item.url}
-              alt={item.label}
-              loading="lazy"
-              className="size-11 rounded-lg border border-border/60 bg-white object-contain p-0.5"
-            />
-          )}
-          {compact && <ImageIcon className="size-3.5 shrink-0 text-primary" />}
-          <div className="min-w-0">
-            <div className={cx("font-semibold text-foreground", compact ? "text-xs" : "text-sm")}>
-              {item.label}
-            </div>
-            {!compact && (
-              <div className="text-[11px] text-primary group-hover:underline">
-                Tap to zoom
-              </div>
-            )}
-          </div>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** عارض الصورة بملء الشاشة + خيار التثبيت المؤقت (Pin) */
-export function ImageLightbox({ item, pinned, onPinToggle, onClose }) {
-  const [zoom, setZoom] = useState(1);
+/** صندوق عرض الصورة جوه السؤال نفسه مع Zoom داخلي ومعالجة نظيفة لأخطاء التحميل */
+export function InlineImageBox({ item, compactHeight = false }) {
+  const [zoomed, setZoomed] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    setZoom(1);
+    setZoomed(false);
+    setFailed(false);
+    setRetryKey(0);
   }, [item?.url]);
 
   if (!item) return null;
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col bg-black/85 p-3 backdrop-blur-sm sm:p-6"
-      onClick={onClose}
-    >
-      <div
-        className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2 pb-3 text-white"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <span className="truncate text-sm font-semibold">{item.label}</span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)))}
-            className="inline-flex size-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-            aria-label="Zoom out"
-          >
-            <ZoomOut className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(3, +(z + 0.5).toFixed(1)))}
-            className="inline-flex size-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-            aria-label="Zoom in"
-          >
-            <ZoomIn className="size-4" />
-          </button>
-          {onPinToggle && (
-            <button
-              type="button"
-              onClick={() => {
-                onPinToggle(item);
-                onClose();
-              }}
-              className={cx(
-                "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition",
-                pinned ? "bg-primary text-primary-foreground" : "bg-white/15 hover:bg-white/25"
-              )}
-            >
-              {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-              {pinned ? "Unpin" : "Pin to top"}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex size-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-            aria-label="Close"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-      </div>
+  const src = retryKey > 0 ? `${item.url}${item.url.includes("?") ? "&" : "?"}r=${retryKey}` : item.url;
 
+  if (failed) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-2">
+          <AlertTriangle className="size-4 shrink-0 text-amber-500" />
+          <span>
+            <strong className="text-foreground">{item.label}</strong> couldn't be loaded.
+          </span>
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setRetryKey((k) => k + 1);
+          }}
+          className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 font-medium text-foreground hover:bg-muted"
+        >
+          <RotateCcw className="size-3.5" /> Retry
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-border/70 bg-white">
       <div
-        className="mx-auto flex flex-1 w-full max-w-4xl items-center justify-center overflow-auto rounded-2xl bg-white p-3"
-        onClick={(e) => e.stopPropagation()}
+        onClick={() => setZoomed((z) => !z)}
+        className={cx(
+          "relative cursor-zoom-in p-2 sm:p-3",
+          zoomed && "cursor-zoom-out overflow-auto"
+        )}
       >
         <img
-          src={item.url}
+          src={src}
           alt={item.label}
-          style={{ transform: `scale(${zoom})`, transformOrigin: "center center" }}
-          className="max-h-[78vh] max-w-full object-contain transition-transform duration-150"
+          loading="lazy"
+          onError={() => {
+            console.warn("[Pasty] Image failed to load:", item.url);
+            setFailed(true);
+          }}
+          className={cx(
+            "mx-auto object-contain transition-all duration-200",
+            zoomed
+              ? "max-h-none w-[165%] max-w-none sm:w-[140%]"
+              : compactHeight
+                ? "max-h-56 w-auto max-w-full"
+                : "max-h-80 w-auto max-w-full sm:max-h-96"
+          )}
         />
       </div>
+
+      <div className="flex items-center justify-between border-t border-border/50 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">{item.label}</span>
+        <button
+          type="button"
+          onClick={() => setZoomed((z) => !z)}
+          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium text-primary hover:bg-primary/10"
+        >
+          {zoomed ? (
+            <>
+              <ZoomOut className="size-3.5" /> Fit
+            </>
+          ) : (
+            <>
+              <ZoomIn className="size-3.5" /> Zoom
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * عارض الصور جوه السؤال:
+ * - لو صورة واحدة: تتعرض مباشرة وكاملة من غير Thumbnail.
+ * - لو صورتين أو أكتر: تظهر مصغّرات، ولما تدوس على واحدة تفتح تحتهم جوه السؤال نفسه.
+ */
+export function InlineMediaViewer({
+  media = [],
+  activeUrl = null,
+  onToggleMedia,
+  className,
+}) {
+  const [internalUrl, setInternalUrl] = useState(null);
+  const [failedThumbs, setFailedThumbs] = useState(() => new Set());
+
+  if (!media.length) return null;
+
+  // حالة الصورة الواحدة: عرض مباشر فوراً
+  if (media.length === 1) {
+    return (
+      <div className={className}>
+        <InlineImageBox item={media[0]} />
+      </div>
+    );
+  }
+
+  // حالة صورتين فأكثر: أزرار مصغّرة + فتح جوه السؤال
+  const currentUrl = onToggleMedia ? activeUrl : internalUrl;
+  const activeItem = media.find((m) => m.url === currentUrl) || null;
+
+  function handleClick(item) {
+    if (onToggleMedia) {
+      onToggleMedia(item);
+    } else {
+      setInternalUrl((prev) => (prev === item.url ? null : item.url));
+    }
+  }
+
+  return (
+    <div className={cx("space-y-3", className)}>
+      <div className="flex flex-wrap gap-2">
+        {media.map((item) => {
+          const isOpen = currentUrl === item.url;
+          const thumbBroken = failedThumbs.has(item.url);
+
+          return (
+            <button
+              key={item.url}
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => handleClick(item)}
+              className={cx(
+                "inline-flex items-center gap-2.5 rounded-xl border p-1.5 pr-3 text-left transition",
+                isOpen
+                  ? "border-primary bg-primary/10 ring-1 ring-primary/30"
+                  : "border-border/70 bg-card hover:border-primary/50 hover:bg-accent/50"
+              )}
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-white">
+                {thumbBroken ? (
+                  <AlertTriangle className="size-4 text-amber-500" />
+                ) : (
+                  <img
+                    src={item.url}
+                    alt={item.label}
+                    loading="lazy"
+                    onError={() =>
+                      setFailedThumbs((prev) => new Set(prev).add(item.url))
+                    }
+                    className="size-full object-contain p-0.5"
+                  />
+                )}
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-foreground sm:text-sm">
+                  {item.label}
+                </div>
+                <div className="text-[11px] text-primary">
+                  {isOpen ? "Tap to hide" : "Tap to view"}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeItem && <InlineImageBox item={activeItem} />}
+    </div>
+  );
+}
+
+/** أزرار مضغوطة للشريط اللازق أثناء الـ Scroll — بتفتح الصورة تحت الشريط مباشرة */
+export function StickyMediaChips({ media = [], activeUrl = null, onToggleMedia }) {
+  if (!media.length) return null;
+
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {media.map((item) => {
+        const isOpen = activeUrl === item.url;
+        return (
+          <button
+            key={item.url}
+            type="button"
+            aria-expanded={isOpen}
+            onClick={() => onToggleMedia(item)}
+            className={cx(
+              "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition",
+              isOpen
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border/70 bg-background text-foreground hover:border-primary/50 hover:bg-muted"
+            )}
+          >
+            <ImageIcon className="size-3.5 shrink-0" />
+            {item.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
