@@ -470,7 +470,9 @@ export default function QuestionCard({
           <div className="mt-5 space-y-3">
             {!exam && (
               <>
-                <VideoButton unlocked={canWatch} open={showVideo} onClick={toggleVideo} />
+                {question.video_url ? (
+                  <VideoButton unlocked={canWatch} open={showVideo} onClick={toggleVideo} />
+                ) : null}
                 {!isDesktop && (
                   <Collapse open={showVideo}>
                     <div className="pt-3">
