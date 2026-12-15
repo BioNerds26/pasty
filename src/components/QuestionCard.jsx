@@ -145,7 +145,7 @@ export default function QuestionCard({
   const [hintOpen, setHintOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [activeOwnUrl, setActiveOwnUrl] = useState(null);
+  const [openOwnUrls, setOpenOwnUrls] = useState([]);
 
   const sourceTableUrl = isCompleteTable
     ? normalizeCompleteTableOptions(question.options).sourceTableImage
@@ -156,12 +156,16 @@ export default function QuestionCard({
   const ownMedia = normalizeMediaList(ownUrls);
   const clickableMedia = [...ownMedia, ...sharedMedia];
 
+  function toggleOwnUrl(url) {
+    setOpenOwnUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    );
+  }
+
   function handleSelectInlineRef(item) {
     if (!item) return;
     if (ownMedia.some((m) => m.url === item.url)) {
-      if (ownMedia.length >= 2) {
-        setActiveOwnUrl((prev) => (prev === item.url ? null : item.url));
-      }
+      if (ownMedia.length >= 2) toggleOwnUrl(item.url);
       return;
     }
     onOpenGroupMedia?.(item);
@@ -432,10 +436,8 @@ export default function QuestionCard({
           {ownMedia.length > 0 && (
             <InlineMediaViewer
               media={ownMedia}
-              activeUrl={activeOwnUrl}
-              onToggleMedia={(item) =>
-                setActiveOwnUrl((prev) => (prev === item.url ? null : item.url))
-              }
+              openUrls={openOwnUrls}
+              onToggleMedia={(item) => toggleOwnUrl(item.url)}
               className="mt-4"
             />
           )}
