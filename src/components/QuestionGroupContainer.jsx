@@ -23,7 +23,7 @@ export default function QuestionGroupContainer({
   const headerRef = useRef(null);
   const [compactSticky, setCompactSticky] = useState(false);
   const [introExpanded, setIntroExpanded] = useState(false);
-  const [activeHeaderUrl, setActiveHeaderUrl] = useState(null);
+  const [openHeaderUrls, setOpenHeaderUrls] = useState([]);
   const [stickyImageUrl, setStickyImageUrl] = useState(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
@@ -107,7 +107,13 @@ export default function QuestionGroupContainer({
   const stickyTopClass = examRunning ? "top-32" : "top-16";
   const activeStickyItem = sharedMedia.find((m) => m.url === stickyImageUrl) || null;
 
-  // لما الطالب يدوس على كبسولة Fig. جوه أي جزئية: تفتح جوه الشريط لو نازل، أو جوه المقدمة لو فوق
+  function toggleHeaderUrl(url) {
+    setOpenHeaderUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    );
+  }
+
+  // لما الطالب يدوس على كبسولة Fig. جوه أي جزئية
   function handleOpenGroupMedia(item) {
     if (!item) return;
     if (compactSticky) {
@@ -115,7 +121,9 @@ export default function QuestionGroupContainer({
       setIntroExpanded(false);
     } else {
       if (sharedMedia.length >= 2) {
-        setActiveHeaderUrl((prev) => (prev === item.url ? null : item.url));
+        setOpenHeaderUrls((prev) =>
+          prev.includes(item.url) ? prev : [...prev, item.url]
+        );
       }
       headerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -171,7 +179,6 @@ export default function QuestionGroupContainer({
             />
           </div>
 
-          {/* درج المقدمة جوه الشريط */}
           {introExpanded && sharedStem && (
             <div className="mt-2 max-h-40 overflow-y-auto rounded-xl border border-border/60 bg-background p-3 text-xs leading-relaxed text-foreground">
               <RichStemText
@@ -185,10 +192,13 @@ export default function QuestionGroupContainer({
             </div>
           )}
 
-          {/* درج الصورة جوه الشريط مباشرة (بيختفي لو الكيبورد فتح) */}
           {activeStickyItem && !keyboardOpen && (
             <div className="mt-2">
-              <InlineImageBox item={activeStickyItem} compactHeight />
+              <InlineImageBox
+                item={activeStickyItem}
+                compactHeight
+                onHide={() => setStickyImageUrl(null)}
+              />
             </div>
           )}
         </div>
@@ -222,8 +232,7 @@ export default function QuestionGroupContainer({
             text={sharedStem}
             media={sharedMedia}
             onSelectMedia={(item) =>
-              sharedMedia.length >= 2 &&
-              setActiveHeaderUrl((prev) => (prev === item.url ? null : item.url))
+              sharedMedia.length >= 2 && toggleHeaderUrl(item.url)
             }
             className="mt-2.5 text-sm leading-relaxed text-foreground sm:text-base"
           />
@@ -232,10 +241,8 @@ export default function QuestionGroupContainer({
         {sharedMedia.length > 0 && (
           <InlineMediaViewer
             media={sharedMedia}
-            activeUrl={activeHeaderUrl}
-            onToggleMedia={(item) =>
-              setActiveHeaderUrl((prev) => (prev === item.url ? null : item.url))
-            }
+            openUrls={openHeaderUrls}
+            onToggleMedia={(item) => toggleHeaderUrl(item.url)}
             className="mt-3"
           />
         )}
