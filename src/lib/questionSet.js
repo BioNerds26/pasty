@@ -62,11 +62,72 @@ export function arrangeGroups(rows) {
   return groupBlocks(rows).flat();
 }
 
+// Two rows are the same question when their stems normalise to the same text.
+// Used only to stop one practice session showing the same question twice.
+// The rows themselves are never removed: a past paper still has every question it should.
+function normalizeForDedupe(value) {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .slice(0, 180);
+}
+
+// A block's identity is the stem of its first part. Very short stems are left alone,
+// because two unrelated one-word questions can normalise to the same text.
+function blockIdentity(block) {
+  const stem = normalizeForDedupe(block[0]?.stem);
+  return stem.length >= 25 ? stem : null;
+}
+
+// When the same question exists more than once, keep the most complete copy: all of
+// its parts first, then whichever carries a video or a figure, because that is the
+// better question to meet.
+function blockWeight(block) {
+  const media = block.reduce((total, row) => {
+    let weight = 0;
+    if (row.video_url) weight += 2;
+    if (Array.isArray(row.stem_image_urls) && row.stem_image_urls.length) weight += 2;
+    if (Array.isArray(row.mark_scheme_image_urls) && row.mark_scheme_image_urls.length) weight += 1;
+    return total + weight;
+  }, 0);
+  return block.length * 10 + media;
+}
+
+// Collapse blocks that are the same question, keeping one. Order is preserved and the
+// surviving block sits where the first copy was. Blocks with no identity pass through.
+export function dedupeBlocks(blocks) {
+  const kept = new Map();
+  const out = [];
+  for (const block of blocks) {
+    const id = blockIdentity(block);
+    if (!id) {
+      out.push(block);
+      continue;
+    }
+    const existing = kept.get(id);
+    if (!existing) {
+      kept.set(id, block);
+      out.push(block);
+      continue;
+    }
+    if (blockWeight(block) > blockWeight(existing)) {
+      const at = out.indexOf(existing);
+      if (at !== -1) out[at] = block;
+      kept.set(id, block);
+    }
+  }
+  return out;
+}
+
 // Mix (optional) and cut to the chosen size.
 // Shuffling moves whole groups as one unit, so parts never get separated or reordered.
 // The cut never splits a group: a group that does not fit is skipped for a smaller one.
 export function buildSet(rows, { shuffle = false, limit = null, random = Math.random } = {}) {
-  const blocks = shuffle ? shuffled(groupBlocks(rows), random) : groupBlocks(rows);
+  // Dedupe before shuffling so the mix stays fair, and after grouping so a question
+  // is never split. A question that appears in two papers is asked once per session.
+  const grouped = dedupeBlocks(groupBlocks(rows));
+  const blocks = shuffle ? shuffled(grouped, random) : grouped;
   if (!limit) return blocks.flat();
   const out = [];
   for (const block of blocks) {
