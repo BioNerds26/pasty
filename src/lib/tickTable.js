@@ -24,6 +24,28 @@ export function normalizeTickTableOptions(rawOptions) {
 
   const onePerRow = Boolean(parsed?.onePerRow);
   const scoringMode = parsed?.scoringMode === "per_row" ? "per_row" : "net_ticks";
+
+  // Two optional, opt-in ways to score a table the way the paper actually does.
+  // Both are absent on every row that exists today, so nothing live changes.
+  //
+  // tolerance: the paper's own allowance for wrong ticks before it starts deducting.
+  //   score = clamp(truePositives - max(0, falsePositives - tolerance), 0, maxMarks)
+  // deductWrongTicks: 0610 mark schemes state that marks are not deducted for errors or
+  //   omissions (generic marking principle 3), so a 0610 row sets this to false.
+  // thresholds: a mark ladder, for schemes that say "3 correct = 2 marks, 2 correct = 1 mark"
+  //   (0610/31 May/June 2026 4(b)). [{ min: 3, marks: 2 }, { min: 2, marks: 1 }]
+  const toleranceRaw = parsed?.tolerance;
+  const tolerance =
+    toleranceRaw === null || toleranceRaw === undefined || toleranceRaw === ""
+      ? null
+      : Math.max(0, Number(toleranceRaw) || 0);
+  const deductWrongTicks = parsed?.deductWrongTicks === undefined ? true : Boolean(parsed.deductWrongTicks);
+  const thresholds = Array.isArray(parsed?.thresholds)
+    ? parsed.thresholds
+        .map((t) => ({ min: Number(t?.min), marks: Number(t?.marks) }))
+        .filter((t) => Number.isInteger(t.min) && t.min >= 0 && Number.isFinite(t.marks) && t.marks >= 0)
+        .sort((a, b) => b.min - a.min)
+    : null;
   const maxTicks =
     typeof parsed?.maxTicks === "number" && parsed.maxTicks > 0
       ? parsed.maxTicks
@@ -49,7 +71,17 @@ export function normalizeTickTableOptions(rawOptions) {
       })
     : [];
 
-  return { statementHeader, columns, onePerRow, scoringMode, maxTicks, rows };
+  return {
+    statementHeader,
+    columns,
+    onePerRow,
+    scoringMode,
+    maxTicks,
+    tolerance,
+    deductWrongTicks,
+    thresholds: thresholds && thresholds.length ? thresholds : null,
+    rows,
+  };
 }
 
 export function hasAnyTick(selection) {
@@ -65,8 +97,17 @@ export function countTotalTicks(selection) {
   );
 }
 
+// A mark ladder: the highest rung whose min the student reached, never above maxMarks.
+function ladderScore(credited, thresholds, maxMarks) {
+  for (const rung of thresholds) {
+    if (credited >= rung.min) return Math.min(maxMarks, rung.marks);
+  }
+  return 0;
+}
+
 export function gradeTickTable(question, rawSelection = {}) {
-  const { rows, scoringMode } = normalizeTickTableOptions(question?.options);
+  const { rows, scoringMode, tolerance, deductWrongTicks, thresholds } =
+    normalizeTickTableOptions(question?.options);
   const selection = rawSelection && typeof rawSelection === "object" ? rawSelection : {};
   const maxMarks = Number(question?.max_marks) || 1;
 
@@ -83,6 +124,22 @@ export function gradeTickTable(question, rawSelection = {}) {
     });
 
     const totalRows = rows.length;
+    if (thresholds) {
+      const ladder = ladderScore(correctRows, thresholds, maxMarks);
+      return {
+        score: ladder,
+        maxMarks,
+        isCorrect: ladder === maxMarks,
+        scoringMode: "per_row",
+        model: "thresholds",
+        credited: correctRows,
+        correctRows,
+        totalRows,
+        truePositives: correctRows,
+        falsePositives: totalRows - correctRows,
+        missedCount: totalRows - correctRows,
+      };
+    }
     const score =
       totalRows > 0 ? Math.min(maxMarks, Math.round((correctRows / totalRows) * maxMarks)) : 0;
 
@@ -91,6 +148,7 @@ export function gradeTickTable(question, rawSelection = {}) {
       maxMarks,
       isCorrect: totalRows > 0 && correctRows === totalRows,
       scoringMode: "per_row",
+      model: "legacy",
       correctRows,
       totalRows,
       truePositives: correctRows,
@@ -113,6 +171,32 @@ export function gradeTickTable(question, rawSelection = {}) {
     });
   });
 
+  // Opt-in model: a mark per correct tick, with deduction only beyond the tolerance the
+  // mark scheme states, or a stated mark ladder. Both keep the legacy maths for every row
+  // that does not set them, so no published row changes how it scores. A row that sets only
+  // "deductWrongTicks": false is asking for the same model, so that counts as opting in too.
+  if (tolerance !== null || thresholds || deductWrongTicks === false) {
+    const deducted = deductWrongTicks ? Math.max(0, falsePositives - (tolerance ?? 0)) : 0;
+    const credited = Math.max(0, truePositives - deducted);
+    const score = thresholds
+      ? ladderScore(credited, thresholds, maxMarks)
+      : Math.min(maxMarks, credited);
+
+    return {
+      score,
+      maxMarks,
+      isCorrect: totalTargetTicks > 0 && score === maxMarks,
+      scoringMode: "net_ticks",
+      model: thresholds ? "thresholds" : "tolerance",
+      credited,
+      deducted,
+      tolerance: tolerance ?? 0,
+      truePositives,
+      falsePositives,
+      missedCount: Math.max(0, totalTargetTicks - truePositives),
+    };
+  }
+
   const netCorrect = Math.max(0, truePositives - falsePositives);
   const score =
     totalTargetTicks > 0
@@ -127,6 +211,7 @@ export function gradeTickTable(question, rawSelection = {}) {
     maxMarks,
     isCorrect: isFullyCorrect,
     scoringMode: "net_ticks",
+    model: "legacy",
     truePositives,
     falsePositives,
     missedCount: Math.max(0, totalTargetTicks - truePositives),
