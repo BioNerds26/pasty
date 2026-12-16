@@ -27,6 +27,10 @@ const GROUP_HEADER = /^\[\[group\s+(.+?)\]\]$/i;
 const LADDER_HEADER = /^\[\[ladder\s+(.+?)\]\]$/i;
 const GROUP_END = /^\[\[end\]\]$/i;
 const AVP_PREFIX = /^\[\[avp\]\]\s*/i;
+// A line that is printed in the scheme but is not something a student writes: a routing step in a
+// key ("Go to 5"), a heading, a worked line. It is kept for reference and is never a point, so it
+// can never be ticked and never counts towards a ladder.
+const NOTE_PREFIX = /^\[\[note\]\]\s*/i;
 const BULLET = /^\s*(?:[•·*-]|\d+[.)])\s+/;
 
 const textOf = (entry) => (typeof entry === "string" ? entry : entry?.text ?? "");
@@ -136,6 +140,7 @@ export function markSchemePlan(question) {
   const groups = [];
   const problems = [];
   let ladder = null;
+  const notes = [];
   let current = null;
 
   const openGroup = (name, cap, rawIndex) => {
@@ -162,6 +167,12 @@ export function markSchemePlan(question) {
       const parsed = ladderFromText(ladderMatch[1]);
       if (parsed.problem) problems.push(parsed.problem);
       else ladder = parsed.rungs;
+      return;
+    }
+    const noteMatch = typeof entry === "string" ? NOTE_PREFIX.exec(entry.trim()) : null;
+    if (noteMatch) {
+      const text = entry.trim().replace(NOTE_PREFIX, "").trim();
+      if (text) notes.push(text);
       return;
     }
     if (entry && typeof entry === "object" && !("text" in entry) && "group" in entry) {
@@ -259,7 +270,7 @@ export function markSchemePlan(question) {
     problems.push(`The row says its scheme is "${type}" but declares no headed sections.`);
   }
 
-  return { points, groups, problems, cap: maxMarks || points.length || 1, ladder, type };
+  return { points, groups, problems, cap: maxMarks || points.length || 1, ladder, type, notes };
 }
 
 // The point texts, in the order they are shown. Group headers are not points; AVP points are,

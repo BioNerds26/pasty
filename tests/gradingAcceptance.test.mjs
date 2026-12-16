@@ -283,6 +283,19 @@ test("a scheme shape the grader does not know pays nothing and says so", () => {
   assert.equal(scoreTickedPoints(ladderNoRungs, [0, 1]).score, 0, "a ladder with no rungs pays nothing");
 });
 
+test("a routing line in a printed key is not a student answer", () => {
+  // 0610/41 October/November 2022 1(b)(i): seven letter pairs and one routing step, "Go to 5",
+  // printed with an empty letter cell. If it is a point, six answers plus the routing line counts
+  // seven and the ladder pays four marks where the paper gives three.
+  const answers = ["Orcinus orca: E", "Myrmecophaga tridactyla: F", "Cervus elephus: G", "Macropus rufus: B", "Equus ferus: A", "Lemur catta: C", "Pteropus niger: D"];
+  const ladder = "[[ladder 7=4 5=3 3=2 1=1]]";
+  const row = { max_marks: 4, mark_scheme_type: "ladder", mark_scheme_points: [ladder, ...answers.slice(0, 3), "[[note]] Go to 5", ...answers.slice(3)] };
+  assert.equal(markSchemePlan(row).points.length, 7, "the routing line is not a point");
+  assert.deepEqual(markSchemePlan(row).notes, ["Go to 5"], "and it is kept for reference");
+  assert.equal(scoreTickedPoints(row, [0, 1, 2, 3, 4, 5]).score, 3, "six answers is three marks");
+  assert.equal(scoreTickedPoints(row, [0, 1, 2, 3, 4, 5, 6]).score, 4, "seven answers is four marks");
+});
+
 /* ------------------- tick_table: a column nobody ticks is not a mark ------------------- */
 
 test("a column no row is expected to tick cannot be a mark", () => {
