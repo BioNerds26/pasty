@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 
 import { gradeCompleteTable, normalizeCompleteTableOptions } from "../lib/completeTable";
+import LabelDiagramQuestion from "./LabelDiagramQuestion";
+import { gradeLabelDiagram } from "../lib/labelDiagram";
 import { pointsOf } from "../lib/markScheme";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
@@ -117,6 +119,7 @@ export default function QuestionCard({
   const isTickTable = question.format === "tick_table";
   const isMatching = question.format === "matching";
   const isCompleteTable = question.format === "complete_table";
+  const isLabelDiagram = question.format === "label_diagram";
   const options = normalizeOptions(question.options);
   const exam = mode === "exam";
   const review = mode === "review";
@@ -129,6 +132,8 @@ export default function QuestionCard({
   const matchingSubmitted = review || Boolean(draft.matchingSubmitted);
   const completeTableAnswers = draft.completeTableAnswers ?? {};
   const completeTableSubmitted = review || Boolean(draft.completeTableSubmitted);
+  const labelAnswers = draft.labelAnswers ?? {};
+  const labelSubmitted = review || Boolean(draft.labelSubmitted);
 
   const answerText = draft.text ?? "";
   const selfMarks = draft.selfMarks ?? null;
@@ -183,9 +188,14 @@ export default function QuestionCard({
           ? matchingSubmitted
           : isCompleteTable
             ? completeTableSubmitted
-            : selfMarks !== null);
+            : isLabelDiagram
+              ? labelSubmitted
+              : selfMarks !== null);
 
   const startedAt = useRef(draft.startedAt ?? Date.now());
+  // The written-answer box grows with what the student types and is not
+  // draggable: the resize handle in the corner only ever gets in the way.
+  const answerBoxRef = useRef(null);
   useEffect(() => {
     if (!draft.startedAt) onDraft({ startedAt: startedAt.current });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -294,6 +304,21 @@ export default function QuestionCard({
     });
   }
 
+  async function submitLabelDiagram(finalAnswers) {
+    if (exam || review || labelSubmitted) return;
+    const graded = gradeLabelDiagram(question, finalAnswers);
+    onDraft({ labelAnswers: finalAnswers, labelSubmitted: true });
+    const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+    onAnswered(question.id, resultStatus, graded);
+    if (guest) return;
+    await saveAnswer({
+      answer_text: JSON.stringify(finalAnswers),
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
+      marking_status: "auto_marked",
+    });
+  }
+
   async function submitSelfMark(marks) {
     if (selfMarks !== null) return;
     onDraft({ selfMarks: marks });
@@ -366,6 +391,13 @@ export default function QuestionCard({
   const mcqCorrect = selected && selected === question.correct_option;
   const closeVideo = () => setVideoOpen(false);
   const answerInputId = `answer-${question.id}`;
+
+  useEffect(() => {
+    const el = answerBoxRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [answerText]);
 
   const wide = isDesktop && showVideo;
   useEffect(() => {
@@ -579,6 +611,16 @@ export default function QuestionCard({
               onSubmit={submitCompleteTable}
               saving={saving}
             />
+          ) : isLabelDiagram ? (
+            <LabelDiagramQuestion
+              question={question}
+              answers={labelAnswers}
+              onChangeAnswers={(nextAns) => onDraft({ labelAnswers: nextAns })}
+              submitted={labelSubmitted}
+              exam={exam}
+              onSubmit={submitLabelDiagram}
+              saving={saving}
+            />
           ) : (
             <div className="mt-6 space-y-4">
               <div className="space-y-1.5">
@@ -587,9 +629,15 @@ export default function QuestionCard({
                 </label>
                 <textarea
                   id={answerInputId}
+                  ref={answerBoxRef}
                   rows={8}
                   value={answerText}
-                  onChange={(e) => onDraft({ text: e.target.value })}
+                  onChange={(e) => {
+                    onDraft({ text: e.target.value });
+                    const el = e.target;
+                    el.style.height = "auto";
+                    el.style.height = `${el.scrollHeight}px`;
+                  }}
                   readOnly={revealed}
                   placeholder={
                     review
@@ -598,7 +646,7 @@ export default function QuestionCard({
                         ? "Type your answer here or solve on paper. You will grade yourself after you submit the paper..."
                         : "Type your answer here or solve on paper, then reveal the Mark Scheme to grade yourself..."
                   }
-                  className="w-full rounded-xl border border-border/60 bg-background px-4 py-3 text-sm leading-relaxed outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25 read-only:opacity-80"
+                  className="w-full resize-none overflow-hidden rounded-xl border border-border/60 bg-background px-4 py-3 text-sm leading-relaxed outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25 read-only:opacity-80"
                 />
               </div>
 

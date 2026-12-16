@@ -56,7 +56,9 @@ export function normalizeCompleteTableOptions(rawOptions) {
         cells: Array.isArray(r?.cells)
           ? r.cells.map((cell, cIdx) => {
               const kind =
-                cell?.kind === "short" || cell?.kind === "choice"
+                cell?.kind === "short" ||
+                cell?.kind === "choice" ||
+                cell?.kind === "symbol"
                   ? cell.kind
                   : "given";
               const cellId = cell?.id ?? `r${rIdx}_c${cIdx}`;
@@ -114,6 +116,7 @@ export function isCellAnswerCorrect(cell, rawInput) {
     // للـ Tap-to-Fill أو الحروف المفردة أو الأرقام: تطابق تام فقط
     const isShortOrNumeric =
       cell.kind === "choice" ||
+      cell.kind === "symbol" ||
       cell.strictExact ||
       target.length < 5 ||
       /^\d+(\.\d+)?$/.test(target);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, CircleCheck, CircleX, Link2, Unlink, X } from "lucide-react";
 import {
   gradeMatching,
@@ -53,6 +53,8 @@ export default function MatchingQuestion({
   const {
     leftHeader,
     rightHeader,
+    leftGroup,
+    rightGroup,
     left,
     right,
     oneLinePerLeft,
@@ -83,6 +85,13 @@ export default function MatchingQuestion({
     () => new Set(correctPairs.map(([l, r]) => `${l}:${r}`)),
     [correctPairs]
   );
+
+  // Boxes that no correct link uses are distractors. Saying how many there are
+  // helps a student not to muddle the two sides, without revealing which.
+  const unusedRightCount = useMemo(() => {
+    const used = new Set(correctPairs.map(([, r]) => r));
+    return Math.max(0, right.length - used.size);
+  }, [correctPairs, right.length]);
 
   // Pair number map: "l:r" -> 1-based index
   const pairIndexMap = useMemo(() => {
@@ -212,9 +221,16 @@ export default function MatchingQuestion({
               : "Tap a box on the left, then tap its match on the right"}
         </span>
         {!submitted && (
-          <span>
-            Linked: <strong className="text-foreground">{pairs.length}</strong>
-            {maxLinks ? ` / ${maxLinks}` : ""}
+          <span className="flex items-center gap-3">
+            {unusedRightCount > 0 && (
+              <span className="text-muted-foreground/80">
+                {unusedRightCount} box{unusedRightCount === 1 ? "" : "es"} not used
+              </span>
+            )}
+            <span>
+              Linked: <strong className="text-foreground">{pairs.length}</strong>
+              {maxLinks ? ` / ${maxLinks}` : ""}
+            </span>
           </span>
         )}
       </div>
@@ -269,9 +285,20 @@ export default function MatchingQuestion({
                 cardTone = palette.border;
               }
 
+              const showLeftGroup =
+                leftGroup[lIdx] && leftGroup[lIdx] !== (lIdx > 0 ? leftGroup[lIdx - 1] : "");
+
               return (
+                <Fragment key={lIdx}>
+                {showLeftGroup ? (
+                  <div className="flex items-center gap-2 px-1 pt-2">
+                    <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {leftGroup[lIdx]}
+                    </span>
+                    <span className="h-px flex-1 bg-border/60" />
+                  </div>
+                ) : null}
                 <div
-                  key={lIdx}
                   role="button"
                   tabIndex={locked ? -1 : 0}
                   onClick={() => handleLeftClick(lIdx)}
@@ -332,6 +359,7 @@ export default function MatchingQuestion({
                     />
                   </div>
                 </div>
+                </Fragment>
               );
             })}
           </div>
@@ -363,9 +391,20 @@ export default function MatchingQuestion({
                 cardTone = palette.border;
               }
 
+              const showRightGroup =
+                rightGroup[rIdx] && rightGroup[rIdx] !== (rIdx > 0 ? rightGroup[rIdx - 1] : "");
+
               return (
+                <Fragment key={rIdx}>
+                {showRightGroup ? (
+                  <div className="flex items-center gap-2 px-1 pt-2">
+                    <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {rightGroup[rIdx]}
+                    </span>
+                    <span className="h-px flex-1 bg-border/60" />
+                  </div>
+                ) : null}
                 <div
-                  key={rIdx}
                   role="button"
                   tabIndex={locked ? -1 : 0}
                   onClick={() => handleRightClick(rIdx)}
@@ -426,6 +465,7 @@ export default function MatchingQuestion({
                     </button>
                   )}
                 </div>
+                </Fragment>
               );
             })}
           </div>

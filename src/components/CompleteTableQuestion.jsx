@@ -107,11 +107,46 @@ export default function CompleteTableQuestion({
                         cell.kind === "choice" && inputCells.length > 1 && "sm:col-span-2"
                       )}
                     >
-                      <label className="block text-xs font-medium text-muted-foreground">
-                        {cell.label}
-                      </label>
+                      {cell.kind === "symbol" ? (
+                        <span className="sr-only">{cell.label}</span>
+                      ) : (
+                        <label className="block text-xs font-medium text-muted-foreground">
+                          {cell.label}
+                        </label>
+                      )}
 
-                      {cell.kind === "short" ? (
+                      {cell.kind === "symbol" ? (
+                        <div className="flex items-center gap-2">
+                          {(choices.length > 0 ? choices : ["\u2713", "\u2717"]).map((opt) => {
+                            const picked = val === opt;
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                disabled={locked}
+                                aria-pressed={picked}
+                                aria-label={opt === "\u2713" ? "Correct" : opt === "\u2717" ? "Wrong" : opt}
+                                onClick={() => setCellValue(cell.id, picked ? "" : opt)}
+                                className={cx(
+                                  "flex size-11 items-center justify-center rounded-xl border text-lg font-bold transition disabled:cursor-default",
+                                  picked
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-border/70 bg-card text-foreground hover:border-primary/60 hover:bg-primary/5",
+                                  submitted && picked && (cellRes?.isCorrect ? "border-emerald-500 bg-emerald-500 text-white" : "border-red-500 bg-red-500 text-white")
+                                )}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                          {submitted &&
+                            (cellRes?.isCorrect ? (
+                              <Check className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            ) : (
+                              <X className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+                            ))}
+                        </div>
+                      ) : cell.kind === "short" ? (
                         <div className={cx("flex items-center gap-2 rounded-xl border px-3 py-2.5 transition", toneClass)}>
                           <input
                             type="text"

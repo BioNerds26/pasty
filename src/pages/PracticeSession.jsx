@@ -18,6 +18,7 @@ import UpgradeModal from "../components/UpgradeModal";
 import { clearActiveSession, readActiveSession, saveActiveSession } from "../lib/activeSession";
 import { latestMissedIds } from "../lib/analytics";
 import { gradeCompleteTable, hasAnyTableEntry } from "../lib/completeTable";
+import { gradeLabelDiagram, hasAnyLabelEntry } from "../lib/labelDiagram";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
@@ -375,6 +376,18 @@ export default function PracticeSession() {
           marking_status: "auto_marked",
           time_spent_seconds: perQuestion,
         });
+      } else if (q.format === "label_diagram" && hasAnyLabelEntry(d?.labelAnswers)) {
+        const graded = gradeLabelDiagram(q, d.labelAnswers);
+        nextResults[q.id] = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+        rows.push({
+          user_id: userId,
+          question_id: q.id,
+          answer_text: JSON.stringify(d.labelAnswers),
+          is_correct: graded.isCorrect,
+          marks_awarded: graded.score,
+          marking_status: "auto_marked",
+          time_spent_seconds: perQuestion,
+        });
       } else if (q.format === "complete_table" && hasAnyTableEntry(d?.completeTableAnswers)) {
         const graded = gradeCompleteTable(q, d.completeTableAnswers);
         nextResults[q.id] = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
@@ -638,6 +651,7 @@ export default function PracticeSession() {
     if (q.format === "tick_table") return hasAnyTick(d?.tickTableSelected);
     if (q.format === "matching") return hasAnyLink(d?.matchingPairs);
     if (q.format === "complete_table") return hasAnyTableEntry(d?.completeTableAnswers);
+    if (q.format === "label_diagram") return hasAnyLabelEntry(d?.labelAnswers);
     return Boolean(d?.text?.trim());
   };
   const answeredCount =
@@ -665,6 +679,10 @@ export default function PracticeSession() {
         if (hasAnyTableEntry(d?.completeTableAnswers)) {
           score += gradeCompleteTable(q, d.completeTableAnswers).score;
         }
+      } else if (q.format === "label_diagram") {
+        if (hasAnyLabelEntry(d?.labelAnswers)) {
+          score += gradeLabelDiagram(q, d.labelAnswers).score;
+        }
       } else if (d?.selfMarks != null) {
         score += d.selfMarks;
       } else {
@@ -691,6 +709,7 @@ export default function PracticeSession() {
     question.format !== "tick_table" &&
     question.format !== "matching" &&
     question.format !== "complete_table" &&
+    question.format !== "label_diagram" &&
     pointsOf(question).length > 0 &&
     Boolean(d.revealed) &&
     d.selfMarks == null;
