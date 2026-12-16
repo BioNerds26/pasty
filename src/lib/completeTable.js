@@ -131,6 +131,25 @@ export function hasAnyTableEntry(answers) {
   return Object.values(answers).some((v) => String(v ?? "").trim().length > 0);
 }
 
+// "carbon, hydrogen, oxygen" and "oxygen, hydrogen, carbon" are the same answer: the paper asks
+// for a set of items, not for an order. Only used when both sides really are lists of two or more.
+function answerItems(text) {
+  const parts = String(text ?? "")
+    .toLowerCase()
+    .replace(/[.;:!?]/g, " ")
+    .split(/\s*(?:,|\band\b|&|\/)\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length >= 2 ? Array.from(new Set(parts)) : null;
+}
+
+function sameItemSet(input, target) {
+  const a = answerItems(input);
+  const b = answerItems(target);
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((item) => b.includes(item));
+}
+
 export function isCellAnswerCorrect(cell, rawInput) {
   const input = cleanText(rawInput);
   if (!input || !cell.accepted?.length) return false;
@@ -139,6 +158,8 @@ export function isCellAnswerCorrect(cell, rawInput) {
     const target = cleanText(accRaw);
     if (!target) return false;
     if (input === target) return true;
+    // cleanText drops the commas, so the item split runs on the text as typed.
+    if (sameItemSet(String(rawInput ?? ""), String(accRaw ?? ""))) return true;
 
     // للـ Tap-to-Fill أو الحروف المفردة أو الأرقام: تطابق تام فقط
     const isShortOrNumeric =

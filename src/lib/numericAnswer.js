@@ -71,6 +71,27 @@ export function normalizeNumericOptions(rawOptions) {
 }
 
 // "1,150" / "1 150" / "-64" / "−64" / "2.5e3" / "1150%" all read as numbers.
+// A comma is a decimal separator on an Arabic keyboard as often as a thousands separator:
+// "2,5" is two and a half and "1,150" is one thousand one hundred and fifty. With one comma and
+// no full stop, a comma followed by exactly three digits groups thousands, anything else is a
+// decimal comma. With both, the last one seen is the decimal separator.
+function normalizeNumberSeparators(input) {
+  let s = String(input).replace(/[\s\u00a0]/g, "");
+  const commas = (s.match(/,/g) || []).length;
+  const dots = (s.match(/\./g) || []).length;
+  if (!commas) return s;
+  if (!dots && commas > 1) return s.replace(/,/g, "");
+  if (!dots && commas === 1) {
+    const [head, tail] = s.split(",");
+    const thousands = /^\d{1,3}$/.test(head) && /^\d{3}$/.test(tail) && head !== "0";
+    return thousands ? `${head}${tail}` : `${head}.${tail}`;
+  }
+  const lastComma = s.lastIndexOf(",");
+  const lastDot = s.lastIndexOf(".");
+  if (lastComma > lastDot) return s.replace(/\./g, "").replace(/,([^,]*)$/, ".$1");
+  return s.replace(/,/g, "");
+}
+
 export function parseNumericInput(raw) {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
@@ -79,9 +100,9 @@ export function parseNumericInput(raw) {
   s = s
     .replace(/[\u2212\u2013\u2014]/g, "-")
     .replace(/\u00a0/g, "")
-    .replace(/[,\s]/g, "")
     .replace(/^\+/, "")
     .replace(/%$/, "");
+  s = normalizeNumberSeparators(s);
   if (!/^-?\d*\.?\d+(?:e[-+]?\d+)?$/i.test(s)) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;

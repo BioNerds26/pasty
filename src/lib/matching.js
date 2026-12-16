@@ -100,6 +100,10 @@ export function normalizeMatchingOptions(rawOptions) {
         ? correctPairs.length
         : null;
 
+  // Some schemes award one mark per correct link and say nothing about wrong ones, so a row can
+  // turn the deduction off. Absent means the current behaviour, so no live row changes.
+  const deductWrongTicks = parsed?.deductWrongTicks === undefined ? true : Boolean(parsed.deductWrongTicks);
+
   return {
     leftHeader,
     rightHeader,
@@ -108,6 +112,7 @@ export function normalizeMatchingOptions(rawOptions) {
     oneLinePerLeft,
     oneLinePerRight,
     maxLinks,
+    deductWrongTicks,
     correctPairs,
     correct,
   };
@@ -176,8 +181,11 @@ export function hasAnyLink(selection) {
 
 export const hasAnyMatch = hasAnyLink;
 
+// Opt-in, and off by default: some schemes award one mark per correct link and say nothing about
+// wrong ones, so a partly right answer should keep every link it got right. A row that does
+// deduct sets deductWrongTicks to true; every row that does not is scored exactly as before.
 export function gradeMatching(question, rawSelection = []) {
-  const { left, right, correctPairs } = normalizeMatchingOptions(question?.options);
+  const { left, right, correctPairs, deductWrongTicks } = normalizeMatchingOptions(question?.options);
   const maxMarks = Number(question?.max_marks) || 1;
   const totalExpected = correctPairs.length;
 
@@ -195,7 +203,11 @@ export function gradeMatching(question, rawSelection = []) {
     }
   }
 
-  const netCorrect = Math.max(0, truePositives - falsePositives);
+  // A row with deductWrongTicks false keeps every link it got right; the default still nets off
+  // the wrong ones, so a row that does not opt out scores exactly as it does today.
+  const netCorrect = deductWrongTicks
+    ? Math.max(0, truePositives - falsePositives)
+    : truePositives;
   // Floor, never round: three of four pairs with two marks used to round 1.5 up to 2.
   const score =
     totalExpected > 0
@@ -209,6 +221,7 @@ export function gradeMatching(question, rawSelection = []) {
       totalExpected > 0 &&
       truePositives === totalExpected &&
       falsePositives === 0,
+    deductWrongTicks,
     truePositives,
     falsePositives,
     missedCount: Math.max(0, totalExpected - truePositives),
