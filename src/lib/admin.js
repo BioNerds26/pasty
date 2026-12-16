@@ -1,4 +1,4 @@
-import { parsePoints, pointsOf } from "./markScheme";
+import { markSchemePlan, parsePoints, pointsToText } from "./markScheme";
 import { configFor } from "./practice";
 import { convertToWebP } from "./convertToWebP";
 import { deriveSourceCode } from "./sourceCode";
@@ -166,7 +166,7 @@ export function formFromQuestion(q) {
           right: [...DEFAULT_MATCHING.right],
           correct: {},
         },
-    markScheme: pointsOf(q).length ? pointsOf(q).join("\n") : q.mark_scheme ?? "",
+    markScheme: pointsToText(q) || q.mark_scheme || "",
     markSchemeImages: q.mark_scheme_image_urls ?? [],
     examinerNotes: q.examiner_notes ?? "",
     hint: q.hint ?? "",
@@ -285,9 +285,17 @@ export function buildPayload(f) {
 
   const isWritten = !mcq && !tickTable && !matching && !structured;
   const points = isWritten ? parsePoints(f.markScheme) : [];
-  if (isWritten && points.length > 0 && points.length < maxMarks) {
+  const scheme = isWritten ? markSchemePlan({ mark_scheme_points: points, max_marks: maxMarks }) : null;
+  // AVP points are shown to the student but never earn a mark, so they do not count here.
+  const schemePoints = scheme ? scheme.points.filter((p) => !p.avp).length : 0;
+  if (isWritten && !scheme.groups.length && schemePoints > 0 && schemePoints < maxMarks) {
     return {
-      error: `Max marks is ${maxMarks} but there are only ${points.length} mark scheme points. Students could never reach full marks. Add more points or lower the max marks.`,
+      error: `Max marks is ${maxMarks} but there are only ${schemePoints} mark scheme points. Students could never reach full marks. Add more points or lower the max marks.`,
+    };
+  }
+  if (isWritten && scheme.problems.length > 0) {
+    return {
+      error: `This mark scheme cannot be scored as written. ${scheme.problems.join(" ")}`,
     };
   }
 

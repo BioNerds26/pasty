@@ -21,7 +21,7 @@ import { gradeCompleteTable, normalizeCompleteTableOptions } from "../lib/comple
 import { gradeComparison } from "../lib/comparisonPairs";
 import { gradeDistinctAnswers } from "../lib/distinctAnswers";
 import { gradeNumericAnswer } from "../lib/numericAnswer";
-import { pointsOf } from "../lib/markScheme";
+import { canTickPoint, markSchemePlan, scoreTickedPoints } from "../lib/markScheme";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
@@ -149,11 +149,13 @@ export default function QuestionCard({
   const selfMarks = draft.selfMarks ?? null;
   const revealed = review || Boolean(draft.revealed);
 
-  const points = pointsOf(question);
+  const scheme = markSchemePlan(question);
+  const points = scheme.points;
   const checklist = points.length > 0;
   const ticked = draft.ticked ?? [];
-  const cap = question.max_marks;
-  const tickedScore = Math.min(ticked.length, cap);
+  const cap = scheme.cap;
+  const tickedScore = scoreTickedPoints(question, ticked).score;
+  const schemeProblems = scheme.problems.join(" | ");
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -161,6 +163,13 @@ export default function QuestionCard({
   const [videoOpen, setVideoOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [openOwnUrls, setOpenOwnUrls] = useState([]);
+
+  // A row whose groups and marks disagree cannot be scored as written. Nothing on screen can
+  // show that to the student, so it goes to the console where the author can see it.
+  useEffect(() => {
+    if (!schemeProblems) return;
+    console.error(`mark scheme needs fixing (${question.id}): ${schemeProblems}`);
+  }, [question.id, schemeProblems]);
 
   const sourceTableUrl = isCompleteTable
     ? normalizeCompleteTableOptions(question.options).sourceTableImage
@@ -378,7 +387,7 @@ export default function QuestionCard({
   function togglePoint(i) {
     if (selfMarks !== null) return;
     const has = ticked.includes(i);
-    if (!has && ticked.length >= cap) return;
+    if (!has && !canTickPoint(scheme, ticked, i)) return;
     onDraft({ ticked: has ? ticked.filter((x) => x !== i) : [...ticked, i] });
   }
 
@@ -718,16 +727,30 @@ export default function QuestionCard({
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="text-sm font-semibold">Mark scheme</h3>
                         <p className="text-xs text-muted-foreground">
-                          Tick each point you made. You can award at most {cap} {cap === 1 ? "mark" : "marks"}.
+                          Tick each point you made. You can award at most {cap} {cap === 1 ? "mark" : "marks"}
+                          {scheme.groups.some((g) => g.cap !== null)
+                            ? ", and no more than a group allows from that group"
+                            : ""}
+                          .
                         </p>
                       </div>
                       <ul className="mt-3 space-y-2">
                         {points.map((point, i) => {
                           const checked = ticked.includes(i);
                           const locked = selfMarks !== null;
-                          const capped = !checked && ticked.length >= cap;
+                          const capped = !checked && !canTickPoint(scheme, ticked, i);
+                          const group = point.group ? scheme.groups.find((g) => g.id === point.group) : null;
+                          const startsGroup = group && points[i - 1]?.group !== group.id;
                           return (
                             <li key={i}>
+                              {startsGroup && (
+                                <p className="mb-1 mt-3 text-xs font-medium text-muted-foreground">
+                                  {group.id.charAt(0).toUpperCase() + group.id.slice(1)}
+                                  {group.cap !== null
+                                    ? ` (up to ${group.cap} ${group.cap === 1 ? "mark" : "marks"})`
+                                    : ""}
+                                </p>
+                              )}
                               <label
                                 className={cx(
                                   "flex items-start gap-3 rounded-xl border p-3 text-sm leading-relaxed transition",
@@ -743,12 +766,17 @@ export default function QuestionCard({
                                 <input
                                   type="checkbox"
                                   checked={checked}
-                                  disabled={locked || capped}
+                                  disabled={locked || capped || point.avp}
                                   onChange={() => togglePoint(i)}
                                   className="mt-0.5 size-5 shrink-0 accent-[var(--primary)]"
                                 />
                                 <span className="min-w-0 flex-1">
-                                  <KeywordText text={point} />
+                                  <KeywordText text={point.text} />
+                                  {point.avp && (
+                                    <span className="mt-1 block text-xs text-muted-foreground">
+                                      An examiner may accept this, but it is not a mark you can claim here.
+                                    </span>
+                                  )}
                                 </span>
                               </label>
                             </li>
