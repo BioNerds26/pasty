@@ -14,7 +14,7 @@ import {
   nextQuestionForm,
   uploadQuestionImage,
 } from "../../lib/admin";
-import { parsePoints } from "../../lib/markScheme";
+import { countPoints } from "../../lib/markScheme";
 import { suggestFormat } from "../../lib/formatSuggester";
 import {
   FORMAT_LABELS,
@@ -926,7 +926,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             <Field
               label="Mark Scheme Points (one point per line)"
               id="q-ms"
-              hint="Each line becomes a tick box worth 1 mark. Wrap key words in **double stars** or [square brackets] to highlight them for students."
+              hint="Each line becomes a tick box worth 1 mark. Wrap key words in **double stars** or [square brackets] to highlight them for students. For a scheme that awards a limited number from a list, put [[group similarities cap 3]] above its points and [[end]] after them; mark an any-other-valid-point line with [[avp]]."
             >
               <textarea
                 id="q-ms"
@@ -940,10 +940,10 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               />
             </Field>
             <p className="text-xs text-muted-foreground">
-              {parsePoints(form.markScheme).length} {parsePoints(form.markScheme).length === 1 ? "point" : "points"}
+              {countPoints(form.markScheme)} {countPoints(form.markScheme) === 1 ? "point" : "points"}
               {" · students can award up to "}
               {Number(form.maxMarks) || 0} {Number(form.maxMarks) === 1 ? "mark" : "marks"}
-              {parsePoints(form.markScheme).length === 0 &&
+              {countPoints(form.markScheme) === 0 &&
                 ". With no points, students get the older plain scoring buttons."}
             </p>
             <ImageUploader
