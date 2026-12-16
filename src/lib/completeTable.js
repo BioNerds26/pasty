@@ -319,11 +319,19 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
       for (const group of groups) {
         if (!group.cells.includes(id)) continue;
         const groupResult = groupResults[group.id];
-        if (!groupResult || groupResult.duplicate) continue;
-        groupResult.duplicate = true;
+        if (!groupResult) continue;
+        // A cell inside a group stands for its own share of the group's marks, not the whole
+        // group: a repeated answer costs what that one cell was worth. A group that is already
+        // failing on a wrong cell has nothing left to take, and is left alone.
+        if (!groupResult.isCorrect && groupResult.deducted === undefined) continue;
+        const share = group.marks / Math.max(1, group.cells.length);
+        const deducted = groupResult.deducted ?? 0;
+        const take = Math.max(0, Math.min(share, group.marks - deducted));
+        groupResult.deducted = deducted + take;
+        groupResult.earned = Math.max(0, group.marks - groupResult.deducted);
         groupResult.isCorrect = false;
-        groupResult.earned = 0;
-        earnedRaw -= group.marks;
+        groupResult.duplicate = true;
+        earnedRaw -= take;
       }
     };
     const failRepeat = (id) => {
