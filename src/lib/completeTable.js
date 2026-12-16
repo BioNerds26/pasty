@@ -113,7 +113,12 @@ export function normalizeCompleteTableOptions(rawOptions) {
       })
     : [];
 
-  return { columns, choiceBank, sourceTableImage, rows, groups };
+  // Opt-in: cells named here must all hold different answers. A repeat earns once.
+  const distinctCells = Array.isArray(parsed?.distinctCells)
+    ? parsed.distinctCells.map((c) => String(c ?? "").trim()).filter(Boolean)
+    : [];
+
+  return { columns, choiceBank, sourceTableImage, rows, groups, distinctCells };
 }
 
 export function getEditableCells(rawOptions) {
@@ -152,7 +157,7 @@ export function isCellAnswerCorrect(cell, rawInput) {
 
 export function gradeCompleteTable(question, rawAnswers = {}) {
   const editable = getEditableCells(question?.options);
-  const { groups } = normalizeCompleteTableOptions(question?.options);
+  const { groups, distinctCells } = normalizeCompleteTableOptions(question?.options);
   const answers = rawAnswers && typeof rawAnswers === "object" ? rawAnswers : {};
   const maxMarks = Number(question?.max_marks) || editable.length || 1;
 
@@ -205,14 +210,54 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
     console.error("complete_table: unusable group definition", groupErrors);
   }
 
+  // Cells named in options.distinctCells must all hold different answers: a table asking for two
+  // different examples cannot be answered with the same one twice and earn twice. This runs after
+  // the group scoring and before the marks are scaled, so a duplicate comes off the raw marks.
+  const duplicateCells = [];
+  const distinctProblems = [];
+  if (distinctCells.length) {
+    const byId = new Map(editable.map((c) => [c.id, c]));
+    const seen = new Map();
+    distinctCells.forEach((id) => {
+      const cell = byId.get(id);
+      if (!cell) {
+        distinctProblems.push(`Distinct cell "${id}" is not an editable cell in this table.`);
+        return;
+      }
+      if (groupedIds.has(id)) {
+        distinctProblems.push(`Distinct cell "${id}" is inside a group, so it has no marks of its own to lose.`);
+        return;
+      }
+      // A 0-mark cell earns nothing, so it can neither lose a mark nor block full marks.
+      if (!(cell.marks > 0)) return;
+      const result = cellResults[id];
+      if (!result?.isCorrect) return;
+      const key = String(result.userValue ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (seen.has(key)) {
+        duplicateCells.push(id);
+        result.duplicate = true;
+        earnedRaw -= cell.marks;
+        return;
+      }
+      seen.set(key, id);
+    });
+    if (distinctProblems.length) {
+      // Nothing on the page can explain this to the student, so it goes to the console.
+      console.error("complete_table: unusable distinct cells", distinctProblems);
+    }
+  }
+
   // Full marks means every marked cell and every group is right. A 0-mark cell is a companion
   // box: it has to be filled in, but it earns nothing, so it cannot block full marks either.
   const markedCells = editable.filter((cell) => cell.marks > 0 && !groupedIds.has(cell.id));
   const correctMarkedCells = markedCells.filter((cell) => cellResults[cell.id]?.isCorrect).length;
 
+  // Floor, never round: partial credit must not hand out a mark that has not been earned, and the
+  // floor is applied last, after groups and duplicates have taken their marks off earnedRaw.
+  // Three of four cells with two marks used to round 1.5 up to 2, full marks with one blank.
   const score =
     totalRaw > 0
-      ? Math.min(maxMarks, Math.round((earnedRaw / totalRaw) * maxMarks))
+      ? Math.min(maxMarks, Math.floor((earnedRaw / totalRaw) * maxMarks))
       : 0;
 
   return {
@@ -221,13 +266,16 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
     isCorrect:
       markedCells.length + groups.length > 0 &&
       correctMarkedCells === markedCells.length &&
-      groups.every((g) => groupResults[g.id]?.isCorrect),
+      groups.every((g) => groupResults[g.id]?.isCorrect) &&
+      duplicateCells.length === 0,
     correctCells,
     totalCells: editable.length,
     correctMarkedCells,
     totalMarkedCells: markedCells.length,
     groups: groupResults,
-    groupErrors,
+    groupErrors,
+    duplicateCells,
+    distinctProblems,
     cellResults,
   };
 }

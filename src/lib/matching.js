@@ -196,9 +196,10 @@ export function gradeMatching(question, rawSelection = []) {
   }
 
   const netCorrect = Math.max(0, truePositives - falsePositives);
+  // Floor, never round: three of four pairs with two marks used to round 1.5 up to 2.
   const score =
     totalExpected > 0
-      ? Math.min(maxMarks, Math.round((netCorrect / totalExpected) * maxMarks))
+      ? Math.min(maxMarks, Math.floor((netCorrect / totalExpected) * maxMarks))
       : 0;
 
   return {
