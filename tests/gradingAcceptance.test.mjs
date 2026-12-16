@@ -11,6 +11,7 @@ import { gradeNumericAnswer, parseNumericInput } from "../src/lib/numericAnswer.
 import { gradeCompleteTable, isCellAnswerCorrect } from "../src/lib/completeTable.js";
 import { gradeMatching } from "../src/lib/matching.js";
 import { gradeTickTable } from "../src/lib/tickTable.js";
+import { markSchemePlan, scoreTickedPoints } from "../src/lib/markScheme.js";
 
 /* ------------------------------ numeric: the comma ------------------------------ */
 
@@ -248,6 +249,38 @@ test("a repeat in distinctCellsOnly costs the cell, not the row", () => {
   assert.equal(gradeCompleteTable(question, sameFeature).score, 3, "the feature repeats and costs one mark, not the row");
   const sameGroup = { n0: "arachnids", f0: "8 legs", n1: "arachnids", f1: "2 pairs of antennae" };
   assert.equal(gradeCompleteTable(question, sameGroup).score, 2, "the group repeats and still costs the whole row");
+});
+
+test("a ladder scheme marks the whole key, not each point", () => {
+  // Nine points, four marks, and the scheme's own rungs: 7 correct = 4, 5 or 6 = 3, 3 or 4 = 2,
+  // 1 or 2 = 1. Paying per point gives two correct two marks where the paper gives one.
+  const points = [
+    "first skull: A", "second skull: B", "third skull: C", "fourth skull: D", "fifth skull: E",
+    "sixth skull: F", "seventh skull: G", "eighth skull: H", "ninth skull: I",
+  ];
+  const row = { max_marks: 4, mark_scheme_points: ["[[ladder 7=4 5=3 3=2 1=1]]", ...points] };
+  const tick = (n) => Array.from({ length: n }, (_, i) => i);
+  assert.equal(markSchemePlan(row).points.length, 9, "the ladder marker is not a point");
+  assert.equal(scoreTickedPoints(row, tick(2)).score, 1, "two correct is one mark");
+  assert.equal(scoreTickedPoints(row, tick(4)).score, 2, "four correct is two marks");
+  assert.equal(scoreTickedPoints(row, tick(6)).score, 3, "six correct is three marks");
+  assert.equal(scoreTickedPoints(row, tick(7)).score, 4, "seven correct is four marks");
+  assert.equal(scoreTickedPoints(row, tick(9)).score, 4, "nine correct does not exceed the marks");
+  const byField = {
+    ...row,
+    mark_scheme_points: points,
+    mark_scheme_thresholds: [{ min: 7, marks: 4 }, { min: 5, marks: 3 }, { min: 3, marks: 2 }, { min: 1, marks: 1 }],
+  };
+  assert.equal(scoreTickedPoints(byField, tick(2)).score, 1, "the same rungs set as a field on the row");
+});
+
+test("a scheme shape the grader does not know pays nothing and says so", () => {
+  const row = { max_marks: 3, mark_scheme_type: "matrix", mark_scheme_points: ["a", "b", "c", "d"] };
+  const result = scoreTickedPoints(row, [0, 1, 2]);
+  assert.equal(result.score, 0, "an unknown shape must not quietly pay one mark per point");
+  assert.ok(result.problems.some((p) => p.includes("matrix")), "and it must say which shape it could not read");
+  const ladderNoRungs = { max_marks: 4, mark_scheme_type: "ladder", mark_scheme_points: ["a", "b", "c"] };
+  assert.equal(scoreTickedPoints(ladderNoRungs, [0, 1]).score, 0, "a ladder with no rungs pays nothing");
 });
 
 /* ------------------- tick_table: a column nobody ticks is not a mark ------------------- */

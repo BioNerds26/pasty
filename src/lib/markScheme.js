@@ -20,6 +20,11 @@
 // and [[end]] to close the group.
 
 const GROUP_HEADER = /^\[\[group\s+(.+?)\]\]$/i;
+// A ladder marker typed on its own line, for a scheme that marks a whole key rather than a list:
+// [[ladder 7=4 5=3 3=2 1=1]] means 7 or more correct is 4 marks, 5 or 6 is 3, and so on. The same
+// thing can be set on the row as mark_scheme_thresholds, [{ min: 7, marks: 4 }, ...], and the
+// field wins over the marker when both are present.
+const LADDER_HEADER = /^\[\[ladder\s+(.+?)\]\]$/i;
 const GROUP_END = /^\[\[end\]\]$/i;
 const AVP_PREFIX = /^\[\[avp\]\]\s*/i;
 const BULLET = /^\s*(?:[•·*-]|\d+[.)])\s+/;
@@ -41,6 +46,34 @@ function headerFromText(text) {
     body = body.slice(0, withCap.index).trim();
   }
   return { group: body, cap };
+}
+
+// "7=4 5=3 3=2 1=1" as rungs, highest first. Anything that is not a pair is reported, not dropped.
+function ladderFromText(text) {
+  const rungs = [];
+  let bad = null;
+  String(text)
+    .trim()
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .forEach((token) => {
+      const m = /^(\d+)=(\d+)$/.exec(token);
+      if (!m) {
+        bad = token;
+        return;
+      }
+      rungs.push({ min: Number(m[1]), marks: Number(m[2]) });
+    });
+  if (bad !== null) return { rungs: null, problem: `Ladder step "${bad}" is not written as correct=marks.` };
+  if (!rungs.length) return { rungs: null, problem: "The ladder has no steps." };
+  rungs.sort((a, b) => b.min - a.min);
+  return { rungs, problem: null };
+}
+
+// A mark ladder: the highest rung whose min the student reached, never above the question's marks.
+function ladderScore(count, rungs, maxMarks) {
+  for (const rung of rungs) if (count >= rung.min) return Math.min(maxMarks, rung.marks);
+  return 0;
 }
 
 // What the admin types, one point per line, becomes the list. A leading bullet or number is
@@ -102,6 +135,7 @@ export function markSchemePlan(question) {
   const points = [];
   const groups = [];
   const problems = [];
+  let ladder = null;
   let current = null;
 
   const openGroup = (name, cap, rawIndex) => {
@@ -123,6 +157,13 @@ export function markSchemePlan(question) {
   };
 
   raw.forEach((entry, rawIndex) => {
+    const ladderMatch = typeof entry === "string" ? LADDER_HEADER.exec(entry.trim()) : null;
+    if (ladderMatch) {
+      const parsed = ladderFromText(ladderMatch[1]);
+      if (parsed.problem) problems.push(parsed.problem);
+      else ladder = parsed.rungs;
+      return;
+    }
     if (entry && typeof entry === "object" && !("text" in entry) && "group" in entry) {
       if (!String(entry.group ?? "").trim()) {
         current = null;
@@ -165,6 +206,28 @@ export function markSchemePlan(question) {
     }
   });
 
+  // Which shape the scheme is. The row says so; without a declaration the shape is read from what
+  // the scheme contains, so every row that exists today keeps working unchanged.
+  //   points    one mark per ticked point, capped at the question's marks
+  //   ladder    a rung per number of correct points, from mark_scheme_thresholds
+  //   sections  headed lists whose caps add up, then capped at the question's marks
+  //   lists     headed lists with no caps of their own, added up and capped
+  // Anything else is reported and scores nothing, rather than quietly paying per point.
+  const SCHEME_TYPES = ["points", "ladder", "sections", "lists"];
+  const declaredType = String(question?.mark_scheme_type ?? "").trim().toLowerCase();
+  if (declaredType && !SCHEME_TYPES.includes(declaredType)) {
+    problems.push(`The row says its scheme is "${declaredType}", which this grader does not know.`);
+  }
+
+  // A ladder set on the row itself wins over one typed in the points.
+  const fieldLadder = Array.isArray(question?.mark_scheme_thresholds)
+    ? question.mark_scheme_thresholds
+        .map((r) => ({ min: Number(r?.min), marks: Number(r?.marks) }))
+        .filter((r) => Number.isInteger(r.min) && r.min >= 0 && Number.isFinite(r.marks) && r.marks >= 0)
+        .sort((a, b) => b.min - a.min)
+    : null;
+  if (fieldLadder && fieldLadder.length) ladder = fieldLadder;
+
   const maxMarks = Number(question?.max_marks) || 0;
   if (groups.length && maxMarks) {
     const awardable =
@@ -180,7 +243,23 @@ export function markSchemePlan(question) {
     });
   }
 
-  return { points, groups, problems, cap: maxMarks || points.length || 1 };
+  const type = declaredType
+    ? SCHEME_TYPES.includes(declaredType)
+      ? declaredType
+      : "unknown"
+    : ladder
+      ? "ladder"
+      : groups.length
+        ? "sections"
+        : "points";
+  if (type === "ladder" && !ladder) {
+    problems.push("The row says its scheme is a ladder but no rungs are set.");
+  }
+  if ((type === "sections" || type === "lists") && !groups.length) {
+    problems.push(`The row says its scheme is "${type}" but declares no headed sections.`);
+  }
+
+  return { points, groups, problems, cap: maxMarks || points.length || 1, ladder, type };
 }
 
 // The point texts, in the order they are shown. Group headers are not points; AVP points are,
@@ -246,13 +325,28 @@ export function scoreTickedPoints(question, ticked = []) {
     raw += g.earned;
   });
 
+  // A ladder scheme marks the whole key, not each point: two correct out of seven is one mark, not
+  // two. Without a ladder the score stays one mark per ticked point, capped at the question's marks.
+  let score;
+  if (plan.type === "ladder") {
+    // A ladder marks the key, not each point, and a ladder row without rungs scores nothing.
+    score = plan.ladder ? ladderScore(raw, plan.ladder, plan.cap) : 0;
+  } else if (plan.type === "points" || plan.type === "sections" || plan.type === "lists") {
+    score = Math.min(raw, plan.cap);
+  } else {
+    // A shape this grader does not know pays nothing and says so, instead of paying per point.
+    score = 0;
+  }
+
   return {
-    score: Math.min(raw, plan.cap),
+    score,
     cap: plan.cap,
     raw,
     perGroup,
     avpTicked,
     problems: plan.problems,
+    ladder: plan.ladder,
+    type: plan.type,
   };
 }
 
