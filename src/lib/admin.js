@@ -1,6 +1,7 @@
 import { parsePoints, pointsOf } from "./markScheme";
 import { configFor } from "./practice";
 import { convertToWebP } from "./convertToWebP";
+import { deriveSourceCode } from "./sourceCode";
 import { supabase } from "./supabase";
 import { normalizeMatchingOptions } from "./matching";
 import { normalizeTickTableOptions } from "./tickTable";
@@ -71,6 +72,7 @@ export function emptyForm(board = "cambridge_0610") {
     variant: "",
     questionNumber: "",
     subLabel: "",
+    sourceCode: "",
     stem: "",
     stemImages: [],
     options: { A: "", B: "", C: "", D: "" },
@@ -121,6 +123,7 @@ export function formFromQuestion(q) {
     variant: q.variant == null ? "" : String(q.variant),
     questionNumber: q.question_number == null ? "" : String(q.question_number),
     subLabel: q.sub_label ?? "",
+    sourceCode: q.source_code ?? "",
     stem: q.stem ?? "",
     stemImages: q.stem_image_urls ?? [],
     options,
@@ -299,6 +302,9 @@ export function buildPayload(f) {
       variant: hasVariants && year && f.variant ? Number(f.variant) : null,
       question_number: f.questionNumber ? Number(f.questionNumber) : null,
       sub_label: text(f.subLabel),
+      // The code the bank matches rows to a paper by. Derived from the fields above when the
+      // admin leaves it empty, and left null when there is nothing to derive it from.
+      source_code: text(f.sourceCode) || deriveSourceCode(f) || null,
       stem: f.stem.trim(),
       stem_image_urls: f.stemImages,
       options,

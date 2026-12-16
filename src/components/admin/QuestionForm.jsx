@@ -1,3 +1,4 @@
+import { deriveSourceCode, missingSourceCodeParts } from "../../lib/sourceCode";
 import { useEffect, useRef, useState } from "react";
 import { CircleCheck, LoaderCircle, Lock } from "lucide-react";
 
@@ -145,6 +146,10 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
   const [chain, setChain] = useState(0);
   const { toast, show, dismiss } = useToast();
   const top = useRef(null);
+
+  // The question code is derived from the paper fields as they are typed, and stays editable.
+  const derivedSourceCode = deriveSourceCode(form);
+  const missingSourceCode = missingSourceCodeParts(form);
 
   const config = configFor(form.board);
   const mcq = form.format === "mcq";
@@ -471,6 +476,23 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
           </Field>
           <Field label="Part" id="q-sub" hint="Optional, e.g. (a)">
             <input id="q-sub" value={form.subLabel} onChange={(e) => set("subLabel", e.target.value)} placeholder="(a)" className={inputClass} />
+          </Field>
+          <Field
+            label="Question code"
+            id="q-code"
+            hint={
+              derivedSourceCode
+                ? `Leave it empty to use ${derivedSourceCode}. Type one to override it.`
+                : `Fill in the ${missingSourceCode.join(", ")} to get a code.`
+            }
+          >
+            <input
+              id="q-code"
+              value={form.sourceCode}
+              onChange={(e) => set("sourceCode", e.target.value)}
+              placeholder={derivedSourceCode || "no code for this row"}
+              className={inputClass}
+            />
           </Field>
         </div>
 
