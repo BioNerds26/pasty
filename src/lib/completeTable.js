@@ -126,7 +126,15 @@ export function normalizeCompleteTableOptions(rawOptions) {
       ? parsed.distinctAliases
       : {};
 
-  return { columns, choiceBank, sourceTableImage, rows, groups, distinctCells, distinctAliases };
+  // Opt-in, second list: cells named here must hold different answers from each other, but a repeat
+  // costs only the cell that repeats. distinctCells costs the whole row, which is right when the row
+  // is one example; it is wrong when the row is a name and its matching feature, because the name is
+  // still a correct answer and the paper marks the two separately.
+  const distinctCellsOnly = Array.isArray(parsed?.distinctCellsOnly)
+    ? parsed.distinctCellsOnly.map((c) => String(c ?? "").trim()).filter(Boolean)
+    : [];
+
+  return { columns, choiceBank, sourceTableImage, rows, groups, distinctCells, distinctAliases, distinctCellsOnly };
 }
 
 export function getEditableCells(rawOptions) {
@@ -239,7 +247,7 @@ export function isCellAnswerCorrect(cell, rawInput) {
 
 export function gradeCompleteTable(question, rawAnswers = {}) {
   const editable = getEditableCells(question?.options);
-  const { rows, groups, distinctCells, distinctAliases } = normalizeCompleteTableOptions(question?.options);
+  const { rows, groups, distinctCells, distinctAliases, distinctCellsOnly } = normalizeCompleteTableOptions(question?.options);
   const answers = rawAnswers && typeof rawAnswers === "object" ? rawAnswers : {};
   const maxMarks = Number(question?.max_marks) || editable.length || 1;
 
@@ -297,7 +305,7 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
   // the group scoring and before the marks are scaled, so a duplicate comes off the raw marks.
   const duplicateCells = [];
   const distinctProblems = [];
-  if (distinctCells.length) {
+  if (distinctCells.length || distinctCellsOnly.length) {
     const byId = new Map(editable.map((c) => [c.id, c]));
     // A duplicate answer makes the whole row it appears in a repeat, not just the one cell: the
     // paper asks for two different examples, so the second example's other cells belong to the
@@ -307,10 +315,7 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
     // What a repeated answer costs. A cell inside a group has no marks of its own, so the repeat
     // costs the group; a one-mark-per-row table is all groups, and without this a repeat there
     // would cost nothing at all.
-    const failRepeat = (id) => {
-      const result = cellResults[id];
-      if (result) result.duplicate = true;
-      duplicateCells.push(id);
+    const failGroupOf = (id) => {
       for (const group of groups) {
         if (!group.cells.includes(id)) continue;
         const groupResult = groupResults[group.id];
@@ -320,6 +325,12 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
         groupResult.earned = 0;
         earnedRaw -= group.marks;
       }
+    };
+    const failRepeat = (id) => {
+      const result = cellResults[id];
+      if (result) result.duplicate = true;
+      duplicateCells.push(id);
+      failGroupOf(id);
       if (groupedIds.has(id)) return;
       const cell = byId.get(id);
       if (cell && cell.marks > 0) earnedRaw -= cell.marks;
@@ -335,27 +346,47 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
         earnedRaw -= other.marks;
       }
     };
-    const seen = new Map();
-    distinctCells.forEach((id) => {
-      const cell = byId.get(id);
-      if (!cell) {
-        distinctProblems.push(`Distinct cell "${id}" is not an editable cell in this table.`);
-        return;
-      }
-      // A 0-mark cell outside a group earns nothing, so it can neither lose a mark nor block full
-      // marks. Inside a group the marks belong to the group, so it is checked there instead.
-      if (!groupedIds.has(id) && !(cell.marks > 0)) return;
+    // The second list: a repeat costs only the cell that repeats, never its row.
+    const failCellOnly = (id) => {
       const result = cellResults[id];
-      if (!result?.isCorrect) return;
+      if (result) result.duplicate = true;
+      duplicateCells.push(id);
+      failGroupOf(id);
+      if (groupedIds.has(id)) return;
+      const cell = byId.get(id);
+      if (cell && cell.marks > 0) earnedRaw -= cell.marks;
+    };
+    const keyOf = (result) => {
       const canonical = canonicalAnswer(result.userValue);
       const alias = Object.entries(distinctAliases).find(([from]) => canonicalAnswer(from) === canonical);
-      const key = alias ? `alias:${String(alias[1]).trim().toLowerCase()}` : `text:${canonical}`;
-      if (seen.has(key)) {
-        failRepeat(id);
-        return;
-      }
-      seen.set(key, id);
-    });
+      return alias ? `alias:${String(alias[1]).trim().toLowerCase()}` : `text:${canonical}`;
+    };
+    const checkList = (ids, onRepeat, alreadyChecked) => {
+      const seen = new Map();
+      ids.forEach((id) => {
+        if (alreadyChecked.has(id)) return;
+        const cell = byId.get(id);
+        if (!cell) {
+          distinctProblems.push(`Distinct cell "${id}" is not an editable cell in this table.`);
+          return;
+        }
+        // A 0-mark cell outside a group earns nothing, so it can neither lose a mark nor block full
+        // marks. Inside a group the marks belong to the group, so it is checked there instead.
+        if (!groupedIds.has(id) && !(cell.marks > 0)) return;
+        const result = cellResults[id];
+        if (!result?.isCorrect) return;
+        const key = keyOf(result);
+        if (seen.has(key)) {
+          onRepeat(id);
+          return;
+        }
+        seen.set(key, id);
+      });
+    };
+    const checked = new Set();
+    checkList(distinctCells, failRepeat, checked);
+    distinctCells.forEach((id) => checked.add(id));
+    checkList(distinctCellsOnly, failCellOnly, checked);
     if (distinctProblems.length) {
       // Nothing on the page can explain this to the student, so it goes to the console.
       console.error("complete_table: unusable distinct cells", distinctProblems);
