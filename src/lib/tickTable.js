@@ -23,7 +23,10 @@ export function normalizeTickTableOptions(rawOptions) {
         : "Statement";
 
   const onePerRow = Boolean(parsed?.onePerRow);
-  const scoringMode = parsed?.scoringMode === "per_row" ? "per_row" : "net_ticks";
+  const scoringMode =
+    parsed?.scoringMode === "per_row" || parsed?.scoringMode === "per_column"
+      ? parsed.scoringMode
+      : "net_ticks";
 
   // Two optional, opt-in ways to score a table the way the paper actually does.
   // Both are absent on every row that exists today, so nothing live changes.
@@ -106,7 +109,7 @@ function ladderScore(credited, thresholds, maxMarks) {
 }
 
 export function gradeTickTable(question, rawSelection = {}) {
-  const { rows, scoringMode, tolerance, deductWrongTicks, thresholds } =
+  const { columns, rows, scoringMode, tolerance, deductWrongTicks, thresholds } =
     normalizeTickTableOptions(question?.options);
   const selection = rawSelection && typeof rawSelection === "object" ? rawSelection : {};
   const maxMarks = Number(question?.max_marks) || 1;
@@ -140,8 +143,9 @@ export function gradeTickTable(question, rawSelection = {}) {
         missedCount: totalRows - correctRows,
       };
     }
+    // Floor, never round: three of four rows with two marks used to round 1.5 up to 2.
     const score =
-      totalRows > 0 ? Math.min(maxMarks, Math.round((correctRows / totalRows) * maxMarks)) : 0;
+      totalRows > 0 ? Math.min(maxMarks, Math.floor((correctRows / totalRows) * maxMarks)) : 0;
 
     return {
       score,
@@ -154,6 +158,54 @@ export function gradeTickTable(question, rawSelection = {}) {
       truePositives: correctRows,
       falsePositives: totalRows - correctRows,
       missedCount: totalRows - correctRows,
+    };
+  }
+
+  if (scoringMode === "per_column") {
+    // The paper sometimes awards a mark per whole column being right rather than per row:
+    // a column counts only when every cell in it matches what the paper expects, including a
+    // column that is meant to be empty. A ladder, when the scheme states one, applies to the
+    // number of columns credited; otherwise the marks are scaled and floored.
+    const columnCount = columns.length;
+    let correctColumns = 0;
+    for (let col = 0; col < columnCount; col += 1) {
+      const wholeColumn = rows.every((row) => {
+        const picked = Array.isArray(selection[row.id]) ? selection[row.id] : [];
+        return picked.includes(col) === row.correct.includes(col);
+      });
+      if (wholeColumn) correctColumns += 1;
+    }
+    if (thresholds) {
+      const ladder = ladderScore(correctColumns, thresholds, maxMarks);
+      return {
+        score: ladder,
+        maxMarks,
+        isCorrect: ladder === maxMarks,
+        scoringMode: "per_column",
+        model: "thresholds",
+        credited: correctColumns,
+        correctColumns,
+        totalColumns: columnCount,
+        truePositives: correctColumns,
+        falsePositives: columnCount - correctColumns,
+        missedCount: columnCount - correctColumns,
+      };
+    }
+    const score =
+      columnCount > 0
+        ? Math.min(maxMarks, Math.floor((correctColumns / columnCount) * maxMarks))
+        : 0;
+    return {
+      score,
+      maxMarks,
+      isCorrect: columnCount > 0 && correctColumns === columnCount,
+      scoringMode: "per_column",
+      model: "legacy",
+      correctColumns,
+      totalColumns: columnCount,
+      truePositives: correctColumns,
+      falsePositives: columnCount - correctColumns,
+      missedCount: columnCount - correctColumns,
     };
   }
 
@@ -198,9 +250,10 @@ export function gradeTickTable(question, rawSelection = {}) {
   }
 
   const netCorrect = Math.max(0, truePositives - falsePositives);
+  // Floor, never round: three of four target ticks with two marks used to round 1.5 up to 2.
   const score =
     totalTargetTicks > 0
-      ? Math.min(maxMarks, Math.round((netCorrect / totalTargetTicks) * maxMarks))
+      ? Math.min(maxMarks, Math.floor((netCorrect / totalTargetTicks) * maxMarks))
       : 0;
 
   const isFullyCorrect =

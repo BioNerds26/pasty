@@ -30,18 +30,19 @@ test("live behaviour, unchanged when a row sets no new option: 1 right and 1 wro
   assert.equal(r.model, "legacy");
 });
 
-test("live behaviour, unchanged: 4 targets with max_marks 2 over-marks both ways", () => {
+test("4 targets with max_marks 2 no longer over-marks either way", () => {
   const q = table(["a", "b", "c", "d"], { maxMarks: 2 });
-  assert.equal(gradeTickTable(q, { 0: [0], 1: [0], 2: [0] }).score, 2, "3 of 4 is full marks");
-  assert.equal(gradeTickTable(q, { 0: [0] }).score, 1, "1 of 4 earns a mark");
+  // Floored, not rounded: 3 of 4 is 1.5 marks, and 1.5 does not buy 2.
+  assert.equal(gradeTickTable(q, { 0: [0], 1: [0], 2: [0] }).score, 1, "3 of 4 is 1 mark, not full marks");
+  assert.equal(gradeTickTable(q, { 0: [0] }).score, 0, "1 of 4 is half a mark, which is no mark");
   assert.equal(gradeTickTable(q, {}).score, 0);
 });
 
-test("live behaviour, unchanged: per_row rounds a 3-row, 2-mark ladder wrongly at 1 correct", () => {
+test("per_row no longer rounds a 3-row, 2-mark ladder up at 1 correct", () => {
   const q = table(["a", "b", "c"], { maxMarks: 2, scoringMode: "per_row" });
   assert.equal(gradeTickTable(q, { 0: [0], 1: [0], 2: [0] }).score, 2);
   assert.equal(gradeTickTable(q, { 0: [0], 1: [0] }).score, 1);
-  assert.equal(gradeTickTable(q, { 0: [0] }).score, 1, "the scheme says 0 here");
+  assert.equal(gradeTickTable(q, { 0: [0] }).score, 0, "the scheme says 0 here");
 });
 
 /* ------------------------------ the opt-in model ------------------------------ */
