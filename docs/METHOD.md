@@ -447,3 +447,19 @@ The rate-by-evidence table for the image work, which is the sharpest thing measu
 | asset opened and read | 12 | 10 |
 
 The middle row is the one to keep. OCR cleared 0610_w19_12_q35's asset, which is 462 by 211 pixels holding two arrows arriving at the word "decomposers" and nothing else, because the word is printed there. A word is not a figure, and the instrument that does not open the file cannot see a crop that deleted every box and every arrow.
+
+## The duplicate-image instrument, and the two directions it failed in
+
+A question can end up with the same figure twice. The obvious way to find that is image similarity: compare every pair of images on every row and flag the pairs that look alike. That was run over the 55 rows that hold more than one image, and it flagged 13. Nine of the 13 were not duplicates. They were A and B on one row against C and D on another: at a 64 by 64 greyscale thumbnail the two differ by a few letters, and s26_12_q31's pair scored 1.7, s23_13_q37's 2.0, w19_11_q35's 2.8, w19_12_q35's 3.0, w23_11_q21's 7.3, w24_32_q2_bi's 6.3 to 8.9, s24_12_q27's 11.3 and 11.9. The test could not separate "two figures that look alike" from "one figure twice".
+
+The test that held was byte identity: two URLs on the same row whose downloaded bodies are the same length and the same bytes. That found 4, all on w19_42, all real, and all produced by one operator's habit rather than by a recut path: an upload under a clean name was appended to a row that already held the same bytes under a hashed name.
+
+So the scoreboard gains a row, and it is the only instrument tonight that failed in both directions at once: it flagged 13 to find 4, so its false-positive rate is 69 per cent, and it would also have missed a genuine near-duplicate recut that changed a pixel. "I checked for duplicates by similarity" is what a careful person does and it is wrong. Compare bytes, not pixels, and treat a similarity score as a prompt to open both files, never as a finding.
+
+## A replacement is a new object, and an overwrite cannot be audited afterwards
+
+Uploading to a name that already exists does not reliably change what a browser receives. After one same-name upload the plain URL still returned the old 33,272 bytes while a cache-busted GET and a HEAD both returned the new 37,942, and that state lasted long enough that the row was reported fixed while a student was still being served the wrong figure.
+
+The rule that follows is mechanical: a replacement gets a filename that has never been served. That also makes the write auditable, because the acceptance test becomes readable from the row alone: the array holds exactly one URL, that URL has never been referenced before, and it returns the byte size of the new object.
+
+The other half is what an overwrite destroys. Six of tonight's writes went to a name that already existed. Each one now returns its new byte size, but the object's metadata keeps only the current size, so the old byte count is gone: for five of the six the honest record is "rewritten in place at 11:51 to 11:56, serving the new bytes now, old size unrecorded". A write that creates a new object leaves a before and an after that anyone can check later. A write that overwrites leaves only an after, and a claim about what a student saw during the window that cannot be settled.
