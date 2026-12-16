@@ -88,27 +88,25 @@ test("merged: a distinct cell repeated earns once and is flagged as a duplicate"
   assert.equal(different.isCorrect, true);
 });
 
-test("merged: a distinct cell inside a group is reported, not silently dropped", () => {
-  const question = table([cell(["a"], 1), cell(["b"], 1)], {
+test("merged: a distinct cell inside a group is checked, not skipped", () => {
+  // The rule since grading-acceptance-3: a cell inside a group is checked like any other, and a
+  // repeat costs that cell's share of the group's marks. It used to be reported as unusable and
+  // skipped, which left every one-mark-per-row table unprotected.
+  const question = table([cell(["a", "b"], 1), cell(["a", "b"], 1)], {
     max_marks: 2,
     options: {
       groups: [{ id: "g1", cells: ["r0_c0", "r1_c0"], marks: 2 }],
       distinctCells: ["r0_c0", "r1_c0"],
     },
   });
-  const seen = [];
-  const realError = console.error;
-  console.error = (...args) => seen.push(args);
-  let result;
-  try {
-    result = gradeCompleteTable(question, { r0_c0: "a", r1_c0: "b" });
-  } finally {
-    console.error = realError;
-  }
-  assert.equal(result.distinctProblems.length, 2, "both cells are inside a group");
-  assert.match(result.distinctProblems[0], /inside a group/);
-  assert.equal(seen.length, 1, "logged once so it can be found");
-  assert.equal(result.score, 2, "the group still scores normally");
+  const clean = gradeCompleteTable(question, { r0_c0: "a", r1_c0: "b" });
+  assert.deepEqual(clean.distinctProblems, [], "a grouped cell is checked now, not reported and skipped");
+  assert.equal(clean.score, 2, "the group still scores normally");
+
+  const repeated = gradeCompleteTable(question, { r0_c0: "a", r1_c0: "a" });
+  assert.equal(repeated.score, 1, "the repeat costs one cell's share of the group, not the whole group");
+  assert.deepEqual(repeated.duplicateCells, ["r1_c0"]);
+  assert.equal(repeated.isCorrect, false);
 });
 
 /* ---------- 4. full marks need all three ---------- */

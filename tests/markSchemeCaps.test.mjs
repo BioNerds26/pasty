@@ -239,8 +239,11 @@ test("a plain row round-trips as plain text", () => {
   assert.deepEqual(parsePoints("birds\nmammals"), ["birds", "mammals"]);
 });
 
-test("a mistyped marker is reported instead of quietly becoming a point", () => {
+test("a mistyped marker is reported and is not a point", () => {
+  // The rule since grading-acceptance-7: a line starting with a marker the grader does not know is
+  // reported and not scored, so it can never become a tickable point. It used to be both.
   const plan = markSchemePlan(q(["[[grup similarities cap 3]]", "a"], 2));
-  assert.match(plan.problems.join(" "), /marker the scheme reader does not recognise/);
-  assert.deepEqual(pointsOf(q(["[[grup similarities cap 3]]", "a"], 2)), ["[[grup similarities cap 3]]", "a"]);
+  assert.match(plan.problems.join(" "), /marker this grader does not recognise/);
+  assert.deepEqual(pointsOf(q(["[[grup similarities cap 3]]", "a"], 2)), ["a"], "the mistyped marker is not a point");
+  assert.equal(scoreTickedPoints(q(["[[grup similarities cap 3]]", "a"], 2), [0]).score, 1, "the one real point still earns");
 });

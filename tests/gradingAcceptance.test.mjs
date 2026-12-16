@@ -266,21 +266,15 @@ test("a ladder scheme marks the whole key, not each point", () => {
   assert.equal(scoreTickedPoints(row, tick(6)).score, 3, "six correct is three marks");
   assert.equal(scoreTickedPoints(row, tick(7)).score, 4, "seven correct is four marks");
   assert.equal(scoreTickedPoints(row, tick(9)).score, 4, "nine correct does not exceed the marks");
-  const byField = {
-    ...row,
-    mark_scheme_points: points,
-    mark_scheme_thresholds: [{ min: 7, marks: 4 }, { min: 5, marks: 3 }, { min: 3, marks: 2 }, { min: 1, marks: 1 }],
-  };
-  assert.equal(scoreTickedPoints(byField, tick(2)).score, 1, "the same rungs set as a field on the row");
+  assert.equal(markSchemePlan(row).type, "ladder", "the type is read from the marker, not stored on the row");
 });
 
-test("a scheme shape the grader does not know pays nothing and says so", () => {
-  const row = { max_marks: 3, mark_scheme_type: "matrix", mark_scheme_points: ["a", "b", "c", "d"] };
-  const result = scoreTickedPoints(row, [0, 1, 2]);
-  assert.equal(result.score, 0, "an unknown shape must not quietly pay one mark per point");
-  assert.ok(result.problems.some((p) => p.includes("matrix")), "and it must say which shape it could not read");
-  const ladderNoRungs = { max_marks: 4, mark_scheme_type: "ladder", mark_scheme_points: ["a", "b", "c"] };
-  assert.equal(scoreTickedPoints(ladderNoRungs, [0, 1]).score, 0, "a ladder with no rungs pays nothing");
+test("a marker the grader does not know is not a point and pays nothing", () => {
+  const row = { max_marks: 3, mark_scheme_points: ["[[matrix]] something new", "a", "b", "c"] };
+  const result = scoreTickedPoints(row, [0, 1]);
+  assert.equal(markSchemePlan(row).points.length, 3, "the unknown marker is not a point");
+  assert.equal(result.score, 2, "two of the three real points, never a mark for the marker");
+  assert.ok(result.problems.some((p) => p.includes("[[matrix]]")), "and it is reported by name");
 });
 
 test("a routing line in a printed key is not a student answer", () => {

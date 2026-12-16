@@ -21,9 +21,9 @@
 
 const GROUP_HEADER = /^\[\[group\s+(.+?)\]\]$/i;
 // A ladder marker typed on its own line, for a scheme that marks a whole key rather than a list:
-// [[ladder 7=4 5=3 3=2 1=1]] means 7 or more correct is 4 marks, 5 or 6 is 3, and so on. The same
-// thing can be set on the row as mark_scheme_thresholds, [{ min: 7, marks: 4 }, ...], and the
-// field wins over the marker when both are present.
+// [[ladder 7=4 5=3 3=2 1=1]] means 7 or more correct is 4 marks, 5 or 6 is 3, and so on. There is
+// no field for it: the marker is the only place a ladder is declared, and the row's type is read
+// from the markers it carries.
 const LADDER_HEADER = /^\[\[ladder\s+(.+?)\]\]$/i;
 const GROUP_END = /^\[\[end\]\]$/i;
 const AVP_PREFIX = /^\[\[avp\]\]\s*/i;
@@ -243,28 +243,12 @@ export function markSchemePlan(question) {
     }
   });
 
-  // Which shape the scheme is. The row says so; without a declaration the shape is read from what
-  // the scheme contains, so every row that exists today keeps working unchanged.
-  //   points    one mark per ticked point, capped at the question's marks
-  //   ladder    a rung per number of correct points, from mark_scheme_thresholds
-  //   sections  headed lists whose caps add up, then capped at the question's marks
-  //   lists     headed lists with no caps of their own, added up and capped
-  // Anything else is reported and scores nothing, rather than quietly paying per point.
-  const SCHEME_TYPES = ["points", "ladder", "sections", "lists"];
-  const declaredType = String(question?.mark_scheme_type ?? "").trim().toLowerCase();
-  if (declaredType && !SCHEME_TYPES.includes(declaredType)) {
-    problems.push(`The row says its scheme is "${declaredType}", which this grader does not know.`);
-  }
-
-  // A ladder set on the row itself wins over one typed in the points.
-  const fieldLadder = Array.isArray(question?.mark_scheme_thresholds)
-    ? question.mark_scheme_thresholds
-        .map((r) => ({ min: Number(r?.min), marks: Number(r?.marks) }))
-        .filter((r) => Number.isInteger(r.min) && r.min >= 0 && Number.isFinite(r.marks) && r.marks >= 0)
-        .sort((a, b) => b.min - a.min)
-    : null;
-  if (fieldLadder && fieldLadder.length) ladder = fieldLadder;
-
+  // Which shape the scheme is. There is no column for this and there is not going to be one: the
+  // shape is read from the markers in the scheme itself, so the points are the only place a row
+  // says what it is.
+  //   points    no markers: one mark per ticked point, capped at the question's marks
+  //   sections  [[group ...]] headers: headed lists whose caps add up, then capped
+  //   ladder    [[ladder 7=4 ...]]: a rung per number of correct points
   const maxMarks = Number(question?.max_marks) || 0;
   if (groups.length && maxMarks) {
     const awardable =
@@ -280,15 +264,7 @@ export function markSchemePlan(question) {
     });
   }
 
-  const type = declaredType
-    ? SCHEME_TYPES.includes(declaredType)
-      ? declaredType
-      : "unknown"
-    : ladder
-      ? "ladder"
-      : groups.length
-        ? "sections"
-        : "points";
+  const type = ladder ? "ladder" : groups.length ? "sections" : "points";
   if (type === "ladder" && !ladder) {
     problems.push("The row says its scheme is a ladder but no rungs are set.");
   }
@@ -364,16 +340,9 @@ export function scoreTickedPoints(question, ticked = []) {
 
   // A ladder scheme marks the whole key, not each point: two correct out of seven is one mark, not
   // two. Without a ladder the score stays one mark per ticked point, capped at the question's marks.
-  let score;
-  if (plan.type === "ladder") {
-    // A ladder marks the key, not each point, and a ladder row without rungs scores nothing.
-    score = plan.ladder ? ladderScore(raw, plan.ladder, plan.cap) : 0;
-  } else if (plan.type === "points" || plan.type === "sections" || plan.type === "lists") {
-    score = Math.min(raw, plan.cap);
-  } else {
-    // A shape this grader does not know pays nothing and says so, instead of paying per point.
-    score = 0;
-  }
+  // A ladder marks the key, not each point: two correct out of seven is one mark, not two. Without
+  // a ladder the score stays one mark per ticked point, capped at the question's marks.
+  const score = plan.ladder ? ladderScore(raw, plan.ladder, plan.cap) : Math.min(raw, plan.cap);
 
   return {
     score,
