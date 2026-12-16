@@ -17,10 +17,13 @@ export default function TickTableQuestion({
   onSubmit,
   saving = false,
 }) {
-  const { statementHeader, columns, onePerRow, maxTicks, rows } = useMemo(
-    () => normalizeTickTableOptions(question?.options),
-    [question?.options]
-  );
+  const { statementHeader, columns, onePerRow, maxTicks, rows, tolerance, thresholds, deductWrongTicks } =
+    useMemo(() => normalizeTickTableOptions(question?.options), [question?.options]);
+
+  // A converted row scores the way its mark scheme does, and 0610 mark schemes state that
+  // marks are not deducted for errors. The wording has to match, or the page promises a
+  // deduction the paper does not make.
+  const deductsWrongTicks = tolerance !== null || thresholds ? deductWrongTicks : true;
 
   const isSingleColumn = columns.length === 1;
   const locked = submitted;
@@ -75,7 +78,8 @@ export default function TickTableQuestion({
         <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200">
           <AlertTriangle className="size-4 shrink-0" />
           <span>
-            You ticked {totalTicks} boxes, but only {maxTicks} are needed — extra wrong ticks will deduct marks.
+            You ticked {totalTicks} boxes, but only {maxTicks} are needed —{" "}
+            {deductsWrongTicks ? "extra wrong ticks will deduct marks." : "extra ticks do not earn marks."}
           </span>
         </div>
       )}
@@ -214,11 +218,12 @@ export default function TickTableQuestion({
                 <CircleCheck className="size-4 shrink-0" />
                 Correct! All boxes ticked accurately.
               </>
-            ) : result.scoringMode === "net_ticks" && result.falsePositives > 0 ? (
+            ) : result.scoringMode === "net_ticks" && (result.deducted ?? result.falsePositives) > 0 ? (
               <>
                 <CircleX className="size-4 shrink-0" />
-                {result.falsePositives} extra wrong tick{result.falsePositives > 1 ? "s" : ""}{" "}
-                deducted {result.falsePositives > 1 ? "marks" : "a mark"}.
+                {result.deducted ?? result.falsePositives} extra wrong tick
+                {(result.deducted ?? result.falsePositives) > 1 ? "s" : ""}{" "}
+                deducted {(result.deducted ?? result.falsePositives) > 1 ? "marks" : "a mark"}.
               </>
             ) : (
               <>
