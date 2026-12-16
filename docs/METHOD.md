@@ -51,7 +51,16 @@ Every paper in the set prints 80 marks, checked question by question on all 74. 
 - No finding that removes or replaces something without the asset opened individually and the file named.
 - Low rewording is a per-paper count, not a batch row.
 
-## 8. Identity, content, and what an export can be trusted for
+## 8. A recut is not a missing figure
+
+Two jobs look alike from a change file and are not:
+
+- **Recut.** The asset exists and is wrong at its edges: it clips a label, or carries printed text the question does not need. The evidence is the asset beside the printed page, and the fix is a fresh cut of the same figure from the same page, verified by opening the finished file.
+- **Missing figure.** The row stores no asset for a figure the question needs. The evidence is the printed page showing a figure the asset set does not contain, and the fix is a new cut, placed as a new figure part.
+
+A recut can be checked against the asset it replaces. A missing figure has nothing to compare against, so it has to be checked against the page. Collapsing the two is how a row ends up with a picture of the page instead of the figure, or a recut of an asset that was never there.
+
+## 9. Identity, content, and what an export can be trusted for
 
 The 1,263-row export is a snapshot of values, and its ids and source codes no longer point at the rows they named. Live rows have been recoded, merged and repointed since. Two files built on export ids would have taken five published, correctly coded Q6 rows and filed them under Q2, Q4 and Q1. They were withdrawn before anything was applied.
 
@@ -60,11 +69,11 @@ The 1,263-row export is a snapshot of values, and its ids and source codes no lo
 - **Build files:** target described by paper, question, part and current stem. The writer places it.
 - **Change files:** must carry the live id, the code, and the row's current stem as read, because the code is exactly what is wrong on a mis-filed row and a value match can land on the wrong row.
 
-## 9. Detectors report their own faults
+## 10. Detectors report their own faults
 
 A mis-assembly sweep compared each row's stem against the question section it falls in, and reported 861 mismatches. Every one was the detector: the question-boundary parse was off by one, so Q2 rows came back as Q1. The number was withheld, not reported. Before any sweep's count is quoted, spot-check the detector against a paper whose answers are known.
 
-## 10. An answer field holds only what the candidate supplies
+## 11. An answer field holds only what the candidate supplies
 
 Rule: an answer field holds only what the candidate supplies; anything the paper prints is quoted in the note, never in the answer. The check is: would a candidate write this string, character for character?
 
@@ -72,7 +81,7 @@ Six rows out of the 150 built tonight failed it, in four papers, and all six are
 
 Field length. A closed answer field holds exactly as many entries as the row's max_marks, one per mark: w20_43 Q2(a) now holds T S ; P Q against two marks, and s16_43 Q3(a) holds three labelled parts against three marks, with commas inside a group so no entry splits. A pool or a ladder keeps the pool the paper prints, with the cap stated in the note: w22_41 Q1(b)(i) holds seven letters against a four-mark ladder, and w20_43 Q2(c)(i) prints four points for two marks. Extra boxes a grid prints but the scheme does not mark go in the note, never in the field.
 
-## 11. Conventions that exist because someone noticed
+## 12. Conventions that exist because someone noticed
 
 Each of these was a live fault found by looking, and each is now a rule for whoever authors the next file.
 
