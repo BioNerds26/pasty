@@ -296,6 +296,15 @@ test("a routing line in a printed key is not a student answer", () => {
   assert.equal(scoreTickedPoints(row, [0, 1, 2, 3, 4, 5, 6]).score, 4, "seven answers is four marks");
 });
 
+test("anything a student does not write is consumed before it becomes a score", () => {
+  // The invariant behind the group headers, the ladder, the note and the AVP marker: only a plain
+  // line is a point. A marker the grader does not know is reported, never paid.
+  const row = { max_marks: 2, mark_scheme_points: ["a", "b", "[[foo]] something new", "c"] };
+  const plan = markSchemePlan(row);
+  assert.deepEqual(plan.points.map((p) => p.text), ["a", "b", "c"], "the unknown marker is not a point");
+  assert.ok(plan.problems.some((p) => p.includes("[[foo]]")), "and it is reported by name");
+});
+
 /* ------------------- tick_table: a column nobody ticks is not a mark ------------------- */
 
 test("a column no row is expected to tick cannot be a mark", () => {

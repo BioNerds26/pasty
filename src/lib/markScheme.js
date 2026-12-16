@@ -31,6 +31,28 @@ const AVP_PREFIX = /^\[\[avp\]\]\s*/i;
 // key ("Go to 5"), a heading, a worked line. It is kept for reference and is never a point, so it
 // can never be ticked and never counts towards a ladder.
 const NOTE_PREFIX = /^\[\[note\]\]\s*/i;
+
+// Every line of a scheme is one of these. A line that is not something a student writes is
+// structure, and structure is consumed before it can become a score: a group heading, a ladder, a
+// note, an AVP marker, an end marker. A line that starts with a marker this list does not know is
+// reported and not scored, so the next paper that prints something new fails loudly instead of
+// quietly paying for it. Only a plain line becomes a point.
+const SCHEME_MARKERS = [
+  { kind: "end", re: GROUP_END },
+  { kind: "group", re: GROUP_HEADER },
+  { kind: "ladder", re: LADDER_HEADER },
+  { kind: "note", re: NOTE_PREFIX },
+  { kind: "avp", re: AVP_PREFIX },
+];
+
+function classifyLine(text) {
+  const line = String(text ?? "").trim();
+  for (const marker of SCHEME_MARKERS) {
+    const match = marker.re.exec(line);
+    if (match) return { kind: marker.kind, match };
+  }
+  return { kind: line.startsWith("[[") ? "unknown" : "point" };
+}
 const BULLET = /^\s*(?:[•·*-]|\d+[.)])\s+/;
 
 const textOf = (entry) => (typeof entry === "string" ? entry : entry?.text ?? "");
@@ -162,18 +184,33 @@ export function markSchemePlan(question) {
   };
 
   raw.forEach((entry, rawIndex) => {
-    const ladderMatch = typeof entry === "string" ? LADDER_HEADER.exec(entry.trim()) : null;
-    if (ladderMatch) {
-      const parsed = ladderFromText(ladderMatch[1]);
-      if (parsed.problem) problems.push(parsed.problem);
-      else ladder = parsed.rungs;
-      return;
-    }
-    const noteMatch = typeof entry === "string" ? NOTE_PREFIX.exec(entry.trim()) : null;
-    if (noteMatch) {
-      const text = entry.trim().replace(NOTE_PREFIX, "").trim();
-      if (text) notes.push(text);
-      return;
+    const line = typeof entry === "string" ? entry.trim() : "";
+    if (line) {
+      const kind = classifyLine(line);
+      if (kind.kind === "end") {
+        current = null;
+        return;
+      }
+      if (kind.kind === "group") {
+        const header = headerFromText(line);
+        if (header) openGroup(header.group, header.cap, rawIndex);
+        return;
+      }
+      if (kind.kind === "ladder") {
+        const parsed = ladderFromText(kind.match[1]);
+        if (parsed.problem) problems.push(parsed.problem);
+        else ladder = parsed.rungs;
+        return;
+      }
+      if (kind.kind === "note") {
+        const text = line.slice(kind.match[0].length).trim();
+        if (text) notes.push(text);
+        return;
+      }
+      if (kind.kind === "unknown") {
+        problems.push(`The line "${line}" starts with a marker this grader does not recognise, so it is not scored.`);
+        return;
+      }
     }
     if (entry && typeof entry === "object" && !("text" in entry) && "group" in entry) {
       if (!String(entry.group ?? "").trim()) {
@@ -185,23 +222,12 @@ export function markSchemePlan(question) {
     }
     const rawText = textOf(entry);
     if (typeof rawText !== "string" || !rawText.trim()) return;
-    if (GROUP_END.test(rawText.trim())) {
-      current = null;
-      return;
-    }
-    const header = headerFromText(rawText);
-    if (header) {
-      openGroup(header.group, header.cap, rawIndex);
-      return;
-    }
-    const avp = (entry && typeof entry === "object" && Boolean(entry.avp)) || AVP_PREFIX.test(rawText.trim());
-    const text = rawText.trim().replace(AVP_PREFIX, "").trim();
+    const trimmed = rawText.trim();
+    const avp = (entry && typeof entry === "object" && Boolean(entry.avp)) || classifyLine(trimmed).kind === "avp";
+    const text = trimmed.replace(AVP_PREFIX, "").trim();
     if (!text) return;
     const explicit = entry && typeof entry === "object" && "group" in entry;
     const group = explicit ? (entry.group ? groupIdOf(entry.group) : null) : current?.id ?? null;
-    if (text.startsWith("[[")) {
-      problems.push(`Point "${text}" starts with a marker the scheme reader does not recognise.`);
-    }
     if (group && !groups.some((g) => g.id === group)) {
       problems.push(`Point "${text}" names group "${group}", which the scheme never declares.`);
     }
