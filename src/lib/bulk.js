@@ -387,6 +387,7 @@ export function rowToForm(raw, topics) {
       variant,
       questionNumber,
       subLabel: str(raw.sub_label),
+      sourceCode: str(raw.source_code),
       stem: str(raw.question_text ?? raw.stem),
       stemImages: imageUrl ? [imageUrl] : [],
       options: opts.options,
