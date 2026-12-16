@@ -14,7 +14,13 @@ import {
   X,
 } from "lucide-react";
 
+import ComparisonPairsQuestion from "./ComparisonPairsQuestion";
+import DistinctAnswersQuestion from "./DistinctAnswersQuestion";
+import NumericAnswerQuestion from "./NumericAnswerQuestion";
 import { gradeCompleteTable, normalizeCompleteTableOptions } from "../lib/completeTable";
+import { gradeComparison } from "../lib/comparisonPairs";
+import { gradeDistinctAnswers } from "../lib/distinctAnswers";
+import { gradeNumericAnswer } from "../lib/numericAnswer";
 import { pointsOf } from "../lib/markScheme";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { formatTime, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
@@ -117,6 +123,9 @@ export default function QuestionCard({
   const isTickTable = question.format === "tick_table";
   const isMatching = question.format === "matching";
   const isCompleteTable = question.format === "complete_table";
+  const isDistinctAnswers = question.format === "distinct_answers";
+  const isNumeric = question.format === "numeric";
+  const isComparison = question.format === "comparison";
   const options = normalizeOptions(question.options);
   const exam = mode === "exam";
   const review = mode === "review";
@@ -129,6 +138,12 @@ export default function QuestionCard({
   const matchingSubmitted = review || Boolean(draft.matchingSubmitted);
   const completeTableAnswers = draft.completeTableAnswers ?? {};
   const completeTableSubmitted = review || Boolean(draft.completeTableSubmitted);
+  const distinctAnswers = draft.distinctAnswers ?? {};
+  const distinctSubmitted = review || Boolean(draft.distinctSubmitted);
+  const numericAnswer = draft.numericAnswer ?? {};
+  const numericSubmitted = review || Boolean(draft.numericSubmitted);
+  const comparisonAnswers = draft.comparisonAnswers ?? {};
+  const comparisonSubmitted = review || Boolean(draft.comparisonSubmitted);
 
   const answerText = draft.text ?? "";
   const selfMarks = draft.selfMarks ?? null;
@@ -183,7 +198,13 @@ export default function QuestionCard({
           ? matchingSubmitted
           : isCompleteTable
             ? completeTableSubmitted
-            : selfMarks !== null);
+            : isDistinctAnswers
+              ? distinctSubmitted
+              : isNumeric
+                ? numericSubmitted
+                : isComparison
+                  ? comparisonSubmitted
+                  : selfMarks !== null);
 
   const startedAt = useRef(draft.startedAt ?? Date.now());
   useEffect(() => {
@@ -283,6 +304,51 @@ export default function QuestionCard({
     if (exam || review || completeTableSubmitted) return;
     const graded = gradeCompleteTable(question, finalAnswers);
     onDraft({ completeTableAnswers: finalAnswers, completeTableSubmitted: true });
+    const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+    onAnswered(question.id, resultStatus, graded);
+    if (guest) return;
+    await saveAnswer({
+      answer_text: JSON.stringify(finalAnswers),
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
+      marking_status: "auto_marked",
+    });
+  }
+
+  async function submitDistinctAnswers(finalAnswers) {
+    if (exam || review || distinctSubmitted) return;
+    const graded = gradeDistinctAnswers(question, finalAnswers);
+    onDraft({ distinctAnswers: finalAnswers, distinctSubmitted: true });
+    const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+    onAnswered(question.id, resultStatus, graded);
+    if (guest) return;
+    await saveAnswer({
+      answer_text: JSON.stringify(finalAnswers),
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
+      marking_status: "auto_marked",
+    });
+  }
+
+  async function submitNumericAnswer(finalAnswer) {
+    if (exam || review || numericSubmitted) return;
+    const graded = gradeNumericAnswer(question, finalAnswer);
+    onDraft({ numericAnswer: finalAnswer, numericSubmitted: true });
+    const resultStatus = graded.answerComplete ? "correct" : graded.score > 0 ? "partial" : "wrong";
+    onAnswered(question.id, resultStatus, graded);
+    if (guest) return;
+    await saveAnswer({
+      answer_text: JSON.stringify(finalAnswer),
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
+      marking_status: "auto_marked",
+    });
+  }
+
+  async function submitComparison(finalAnswers) {
+    if (exam || review || comparisonSubmitted) return;
+    const graded = gradeComparison(question, finalAnswers);
+    onDraft({ comparisonAnswers: finalAnswers, comparisonSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
     onAnswered(question.id, resultStatus, graded);
     if (guest) return;
@@ -577,6 +643,36 @@ export default function QuestionCard({
               submitted={completeTableSubmitted}
               exam={exam}
               onSubmit={submitCompleteTable}
+              saving={saving}
+            />
+          ) : isDistinctAnswers ? (
+            <DistinctAnswersQuestion
+              question={question}
+              answers={distinctAnswers}
+              onChangeAnswers={(nextAns) => onDraft({ distinctAnswers: nextAns })}
+              submitted={distinctSubmitted}
+              exam={exam}
+              onSubmit={submitDistinctAnswers}
+              saving={saving}
+            />
+          ) : isNumeric ? (
+            <NumericAnswerQuestion
+              question={question}
+              answer={numericAnswer}
+              onChangeAnswer={(nextAns) => onDraft({ numericAnswer: nextAns })}
+              submitted={numericSubmitted}
+              exam={exam}
+              onSubmit={submitNumericAnswer}
+              saving={saving}
+            />
+          ) : isComparison ? (
+            <ComparisonPairsQuestion
+              question={question}
+              answers={comparisonAnswers}
+              onChangeAnswers={(nextAns) => onDraft({ comparisonAnswers: nextAns })}
+              submitted={comparisonSubmitted}
+              exam={exam}
+              onSubmit={submitComparison}
               saving={saving}
             />
           ) : (

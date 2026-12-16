@@ -1,4 +1,9 @@
-import { buildPayload, fixedFormat } from "./admin";
+import { buildPayload } from "./admin";
+import {
+  STRUCTURED_WRITTEN_FORMATS,
+  importFormatError,
+  resolveImportFormat,
+} from "./writtenFormats";
 import { BOARD_CONFIG, configFor, sessionLabel } from "./practice";
 
 // Bulk question import: read a JSON or CSV file, check every row, and turn the good rows
@@ -9,6 +14,7 @@ export const MAX_ROWS = 500;
 export const TEMPLATE_COLUMNS = [
   "board",
   "paper_type",
+  "format",
   "chapter_id",
   "year",
   "session",
@@ -323,9 +329,19 @@ export function rowToForm(raw, topics) {
   const correct = correctText ? (correctText.match(/^[A-D]/)?.[0] ?? "") : "";
   if (correctText && !correct) return { error: "Correct answer must be A, B, C or D." };
 
-  // Type of question: fixed for Cambridge, chosen from the data for Edexcel
-  let format = fixedFormat(paper);
-  if (!format) {
+  // Type of question: fixed for Cambridge, chosen from the data for Edexcel.
+  // On a written paper the row's own format is honoured when the importer can fill it,
+  // and falls back to written only when it is missing or not recognised.
+  // A row that names a format the importer cannot build is refused, not quietly downgraded:
+  // a downgraded tick table would land on the site with no table in it.
+  const formatProblem = importFormatError(paper, raw.format);
+  if (formatProblem) return { error: formatProblem };
+
+  const resolved = resolveImportFormat(paper, raw.format);
+  let format;
+  if (resolved) {
+    format = resolved;
+  } else {
     const f = compact(raw.format);
     if (f === "mcq" || f === "written") format = f;
     else format = hasOptions(opts.options) || correct ? "mcq" : "written";
@@ -363,12 +379,21 @@ export function rowToForm(raw, topics) {
   }
 
   const points = format === "mcq" ? [] : toList(raw.mark_scheme_points);
+  const structured = STRUCTURED_WRITTEN_FORMATS.includes(format);
   let maxMarks = "1";
-  if (format === "written") {
+  if (format === "written" || structured) {
     if (!blank(raw.max_marks)) maxMarks = str(raw.max_marks);
-    else if (points.length) maxMarks = String(Math.min(points.length, 30)); // not given: one mark per point
-    else return { error: "Add max_marks for a written question." };
+    else if (format === "written" && points.length) maxMarks = String(Math.min(points.length, 30)); // not given: one mark per point
+    else return { error: `Add max_marks for a ${format === "written" ? "written" : format} question.` };
   }
+
+  // Structured formats carry their answer shape as JSON, the same object the admin form edits.
+  const rawFormatOptions = raw.format_options;
+  const formatOptionsJson = structured
+    ? typeof rawFormatOptions === "string"
+      ? rawFormatOptions
+      : JSON.stringify(rawFormatOptions ?? {})
+    : "";
 
   const imageUrl = str(raw.image_url);
   if (imageUrl && !/^https:\/\/\S+$/i.test(imageUrl)) return { error: "image_url must be a full https:// link." };
@@ -392,6 +417,7 @@ export function rowToForm(raw, topics) {
       options: opts.options,
       correct,
       markScheme: points.join("\n"),
+      formatOptionsJson,
       markSchemeImages: [],
       examinerNotes: str(raw.examiner_notes),
       hint: str(raw.hint),

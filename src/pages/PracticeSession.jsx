@@ -17,7 +17,16 @@ import QuestionCard from "../components/QuestionCard";
 import UpgradeModal from "../components/UpgradeModal";
 import { clearActiveSession, readActiveSession, saveActiveSession } from "../lib/activeSession";
 import { latestMissedIds } from "../lib/analytics";
+import {
+  gradeComparison,
+  hasAnyComparisonEntry,
+} from "../lib/comparisonPairs";
 import { gradeCompleteTable, hasAnyTableEntry } from "../lib/completeTable";
+import {
+  gradeDistinctAnswers,
+  hasAnyDistinctEntry,
+} from "../lib/distinctAnswers";
+import { gradeNumericAnswer, hasAnyNumericEntry } from "../lib/numericAnswer";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
@@ -387,6 +396,42 @@ export default function PracticeSession() {
           marking_status: "auto_marked",
           time_spent_seconds: perQuestion,
         });
+      } else if (q.format === "distinct_answers" && hasAnyDistinctEntry(d?.distinctAnswers)) {
+        const graded = gradeDistinctAnswers(q, d.distinctAnswers);
+        nextResults[q.id] = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+        rows.push({
+          user_id: userId,
+          question_id: q.id,
+          answer_text: JSON.stringify(d.distinctAnswers),
+          is_correct: graded.isCorrect,
+          marks_awarded: graded.score,
+          marking_status: "auto_marked",
+          time_spent_seconds: perQuestion,
+        });
+      } else if (q.format === "numeric" && hasAnyNumericEntry(d?.numericAnswer)) {
+        const graded = gradeNumericAnswer(q, d.numericAnswer);
+        nextResults[q.id] = graded.answerComplete ? "correct" : graded.score > 0 ? "partial" : "wrong";
+        rows.push({
+          user_id: userId,
+          question_id: q.id,
+          answer_text: JSON.stringify(d.numericAnswer),
+          is_correct: graded.isCorrect,
+          marks_awarded: graded.score,
+          marking_status: "auto_marked",
+          time_spent_seconds: perQuestion,
+        });
+      } else if (q.format === "comparison" && hasAnyComparisonEntry(d?.comparisonAnswers)) {
+        const graded = gradeComparison(q, d.comparisonAnswers);
+        nextResults[q.id] = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+        rows.push({
+          user_id: userId,
+          question_id: q.id,
+          answer_text: JSON.stringify(d.comparisonAnswers),
+          is_correct: graded.isCorrect,
+          marks_awarded: graded.score,
+          marking_status: "auto_marked",
+          time_spent_seconds: perQuestion,
+        });
       }
     }
 
@@ -638,6 +683,9 @@ export default function PracticeSession() {
     if (q.format === "tick_table") return hasAnyTick(d?.tickTableSelected);
     if (q.format === "matching") return hasAnyLink(d?.matchingPairs);
     if (q.format === "complete_table") return hasAnyTableEntry(d?.completeTableAnswers);
+    if (q.format === "distinct_answers") return hasAnyDistinctEntry(d?.distinctAnswers);
+    if (q.format === "numeric") return hasAnyNumericEntry(d?.numericAnswer);
+    if (q.format === "comparison") return hasAnyComparisonEntry(d?.comparisonAnswers);
     return Boolean(d?.text?.trim());
   };
   const answeredCount =
@@ -665,6 +713,18 @@ export default function PracticeSession() {
         if (hasAnyTableEntry(d?.completeTableAnswers)) {
           score += gradeCompleteTable(q, d.completeTableAnswers).score;
         }
+      } else if (q.format === "distinct_answers") {
+        if (hasAnyDistinctEntry(d?.distinctAnswers)) {
+          score += gradeDistinctAnswers(q, d.distinctAnswers).score;
+        }
+      } else if (q.format === "numeric") {
+        if (hasAnyNumericEntry(d?.numericAnswer)) {
+          score += gradeNumericAnswer(q, d.numericAnswer).score;
+        }
+      } else if (q.format === "comparison") {
+        if (hasAnyComparisonEntry(d?.comparisonAnswers)) {
+          score += gradeComparison(q, d.comparisonAnswers).score;
+        }
       } else if (d?.selfMarks != null) {
         score += d.selfMarks;
       } else {
@@ -691,6 +751,9 @@ export default function PracticeSession() {
     question.format !== "tick_table" &&
     question.format !== "matching" &&
     question.format !== "complete_table" &&
+    question.format !== "distinct_answers" &&
+    question.format !== "numeric" &&
+    question.format !== "comparison" &&
     pointsOf(question).length > 0 &&
     Boolean(d.revealed) &&
     d.selfMarks == null;

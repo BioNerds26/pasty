@@ -4,6 +4,8 @@ import { convertToWebP } from "./convertToWebP";
 import { supabase } from "./supabase";
 import { normalizeMatchingOptions } from "./matching";
 import { normalizeTickTableOptions } from "./tickTable";
+import { structuredFormatOptions } from "./formatPayload";
+import { STRUCTURED_WRITTEN_FORMATS } from "./writtenFormats";
 
 export const BUCKET = "question-images";
 export const MAX_IMAGE_MB = 5;
@@ -62,6 +64,7 @@ export function emptyForm(board = "cambridge_0610") {
     board,
     paper,
     format: fixedFormat(paper) ?? "mcq",
+    formatOptionsJson: "",
     topicId: "",
     year: "",
     session: "may_jun",
@@ -108,6 +111,10 @@ export function formFromQuestion(q) {
     board: q.board,
     paper: q.paper,
     format: q.format,
+    formatOptionsJson:
+      STRUCTURED_WRITTEN_FORMATS.includes(q.format) && q.options && typeof q.options === "object"
+        ? JSON.stringify(q.options, null, 2)
+        : "",
     topicId: q.topic_id == null ? "" : String(q.topic_id),
     year: q.year == null ? "" : String(q.year),
     session: q.session ?? "may_jun",
@@ -171,6 +178,7 @@ export function buildPayload(f) {
   const mcq = f.format === "mcq";
   const tickTable = f.format === "tick_table";
   const matching = f.format === "matching";
+  const structured = STRUCTURED_WRITTEN_FORMATS.includes(f.format);
   const text = (v) => (v.trim() ? v.trim() : null);
 
   if (!f.topicId) return { error: "Choose a chapter." };
@@ -253,6 +261,12 @@ export function buildPayload(f) {
       right: rightEntries.map((x) => x.text),
       correct: cleanCorrect,
     };
+  } else if (structured) {
+    const built = structuredFormatOptions(f.format, f.formatOptionsJson, {
+      maxMarks: Number(f.maxMarks) || 0,
+    });
+    if (built.error) return { error: built.error };
+    options = built.options;
   }
 
   const maxMarks = mcq ? 1 : Number(f.maxMarks);
@@ -266,7 +280,7 @@ export function buildPayload(f) {
   }
   const hasVariants = configFor(f.board).hasVariants;
 
-  const isWritten = !mcq && !tickTable && !matching;
+  const isWritten = !mcq && !tickTable && !matching && !structured;
   const points = isWritten ? parsePoints(f.markScheme) : [];
   if (isWritten && points.length > 0 && points.length < maxMarks) {
     return {

@@ -14,6 +14,15 @@ import {
   uploadQuestionImage,
 } from "../../lib/admin";
 import { parsePoints } from "../../lib/markScheme";
+import { suggestFormat } from "../../lib/formatSuggester";
+import {
+  FORMAT_LABELS,
+  formatOptionsForPaper,
+  isMcqPaper,
+  nextFormatForPaper,
+  parseFormatOptions,
+  STRUCTURED_WRITTEN_FORMATS,
+} from "../../lib/writtenFormats";
 import { BOARDS, configFor, getYouTubeId } from "../../lib/practice";
 import { supabase } from "../../lib/supabase";
 import { cx } from "../../lib/utils";
@@ -141,7 +150,24 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
   const mcq = form.format === "mcq";
   const tickTable = form.format === "tick_table";
   const matching = form.format === "matching";
+  const structured = STRUCTURED_WRITTEN_FORMATS.includes(form.format);
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+
+  const formatOptionsError =
+    structured && String(form.formatOptionsJson ?? "").trim()
+      ? parseFormatOptions(form.formatOptionsJson).error ?? ""
+      : "";
+
+  // A suggestion, never a decision: the admin's own choice is always kept.
+  const suggestion =
+    form.format !== "mcq" && (form.stem.trim() || form.markScheme.trim())
+      ? suggestFormat({
+          stem: form.stem,
+          markScheme: form.markScheme,
+          maxMarks: Number(form.maxMarks) || 0,
+          paper: form.paper,
+        })
+      : null;
 
   useEffect(() => {
     if (!editing) return;
@@ -178,7 +204,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
   }
 
   function changePaper(paper) {
-    setForm((f) => ({ ...f, paper, format: fixedFormat(paper) ?? f.format }));
+    setForm((f) => ({ ...f, paper, format: nextFormatForPaper(paper, f.format) }));
   }
 
   async function onPaste(e) {
@@ -329,14 +355,48 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               <input id="q-type" value="Multiple choice" disabled className={cx(inputClass, "opacity-70")} />
             </Field>
           ) : (
-            <Field label="Question type" id="q-type" hint={fixedFormat(form.paper) ? undefined : "Edexcel papers can hold any type."}>
+            <Field
+              label="Question type"
+              id="q-type"
+              hint={isMcqPaper(form.paper) ? undefined : "Edexcel papers can hold any type."}
+            >
               <select id="q-type" value={form.format} onChange={(e) => set("format", e.target.value)} className={inputClass}>
-                {!fixedFormat(form.paper) && <option value="mcq">Multiple choice</option>}
-                <option value="written">Written</option>
-                <option value="tick_table">Tick-box table (Auto-graded)</option>
-                <option value="matching">Line matching (Auto-graded)</option>
+                {formatOptionsForPaper(form.paper).map((value) => (
+                  <option key={value} value={value}>
+                    {FORMAT_LABELS[value] ?? value}
+                  </option>
+                ))}
               </select>
             </Field>
+          )}
+
+          {structured && (
+            <div className="sm:col-span-2 lg:col-span-3">
+              <Field
+                label="Format settings (JSON)"
+                id="q-format-options"
+                hint="The answer shape for this format. Paste the object that belongs to this question."
+              >
+                <textarea
+                  id="q-format-options"
+                  rows={7}
+                  value={form.formatOptionsJson ?? ""}
+                  onChange={(e) => set("formatOptionsJson", e.target.value)}
+                  placeholder='{ "value": 1150, "unit": "%", "valueMarks": 2 }'
+                  className={cx(textareaClass, "font-mono text-xs")}
+                />
+              </Field>
+              {formatOptionsError && (
+                <p className="mt-1 text-xs text-red-600">{formatOptionsError}</p>
+              )}
+            </div>
+          )}
+
+          {suggestion && suggestion.confidence === "high" && suggestion.format !== form.format && (
+            <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">
+              Suggested format: {FORMAT_LABELS[suggestion.format] ?? suggestion.format}. {suggestion.reason}.
+              Your choice is kept.
+            </p>
           )}
 
           <div className="sm:col-span-2 lg:col-span-3">
