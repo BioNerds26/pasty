@@ -118,7 +118,15 @@ export function normalizeCompleteTableOptions(rawOptions) {
     ? parsed.distinctCells.map((c) => String(c ?? "").trim()).filter(Boolean)
     : [];
 
-  return { columns, choiceBank, sourceTableImage, rows, groups, distinctCells };
+  // Optional: answers that mean the same thing, so "amylase" in one cell and "carbohydrase" in
+  // another cannot both earn. Keys and values are compared after canonicalAnswer, so a row only
+  // has to list the spellings it already accepts.
+  const distinctAliases =
+    parsed?.distinctAliases && typeof parsed.distinctAliases === "object" && !Array.isArray(parsed.distinctAliases)
+      ? parsed.distinctAliases
+      : {};
+
+  return { columns, choiceBank, sourceTableImage, rows, groups, distinctCells, distinctAliases };
 }
 
 export function getEditableCells(rawOptions) {
@@ -131,25 +139,99 @@ export function hasAnyTableEntry(answers) {
   return Object.values(answers).some((v) => String(v ?? "").trim().length > 0);
 }
 
+// Two answers that differ only by case, punctuation or a plural are the same answer when the
+// question is whether two cells hold different ones.
+export function canonicalAnswer(text) {
+  const words = String(text ?? "")
+    .toLowerCase()
+    .replace(/[.,;:!?()'"`]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word));
+  return words.sort().join(" ");
+}
+
+// A cell can accept a list ("carbon, hydrogen, oxygen"). The paper does not care what order the
+// items are written in, so they are compared as a set. Both sides have to be a list: a single
+// word, a letter or a number is never read as one, and an item missing or extra keeps the answer
+// wrong, which is the difference between a list and a loose bag of words.
+const LIST_SEPARATORS = /\s*(?:,|;|\/|&|\+|\u060c|\band\b|\bplus\b)\s*/i;
+
+function splitListItems(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) return [];
+  return text.split(LIST_SEPARATORS).map((part) => part.trim()).filter(Boolean);
+}
+
+function listItems(raw) {
+  // A gloss in brackets ("controls how much light enters (the pupil / eye)") is one answer with a
+  // note in it, not a list: splitting it would invent items and accept nonsense in any order.
+  if (/[()]/.test(String(raw ?? ""))) return null;
+  const items = splitListItems(raw);
+  if (items.length < 2) return null;
+  // A single letter or a bare number is one answer, never a list item.
+  if (items.some((item) => item.replace(/[^A-Za-z]/g, "").length < 2)) return null;
+  if (items.some((item) => /^[-+]?\d+([.,]\d+)?$/.test(item))) return null;
+  const cleaned = items.map((item) => cleanText(item)).filter(Boolean);
+  return cleaned.length === items.length ? cleaned : null;
+}
+
+// One item against one item: exact, or the same one-slip spelling tolerance the whole-answer
+// comparison already gives.
+function listItemMatches(inputItem, targetItem) {
+  if (inputItem === targetItem) return true;
+  if (targetItem.length < 5) return false;
+  const maxDist = targetItem.length >= 9 ? 2 : 1;
+  return levenshtein(inputItem, targetItem) <= maxDist;
+}
+
+// One item to one item, every item used exactly once: a duplicate cannot stand in for a missing
+// item, so "carbon, carbon, oxygen" does not answer "carbon, hydrogen, oxygen".
+function listAnswersMatch(inputItems, targetItems) {
+  if (inputItems.length !== targetItems.length) return false;
+  const owner = new Array(targetItems.length).fill(-1);
+  const assign = (i, seen) => {
+    for (let j = 0; j < targetItems.length; j += 1) {
+      if (seen[j] || !listItemMatches(inputItems[i], targetItems[j])) continue;
+      seen[j] = true;
+      if (owner[j] === -1 || assign(owner[j], seen)) {
+        owner[j] = i;
+        return true;
+      }
+    }
+    return false;
+  };
+  for (let i = 0; i < inputItems.length; i += 1) {
+    if (!assign(i, new Array(targetItems.length).fill(false))) return false;
+  }
+  return true;
+}
+
 export function isCellAnswerCorrect(cell, rawInput) {
   const input = cleanText(rawInput);
   if (!input || !cell.accepted?.length) return false;
 
-  return cell.accepted.some((accRaw) => {
+  // A choice cell or a cell the author marked strict takes an exact answer and nothing else.
+  if (cell.kind === "choice" || cell.strictExact) {
+    return cell.accepted.some((accRaw) => cleanText(accRaw) === input);
+  }
+
+  const inputList = listItems(rawInput);
+  const exact = cell.accepted.some((accRaw) => {
     const target = cleanText(accRaw);
     if (!target) return false;
     if (input === target) return true;
+    const targetList = listItems(accRaw);
+    return Boolean(inputList && targetList && listAnswersMatch(inputList, targetList));
+  });
+  if (exact) return true;
 
-    // للـ Tap-to-Fill أو الحروف المفردة أو الأرقام: تطابق تام فقط
-    const isShortOrNumeric =
-      cell.kind === "choice" ||
-      cell.strictExact ||
-      target.length < 5 ||
-      /^\d+(\.\d+)?$/.test(target);
-
+  // تسامح في غلطة إملائية واحدة للكلمات من 5 حروف فأكتر (زي mitochondria / glucose)
+  return cell.accepted.some((accRaw) => {
+    const target = cleanText(accRaw);
+    if (!target) return false;
+    const isShortOrNumeric = target.length < 5 || /^\d+(\.\d+)?$/.test(target);
     if (isShortOrNumeric) return false;
-
-    // تسامح في غلطة إملائية واحدة للكلمات من 5 حروف فأكتر (زي mitochondria / glucose)
     const maxDist = target.length >= 9 ? 2 : 1;
     return levenshtein(input, target) <= maxDist;
   });
@@ -157,7 +239,7 @@ export function isCellAnswerCorrect(cell, rawInput) {
 
 export function gradeCompleteTable(question, rawAnswers = {}) {
   const editable = getEditableCells(question?.options);
-  const { groups, distinctCells } = normalizeCompleteTableOptions(question?.options);
+  const { rows, groups, distinctCells, distinctAliases } = normalizeCompleteTableOptions(question?.options);
   const answers = rawAnswers && typeof rawAnswers === "object" ? rawAnswers : {};
   const maxMarks = Number(question?.max_marks) || editable.length || 1;
 
@@ -217,6 +299,42 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
   const distinctProblems = [];
   if (distinctCells.length) {
     const byId = new Map(editable.map((c) => [c.id, c]));
+    // A duplicate answer makes the whole row it appears in a repeat, not just the one cell: the
+    // paper asks for two different examples, so the second example's other cells belong to the
+    // same repeated answer and cannot earn on their own.
+    const rowOf = new Map();
+    for (const row of rows) for (const cell of row.cells) rowOf.set(cell.id, row);
+    // What a repeated answer costs. A cell inside a group has no marks of its own, so the repeat
+    // costs the group; a one-mark-per-row table is all groups, and without this a repeat there
+    // would cost nothing at all.
+    const failRepeat = (id) => {
+      const result = cellResults[id];
+      if (result) result.duplicate = true;
+      duplicateCells.push(id);
+      for (const group of groups) {
+        if (!group.cells.includes(id)) continue;
+        const groupResult = groupResults[group.id];
+        if (!groupResult || groupResult.duplicate) continue;
+        groupResult.duplicate = true;
+        groupResult.isCorrect = false;
+        groupResult.earned = 0;
+        earnedRaw -= group.marks;
+      }
+      if (groupedIds.has(id)) return;
+      const cell = byId.get(id);
+      if (cell && cell.marks > 0) earnedRaw -= cell.marks;
+      const row = rowOf.get(id);
+      const rowCells = row ? row.cells.map((c) => c.id).filter((cid) => cid !== id) : [];
+      for (const otherId of rowCells) {
+        const other = byId.get(otherId);
+        if (!other || groupedIds.has(otherId) || !(other.marks > 0)) continue;
+        const otherResult = cellResults[otherId];
+        if (!otherResult?.isCorrect || otherResult.duplicate) continue;
+        otherResult.duplicate = true;
+        duplicateCells.push(otherId);
+        earnedRaw -= other.marks;
+      }
+    };
     const seen = new Map();
     distinctCells.forEach((id) => {
       const cell = byId.get(id);
@@ -224,19 +342,16 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
         distinctProblems.push(`Distinct cell "${id}" is not an editable cell in this table.`);
         return;
       }
-      if (groupedIds.has(id)) {
-        distinctProblems.push(`Distinct cell "${id}" is inside a group, so it has no marks of its own to lose.`);
-        return;
-      }
-      // A 0-mark cell earns nothing, so it can neither lose a mark nor block full marks.
-      if (!(cell.marks > 0)) return;
+      // A 0-mark cell outside a group earns nothing, so it can neither lose a mark nor block full
+      // marks. Inside a group the marks belong to the group, so it is checked there instead.
+      if (!groupedIds.has(id) && !(cell.marks > 0)) return;
       const result = cellResults[id];
       if (!result?.isCorrect) return;
-      const key = String(result.userValue ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+      const canonical = canonicalAnswer(result.userValue);
+      const alias = Object.entries(distinctAliases).find(([from]) => canonicalAnswer(from) === canonical);
+      const key = alias ? `alias:${String(alias[1]).trim().toLowerCase()}` : `text:${canonical}`;
       if (seen.has(key)) {
-        duplicateCells.push(id);
-        result.duplicate = true;
-        earnedRaw -= cell.marks;
+        failRepeat(id);
         return;
       }
       seen.set(key, id);

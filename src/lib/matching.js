@@ -195,11 +195,14 @@ export function gradeMatching(question, rawSelection = []) {
     }
   }
 
-  const netCorrect = Math.max(0, truePositives - falsePositives);
+  // A correct link earns its own mark and a wrong link earns nothing: "R each additional line" in a
+  // CIE scheme rejects the extra line, it does not cancel a correct one elsewhere. So the credited
+  // count is the number of correct links, never reduced by the wrong ones.
+  const credited = truePositives;
   // Floor, never round: three of four pairs with two marks used to round 1.5 up to 2.
   const score =
     totalExpected > 0
-      ? Math.min(maxMarks, Math.floor((netCorrect / totalExpected) * maxMarks))
+      ? Math.min(maxMarks, Math.floor((credited / totalExpected) * maxMarks))
       : 0;
 
   return {
@@ -209,6 +212,7 @@ export function gradeMatching(question, rawSelection = []) {
       totalExpected > 0 &&
       truePositives === totalExpected &&
       falsePositives === 0,
+    credited,
     truePositives,
     falsePositives,
     missedCount: Math.max(0, totalExpected - truePositives),

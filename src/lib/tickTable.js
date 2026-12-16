@@ -166,9 +166,16 @@ export function gradeTickTable(question, rawSelection = {}) {
     // a column counts only when every cell in it matches what the paper expects, including a
     // column that is meant to be empty. A ladder, when the scheme states one, applies to the
     // number of columns credited; otherwise the marks are scaled and floored.
+    // A column that no row is expected to tick is not a marking column: leaving it blank must
+    // not earn a mark, so it counts neither as credited nor in the total.
     const columnCount = columns.length;
-    let correctColumns = 0;
+    const markable = [];
     for (let col = 0; col < columnCount; col += 1) {
+      if (rows.some((row) => row.correct.includes(col))) markable.push(col);
+    }
+    const totalColumns = markable.length;
+    let correctColumns = 0;
+    for (const col of markable) {
       const wholeColumn = rows.every((row) => {
         const picked = Array.isArray(selection[row.id]) ? selection[row.id] : [];
         return picked.includes(col) === row.correct.includes(col);
@@ -185,27 +192,27 @@ export function gradeTickTable(question, rawSelection = {}) {
         model: "thresholds",
         credited: correctColumns,
         correctColumns,
-        totalColumns: columnCount,
+        totalColumns,
         truePositives: correctColumns,
-        falsePositives: columnCount - correctColumns,
-        missedCount: columnCount - correctColumns,
+        falsePositives: totalColumns - correctColumns,
+        missedCount: totalColumns - correctColumns,
       };
     }
     const score =
-      columnCount > 0
-        ? Math.min(maxMarks, Math.floor((correctColumns / columnCount) * maxMarks))
+      totalColumns > 0
+        ? Math.min(maxMarks, Math.floor((correctColumns / totalColumns) * maxMarks))
         : 0;
     return {
       score,
       maxMarks,
-      isCorrect: columnCount > 0 && correctColumns === columnCount,
+      isCorrect: totalColumns > 0 && correctColumns === totalColumns,
       scoringMode: "per_column",
       model: "legacy",
       correctColumns,
-      totalColumns: columnCount,
+      totalColumns,
       truePositives: correctColumns,
-      falsePositives: columnCount - correctColumns,
-      missedCount: columnCount - correctColumns,
+      falsePositives: totalColumns - correctColumns,
+      missedCount: totalColumns - correctColumns,
     };
   }
 
