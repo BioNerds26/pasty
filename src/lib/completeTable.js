@@ -72,6 +72,14 @@ export function normalizeCompleteTableOptions(rawOptions) {
                   ? [String(cell.answer).trim()]
                   : [];
 
+              // A cell the author marked 0 earns nothing but still has to be filled in.
+              // 0 is a real value here: only an absent or unreadable mark falls back to 1.
+              const rawMarks = cell?.marks;
+              const cellMarks =
+                rawMarks === null || rawMarks === undefined || rawMarks === ""
+                  ? 1
+                  : Number(rawMarks);
+
               return {
                 id: cellId,
                 kind,
@@ -82,14 +90,30 @@ export function normalizeCompleteTableOptions(rawOptions) {
                 // لو الخانة ليها اختيارات خاصة بيها بدل البنك المشترك
                 choices: Array.isArray(cell?.choices) ? cell.choices : null,
                 strictExact: Boolean(cell?.strictExact),
-                marks: Number(cell?.marks) || 1,
+                marks: Number.isFinite(cellMarks) && cellMarks >= 0 ? cellMarks : 1,
               };
             })
           : [],
       }))
     : [];
 
-  return { columns, choiceBank, sourceTableImage, rows };
+  // Linked cells: a group earns its marks only when every cell in it is right, and a cell
+  // inside a group earns nothing on its own. A table with no groups scores exactly as before.
+  const groups = Array.isArray(parsed?.groups)
+    ? parsed.groups.map((g, i) => {
+        const cells = Array.isArray(g?.cells)
+          ? g.cells.map((c) => String(c ?? "").trim()).filter(Boolean)
+          : [];
+        const marks = Number(g?.marks);
+        return {
+          id: String(g?.id ?? `group_${i}`),
+          cells,
+          marks: Number.isFinite(marks) && marks >= 0 ? marks : null,
+        };
+      })
+    : [];
+
+  return { columns, choiceBank, sourceTableImage, rows, groups };
 }
 
 export function getEditableCells(rawOptions) {
@@ -128,10 +152,15 @@ export function isCellAnswerCorrect(cell, rawInput) {
 
 export function gradeCompleteTable(question, rawAnswers = {}) {
   const editable = getEditableCells(question?.options);
+  const { groups } = normalizeCompleteTableOptions(question?.options);
   const answers = rawAnswers && typeof rawAnswers === "object" ? rawAnswers : {};
   const maxMarks = Number(question?.max_marks) || editable.length || 1;
 
+  const groupedIds = new Set(groups.flatMap((g) => g.cells));
+  const editableIds = new Set(editable.map((c) => c.id));
   const cellResults = {};
+  const groupResults = {};
+  const groupErrors = [];
   let earnedRaw = 0;
   let totalRaw = 0;
   let correctCells = 0;
@@ -143,12 +172,43 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
       expected: cell.displayAnswer,
       userValue: String(answers[cell.id] ?? "").trim(),
     };
-    totalRaw += cell.marks;
-    if (ok) {
-      earnedRaw += cell.marks;
-      correctCells += 1;
-    }
+    correctCells += ok ? 1 : 0;
+    // A cell inside a group earns nothing on its own: its marks belong to the group.
+    if (groupedIds.has(cell.id)) return;
+    totalRaw += cell.marks;
+    if (ok) earnedRaw += cell.marks;
   });
+
+  for (const group of groups) {
+    const missing = group.cells.filter((id) => !editableIds.has(id));
+    if (!group.cells.length || missing.length || group.marks === null) {
+      // A group that cannot be scored is reported, never silently awarded or ignored.
+      groupErrors.push(
+        !group.cells.length
+          ? `Group "${group.id}" has no cells.`
+          : missing.length
+            ? `Group "${group.id}" refers to ${missing.join(", ")}, which is not an editable cell in this table.`
+            : `Group "${group.id}" needs a number of marks.`
+      );
+      groupResults[group.id] = { isCorrect: false, earned: 0, marks: 0, error: true };
+      continue;
+    }
+    const ok = group.cells.every((id) => cellResults[id]?.isCorrect);
+    groupResults[group.id] = { isCorrect: ok, earned: ok ? group.marks : 0, marks: group.marks };
+    totalRaw += group.marks;
+    if (ok) earnedRaw += group.marks;
+  }
+
+  if (groupErrors.length) {
+    // A group that cannot be scored is a fault in the question row, not a student error:
+    // nothing on the page shows it, so it goes to the console to be diagnosable.
+    console.error("complete_table: unusable group definition", groupErrors);
+  }
+
+  // Full marks means every marked cell and every group is right. A 0-mark cell is a companion
+  // box: it has to be filled in, but it earns nothing, so it cannot block full marks either.
+  const markedCells = editable.filter((cell) => cell.marks > 0 && !groupedIds.has(cell.id));
+  const correctMarkedCells = markedCells.filter((cell) => cellResults[cell.id]?.isCorrect).length;
 
   const score =
     totalRaw > 0
@@ -158,9 +218,16 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
   return {
     score,
     maxMarks,
-    isCorrect: editable.length > 0 && correctCells === editable.length,
+    isCorrect:
+      markedCells.length + groups.length > 0 &&
+      correctMarkedCells === markedCells.length &&
+      groups.every((g) => groupResults[g.id]?.isCorrect),
     correctCells,
     totalCells: editable.length,
+    correctMarkedCells,
+    totalMarkedCells: markedCells.length,
+    groups: groupResults,
+    groupErrors,
     cellResults,
   };
 }

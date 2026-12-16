@@ -7,6 +7,7 @@ import QuestionSkeleton from "../components/QuestionSkeleton";
 import { useAuth } from "../lib/auth";
 import { GUEST_SET_SIZE, readGuest, writeGuest } from "../lib/guest";
 import { BOARD_CONFIG, BOARDS, normalizeOptions } from "../lib/practice";
+import { withOneRetry } from "../lib/retry";
 import { MAX_FETCH, shuffled } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -132,12 +133,22 @@ function GuestSession({ board }) {
 
     (async () => {
       try {
-        const { data, error } = await supabase
-          .from("questions")
-          .select("*, topic:topics(chapter_number, title)")
-          .eq("board", board)
-          .eq("is_published", true)
-          .limit(MAX_FETCH);
+        // The same query as before, tried once more if the first attempt drops. A dropped
+        // request comes back from supabase as an error result rather than a throw, so both
+        // are retried; after two failures the error is returned and handled exactly as before.
+        const { data, error } = await withOneRetry(
+          async () => {
+            const result = await supabase
+              .from("questions")
+              .select("*, topic:topics(chapter_number, title)")
+              .eq("board", board)
+              .eq("is_published", true)
+              .limit(MAX_FETCH);
+            if (result?.error) throw result.error;
+            return result;
+          },
+          { onRetry: (e) => console.warn("guest practice: retrying the question load", e) }
+        ).catch((e) => ({ data: null, error: e }));
         if (cancelled) return;
         if (error) return setStatus("error");
 
