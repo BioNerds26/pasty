@@ -227,6 +227,29 @@ test("a repeat inside a one-mark-per-row group table costs the repeat", () => {
   assert.equal(diff.isCorrect, true);
 });
 
+test("a repeat in distinctCellsOnly costs the cell, not the row", () => {
+  const accepted = ["arachnids", "arachnid", "crustaceans", "crustacean", "myriapods"];
+  const features = ["8 legs", "four pairs of legs", "2 pairs of antennae", "many pairs of legs"];
+  const question = {
+    max_marks: 4,
+    options: {
+      columns: ["group", "feature"],
+      rows: [
+        { id: "row_0", cells: [{ id: "n0", kind: "short", accepted }, { id: "f0", kind: "short", accepted: features }] },
+        { id: "row_1", cells: [{ id: "n1", kind: "short", accepted }, { id: "f1", kind: "short", accepted: features }] },
+      ],
+      distinctCells: ["n0", "n1"],
+      distinctCellsOnly: ["f0", "f1"],
+    },
+  };
+  const good = { n0: "arachnids", f0: "8 legs", n1: "crustaceans", f1: "2 pairs of antennae" };
+  assert.equal(gradeCompleteTable(question, good).score, 4, "two groups and two matching features");
+  const sameFeature = { n0: "arachnids", f0: "8 legs", n1: "crustaceans", f1: "8 legs" };
+  assert.equal(gradeCompleteTable(question, sameFeature).score, 3, "the feature repeats and costs one mark, not the row");
+  const sameGroup = { n0: "arachnids", f0: "8 legs", n1: "arachnids", f1: "2 pairs of antennae" };
+  assert.equal(gradeCompleteTable(question, sameGroup).score, 2, "the group repeats and still costs the whole row");
+});
+
 /* ------------------- tick_table: a column nobody ticks is not a mark ------------------- */
 
 test("a column no row is expected to tick cannot be a mark", () => {
