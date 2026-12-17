@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -7,7 +7,6 @@ import {
   ClipboardCheck,
   Flag as FinishIcon,
   Lock,
-  LogOut,
   Timer,
 } from "lucide-react";
 
@@ -16,14 +15,13 @@ import QuestionGroupContainer from "../components/QuestionGroupContainer";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import QuestionCard from "../components/QuestionCard";
 import UpgradeModal from "../components/UpgradeModal";
-import { clearSession, loadSession, saveSession } from "../lib/practiceSessionStore";
+import { clearActiveSession, readActiveSession, saveActiveSession } from "../lib/activeSession";
 import { latestMissedIds } from "../lib/analytics";
 import {
   gradeComparison,
   hasAnyComparisonEntry,
 } from "../lib/comparisonPairs";
 import { gradeCompleteTable, hasAnyTableEntry } from "../lib/completeTable";
-import { gradeLabelDiagram, hasAnyLabelEntry } from "../lib/labelDiagram";
 import {
   gradeDistinctAnswers,
   hasAnyDistinctEntry,
@@ -33,8 +31,6 @@ import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
 import { SESSION_REVIEW_VIDEO_NOTE } from "../lib/copyClaims";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
-import { usePilot } from "../lib/maintenance";
-import PilotCard from "../components/PilotCard";
 import {
   applyPaperFilter,
   applyYearRangeFilter,
@@ -46,10 +42,7 @@ import {
   visiblePapers,
 } from "../lib/practice";
 import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
-import { missingPrerequisites, prerequisiteRowsFor } from "../lib/prerequisites";
-import { parseTypeKeys, typesFilter, typesSubtitle, typesTitle } from "../lib/questionTypes";
 import { supabase } from "../lib/supabase";
-import { MASCOT_BREAK_EVERY, MASCOT_BREAK_MINUTES, mascotSignal } from "../lib/mascot";
 import { gradeMatching, hasAnyLink } from "../lib/matching";
 import { gradeTickTable, hasAnyTick } from "../lib/tickTable";
 import { useYear9Scope } from "../lib/useCorePapers";
@@ -78,7 +71,6 @@ export default function PracticeSession() {
   const yearScope = useYear9Scope(profile);
   const vertical = profile?.practice_layout === "vertical";
   const freeTopics = useFreeTopics(board);
-  const pilot = usePilot();
   const resume = params.get("resume") === "1";
 
   const mode = params.get("mode") || "classified";
@@ -91,8 +83,6 @@ export default function PracticeSession() {
   const year = params.get("year");
   const sessionParam = params.get("session");
   const variant = params.get("variant");
-  // Paper 6: a session of one (or more) practical skills instead of one or more chapters.
-  const typeKeys = parseTypeKeys(params.get("types"));
 
   const styleParam = params.get("style");
   const style =
@@ -116,22 +106,6 @@ export default function PracticeSession() {
   const [drafts, setDrafts] = useState({});
   const draftsRef = useRef({});
   draftsRef.current = drafts;
-
-  // ---------- what Dodo sees of this session ----------
-  // Every answer the card records is also published to the header: a hop for a right one, a head
-  // tilt for a wrong or partly right one, and a dance on the fifth right answer in a row. The count
-  // is per session and resets on any answer that is not right.
-  const correctRun = useRef(0);
-  const handleAnswered = useCallback((id, result) => {
-    setResults((r) => ({ ...r, [id]: result }));
-    if (result === "correct") {
-      correctRun.current += 1;
-      mascotSignal("correct", { run: correctRun.current });
-    } else {
-      correctRun.current = 0;
-      mascotSignal("wrong", { result });
-    }
-  }, []);
   const patchDraft = useCallback(
     (id, patch) => setDrafts((d) => ({ ...d, [id]: { ...d[id], ...patch } })),
     []
@@ -140,8 +114,6 @@ export default function PracticeSession() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [savingExit, setSavingExit] = useState(false);
-  const navigate = useNavigate();
   const [usedSeconds, setUsedSeconds] = useState(0);
   const [examElapsed, setExamElapsed] = useState(0);
   const [examError, setExamError] = useState("");
@@ -181,7 +153,7 @@ export default function PracticeSession() {
 
     async function load() {
       if (resume) {
-        const saved = await loadSession(user?.id, board);
+        const saved = readActiveSession(user?.id, board);
         if (!saved) {
           setResumeMissing(true);
           return setQuestions([]);
@@ -196,7 +168,7 @@ export default function PracticeSession() {
         const byId = new Map(data.map((q) => [q.id, q]));
         const ordered = saved.questionIds.map((id) => byId.get(id)).filter(Boolean);
         if (ordered.length === 0) {
-          void clearSession(user?.id);
+          clearActiveSession(user?.id);
           setResumeMissing(true);
           return setQuestions([]);
         }
@@ -206,11 +178,6 @@ export default function PracticeSession() {
         setDrafts(only(saved.drafts));
         setIndex(Math.min(Math.max(saved.currentIndex, 0), ordered.length - 1));
         setResumeTitle(saved.sessionTitle);
-        // A timed paper picks the clock up where it stopped, not from zero.
-        if (saved.style === "exam" && saved.secondsUsed) {
-          setExamElapsed(saved.secondsUsed);
-          startRef.current = Date.now() - saved.secondsUsed * 1000;
-        }
         return setQuestions(ordered);
       }
 
@@ -269,21 +236,14 @@ export default function PracticeSession() {
           .order("question_number", { ascending: true })
           .order("sub_label", { ascending: true });
       } else {
-        if (topicIds.length === 0 && typeKeys.length === 0) return setQuestions([]);
+        if (topicIds.length === 0) return setQuestions([]);
+        q = q.in("topic_id", topicIds);
         q = applyPaperFilter(q, values);
         q = applyYearRangeFilter(q, yearRange);
-        if (typeKeys.length > 0) {
-          // Paper 6: every question of the practical skill the student tapped. The skill is read from
-          // options->>'question_type', so a row belongs to exactly one skill - its primary type.
-          q = q.or(typesFilter(typeKeys));
-          q = q.order("year", { ascending: false }).order("question_number", { ascending: true });
-        } else {
-          q = q.in("topic_id", topicIds);
-          q = q
-            .order("topic_id", { ascending: true })
-            .order("year", { ascending: false })
-            .order("question_number", { ascending: true });
-        }
+        q = q
+          .order("topic_id", { ascending: true })
+          .order("year", { ascending: false })
+          .order("question_number", { ascending: true });
       }
 
       const classified = mode === "classified";
@@ -314,34 +274,6 @@ export default function PracticeSession() {
     };
   }, [mode, topicIds, board]);
 
-  // A Paper 6 question can lean on another row of the same paper ("the data in your graph"). When
-  // that row is not in this session, it is fetched once so the question can show it rather than
-  // leave the stem pointing at something the student cannot see. A whole past paper needs nothing:
-  // every row of the paper is already in the set, so nothing is missing.
-  const missingCodes = useMemo(() => missingPrerequisites(questions ?? []), [questions]);
-  const missingKey = missingCodes.join(",");
-  const [prerequisites, setPrerequisites] = useState({});
-
-  useEffect(() => {
-    if (!board || !missingKey) {
-      setPrerequisites({});
-      return;
-    }
-    let cancelled = false;
-    supabase
-      .from("questions")
-      .select("id, source_code, question_number, sub_label, stem, shared_stem, stem_image_urls, paper, format")
-      .eq("board", board)
-      .in("source_code", missingKey.split(","))
-      .then(({ data }) => {
-        // Keyed by the question that leans on it, because that is what the card is rendered against.
-        if (!cancelled) setPrerequisites(prerequisiteRowsFor(questions ?? [], data ?? []));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [board, missingKey]);
-
   const topicTitle =
     !chapters || chapters.length === 0
       ? ""
@@ -367,24 +299,10 @@ export default function PracticeSession() {
     window.scrollTo({ top: 0 });
   }, [finished, submitted]);
 
-  // Scroll a question to just below the sticky header. block:"start" put its top edge at the top of the
-  // window, which is under the header, so the first thing a student saw after a jump was a clipped card.
-  const scrollQuestionUnderHeader = useCallback((i, behavior = "smooth") => {
-    const el = document.getElementById(`question-${i}`);
-    if (!el) return;
-    const header = document.querySelector("header");
-    const headerH = header ? header.getBoundingClientRect().height : 65;
-    const top = el.getBoundingClientRect().top + window.scrollY - headerH - 12;
-    window.scrollTo({ top: Math.max(0, top), behavior });
+  const scrollToQuestion = useCallback((i) => {
+    setIndex(i);
+    document.getElementById(`question-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
-
-  const scrollToQuestion = useCallback(
-    (i) => {
-      setIndex(i);
-      scrollQuestionUnderHeader(i);
-    },
-    [scrollQuestionUnderHeader]
-  );
 
   const resumedAt = useRef(null);
   useEffect(() => {
@@ -392,7 +310,7 @@ export default function PracticeSession() {
     if (resumedAt.current && questions?.length) {
       const target = resumedAt.current;
       resumedAt.current = null;
-      requestAnimationFrame(() => scrollQuestionUnderHeader(target, "auto"));
+      requestAnimationFrame(() => document.getElementById(`question-${target}`)?.scrollIntoView({ block: "start" }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeTitle, questions]);
@@ -408,21 +326,6 @@ export default function PracticeSession() {
     );
     return () => clearInterval(t);
   }, [examRunning]);
-
-  // A long session gets a yawn and an offer of a break. Timed exams are left alone: a break in the
-  // middle of a timed paper is not advice, it is lost marks.
-  useEffect(() => {
-    if (exam) return undefined;
-    const opened = Date.now();
-    let nextAt = MASCOT_BREAK_MINUTES * 60000;
-    const t = setInterval(() => {
-      const elapsed = Date.now() - opened;
-      if (elapsed < nextAt) return;
-      mascotSignal("break", { minutes: Math.round(elapsed / 60000) });
-      nextAt = elapsed + MASCOT_BREAK_EVERY * 60000;
-    }, 30000);
-    return () => clearInterval(t);
-  }, [exam]);
 
   useEffect(() => {
     if (!examRunning) return;
@@ -477,18 +380,6 @@ export default function PracticeSession() {
           user_id: userId,
           question_id: q.id,
           answer_text: JSON.stringify(d.matchingPairs),
-          is_correct: graded.isCorrect,
-          marks_awarded: graded.score,
-          marking_status: "auto_marked",
-          time_spent_seconds: perQuestion,
-        });
-      } else if (q.format === "label_diagram" && hasAnyLabelEntry(d?.labelAnswers)) {
-        const graded = gradeLabelDiagram(q, d.labelAnswers);
-        nextResults[q.id] = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
-        rows.push({
-          user_id: userId,
-          question_id: q.id,
-          answer_text: JSON.stringify(d.labelAnswers),
           is_correct: graded.isCorrect,
           marks_awarded: graded.score,
           marking_status: "auto_marked",
@@ -594,25 +485,18 @@ export default function PracticeSession() {
         ? "My wrong answers"
         : mode === "past"
           ? `${paperShort(paper)} · ${sessionLabel(sessionParam)} ${year}${variant ? ` · Variant ${variant}` : ""}`
-          : typeKeys.length > 0
-            ? typesTitle(typeKeys)
-            : topicTitle || "Classified practice";
+          : topicTitle || "Classified practice";
 
-  // ---- Keeping the session: this browser at once, the server a moment later ---------------------
-  //
-  // The session a student leaves is the one they can come back to, on this device or another. It is
-  // written when they answer, when they type, and when they walk out through Save & exit; a paper
-  // they are halfway through in exam mode is kept too, with the clock where they stopped it.
-
-  const sessionNow = useCallback(() => {
-    if (!userId || !board || !questions?.length) return null;
+  useEffect(() => {
+    if (!userId || exam || !board || !questions?.length) return;
     const answered = Object.keys(results).length;
-    if (finished || (exam && submitted)) return null; // nothing left to continue
-    if (answered >= questions.length) return null;
-    const typing = Object.keys(drafts).length > 0;
-    if (answered === 0 && !typing) return null; // nothing to keep yet
+    if (finished || answered >= questions.length) {
+      endedRef.current = true;
+      return clearActiveSession(userId);
+    }
+    if (endedRef.current || answered === 0) return;
     const firstOpen = questions.findIndex((q) => !results[q.id]);
-    return {
+    saveActiveSession(userId, {
       sessionTitle: title,
       questionIds: questions.map((q) => q.id),
       currentIndex: vertical ? Math.max(0, firstOpen) : index,
@@ -621,88 +505,9 @@ export default function PracticeSession() {
       mode,
       style,
       board,
-      secondsUsed: exam ? examElapsed : null,
       updatedAt: Date.now(),
-    };
-  }, [
-    userId,
-    board,
-    questions,
-    results,
-    drafts,
-    finished,
-    index,
-    title,
-    mode,
-    style,
-    vertical,
-    exam,
-    examElapsed,
-    submitted,
-  ]);
-
-  const sessionRef = useRef(null);
-  const saveTimer = useRef(null);
-
-  useEffect(() => {
-    const session = sessionNow();
-    sessionRef.current = session;
-
-    if (!session) {
-      const done =
-        Boolean(questions?.length) &&
-        (finished || (exam && submitted) || Object.keys(results).length >= questions.length);
-      if (done) {
-        endedRef.current = true;
-        void clearSession(userId);
-      }
-      return;
-    }
-
-    // Typing is saved on a short delay so a keystroke is not a request; leaving flushes it at once.
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => void saveSession(userId, session), 1200);
-    return () => clearTimeout(saveTimer.current);
-  }, [sessionNow, userId, questions, results, finished]);
-
-  // A closed tab or a locked phone still keeps the session: the browser tells us on the way out.
-  useEffect(() => {
-    const flush = () => {
-      if (sessionRef.current && userId) void saveSession(userId, sessionRef.current);
-    };
-    const onHidden = () => {
-      if (document.visibilityState === "hidden") flush();
-    };
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", onHidden);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", onHidden);
-      flush();
-    };
-  }, [userId]);
-
-  // Leaving on purpose: save what is on screen now, wait for it, then go.
-  async function saveAndExit() {
-    const session = sessionNow();
-    if (!session || !userId) {
-      navigate("/dashboard", {
-        state: { notice: "Nothing to keep yet. Answer a question or type an answer and it will be here when you come back." },
-      });
-      return;
-    }
-    setSavingExit(true);
-    const where = await saveSession(userId, session);
-    setSavingExit(false);
-    navigate("/dashboard", {
-      state: {
-        notice:
-          where === "none"
-            ? "We could not keep this session. Stay on this page if you want to carry on."
-            : "Your place is saved. Open Continue where you left off to pick this session up, on this device or another.",
-      },
     });
-  }
+  }, [userId, exam, board, questions, results, drafts, index, finished, title, mode, style, vertical]);
 
   // تجميع الأسئلة المتتالية اللي ليها نفس group_id عشان تظهر جوه حاضنة واحدة في الوضع العمودي
   const verticalBlocks = useMemo(() => {
@@ -720,31 +525,14 @@ export default function PracticeSession() {
     return blocks;
   }, [questions]);
 
-  // The exit control only means something once there is a session on screen to come back to.
-  const canExit = Boolean(questions?.length) && !finished && !(exam && submitted);
-
   const header = (
     <div className="mb-6">
-      <div className="flex items-center justify-between gap-3">
-        <Link
-          to="/practice"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Back to practice
-        </Link>
-        {/* Leaving without losing the place: the same control sits here and in the exam bar. */}
-        {canExit && (
-          <button
-            type="button"
-            onClick={saveAndExit}
-            disabled={savingExit}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border/60 px-3 text-sm font-medium transition hover:bg-muted disabled:opacity-60"
-          >
-            <LogOut className="size-4" />
-            {savingExit ? "Saving…" : "Save & exit"}
-          </button>
-        )}
-      </div>
+      <Link
+        to="/practice"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" /> Back to practice
+      </Link>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
@@ -755,12 +543,6 @@ export default function PracticeSession() {
         <p className="mt-1 text-sm text-muted-foreground">
           {topicSubtitle}
           {shuffle ? " · shuffled" : ""}
-          {limit ? ` · up to ${limit} questions` : ""}
-        </p>
-      )}
-      {mode === "classified" && typeKeys.length > 0 && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          {paperShort(paper) || "Paper 6"} · {typesSubtitle(typeKeys) || "practical skill"}
           {limit ? ` · up to ${limit} questions` : ""}
         </p>
       )}
@@ -792,21 +574,15 @@ export default function PracticeSession() {
             {mode === "past" ? "Past papers are part of Pasty Pro" : "These chapters are part of Pasty Pro"}
           </h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {pilot
-              ? `${freeNote(freeTopics, "free to try")} Message us on WhatsApp and we will set up your account.`.trim()
-              : `${freeNote(freeTopics, "free to try")} Upgrade to unlock everything for your exam board.`.trim()}
+            {freeNote(freeTopics, "free to try")} Upgrade to unlock everything for your exam board.
           </p>
-          {pilot ? (
-            <PilotCard className="mt-6 border-0 bg-transparent p-0" note="We will activate it for you." />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setUpgradeOpen(true)}
-              className="mt-6 inline-flex h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-            >
-              Upgrade to Pasty Pro
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setUpgradeOpen(true)}
+            className="mt-6 inline-flex h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+          >
+            Upgrade to Pasty Pro
+          </button>
         </div>
         <UpgradeModal
           open={upgradeOpen}
@@ -843,9 +619,7 @@ export default function PracticeSession() {
             ? "You haven't bookmarked any questions yet. Tap Save on a question to keep it here."
             : mode === "wrong"
               ? "You have no wrong answers to redo right now. Nice work!"
-              : typeKeys.length > 0
-                ? "No questions for this skill in these years yet. Try another skill, or switch Years to all."
-                : "No questions found for these filters. Try another topic, paper or year."}
+              : "No questions found for these filters. Try another topic, paper or year."}
         </Message>
       </>
     );
@@ -910,7 +684,6 @@ export default function PracticeSession() {
     if (q.format === "tick_table") return hasAnyTick(d?.tickTableSelected);
     if (q.format === "matching") return hasAnyLink(d?.matchingPairs);
     if (q.format === "complete_table") return hasAnyTableEntry(d?.completeTableAnswers);
-    if (q.format === "label_diagram") return hasAnyLabelEntry(d?.labelAnswers);
     if (q.format === "distinct_answers") return hasAnyDistinctEntry(d?.distinctAnswers);
     if (q.format === "numeric") return hasAnyNumericEntry(d?.numericAnswer);
     if (q.format === "comparison") return hasAnyComparisonEntry(d?.comparisonAnswers);
@@ -936,10 +709,6 @@ export default function PracticeSession() {
       } else if (q.format === "matching") {
         if (hasAnyLink(d?.matchingPairs)) {
           score += gradeMatching(q, d.matchingPairs).score;
-        }
-      } else if (q.format === "label_diagram") {
-        if (hasAnyLabelEntry(d?.labelAnswers)) {
-          score += gradeLabelDiagram(q, d.labelAnswers).score;
         }
       } else if (q.format === "complete_table") {
         if (hasAnyTableEntry(d?.completeTableAnswers)) {
@@ -983,7 +752,6 @@ export default function PracticeSession() {
     question.format !== "tick_table" &&
     question.format !== "matching" &&
     question.format !== "complete_table" &&
-    question.format !== "label_diagram" &&
     question.format !== "distinct_answers" &&
     question.format !== "numeric" &&
     question.format !== "comparison" &&
@@ -1015,7 +783,7 @@ export default function PracticeSession() {
       <div className={vertical ? narrow : column}>{header}</div>
 
       {exam && !submitted && (
-        <div className="sticky top-[var(--header-h)] z-30 -mx-4 mb-5 border-b border-border/60 bg-background/90 px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="sticky top-16 z-30 -mx-4 mb-5 border-b border-border/60 bg-background/90 px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
@@ -1042,26 +810,14 @@ export default function PracticeSession() {
             <p className="hidden flex-1 text-center text-xs text-muted-foreground md:block">
               Answers, mark schemes and videos unlock after you submit.
             </p>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={saveAndExit}
-                disabled={savingExit}
-                aria-label="Save and exit"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 px-3 text-sm font-medium transition hover:bg-muted disabled:opacity-60"
-              >
-                <LogOut className="size-4" />
-                <span className="hidden sm:inline">{savingExit ? "Saving…" : "Save & exit"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(true)}
-                disabled={submitting}
-                className={cx(navPrimary, "h-10 px-4 disabled:opacity-60")}
-              >
-                <ClipboardCheck className="size-4" /> Submit Paper
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              disabled={submitting}
+              className={cx(navPrimary, "h-10 px-4 disabled:opacity-60")}
+            >
+              <ClipboardCheck className="size-4" /> Submit Paper
+            </button>
           </div>
           {duration && (
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
@@ -1152,7 +908,7 @@ export default function PracticeSession() {
                   startIndex={block.startIndex}
                   examRunning={examRunning}
                   renderPart={(q, idx, groupProps) => (
-                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-[calc(var(--header-h)+3.5rem)]">
+                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-36">
                       <QuestionCard
                         question={q}
                         userId={userId}
@@ -1160,9 +916,8 @@ export default function PracticeSession() {
                         draft={drafts[q.id] ?? {}}
                         onDraft={(patch) => patchDraft(q.id, patch)}
                         bookmarked={bookmarks.has(q.id)}
-                        prerequisite={prerequisites[q.source_code] ?? null}
                         onToggleBookmark={toggleBookmark}
-                        onAnswered={handleAnswered}
+                        onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
                         isLast={idx === questions.length - 1}
                         onWide={ignoreWide}
                         onNext={() => {
@@ -1178,7 +933,7 @@ export default function PracticeSession() {
                 block.items.map((q, offset) => {
                   const idx = block.startIndex + offset;
                   return (
-                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-[calc(var(--header-h)+1rem)]">
+                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-24">
                       <p className="mx-auto mb-3 max-w-3xl text-sm font-medium text-muted-foreground">
                         Question {idx + 1} of {questions.length}
                       </p>
@@ -1189,9 +944,8 @@ export default function PracticeSession() {
                         draft={drafts[q.id] ?? {}}
                         onDraft={(patch) => patchDraft(q.id, patch)}
                         bookmarked={bookmarks.has(q.id)}
-                        prerequisite={prerequisites[q.source_code] ?? null}
                         onToggleBookmark={toggleBookmark}
-                        onAnswered={handleAnswered}
+                        onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
                         isLast={idx === questions.length - 1}
                         onWide={ignoreWide}
                         onNext={() => {
@@ -1216,9 +970,8 @@ export default function PracticeSession() {
               draft={drafts[question.id] ?? {}}
               onDraft={(patch) => patchDraft(question.id, patch)}
               bookmarked={bookmarks.has(question.id)}
-              prerequisite={prerequisites[question.source_code] ?? null}
               onToggleBookmark={toggleBookmark}
-              onAnswered={handleAnswered}
+              onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
               isLast={isLast}
               onWide={setWide}
               onNext={() => {
