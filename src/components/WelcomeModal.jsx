@@ -54,7 +54,7 @@ export default function WelcomeModal() {
       <div className="min-w-0 space-y-5">
         <div>
           <h3 dir="rtl" lang="ar" className="text-left text-lg font-semibold leading-snug">
-            أهلاً بيك في Pasty! 👋
+            أهلاً بيك في Pasty!
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">Everything you need to reach your A*, in one place.</p>
         </div>

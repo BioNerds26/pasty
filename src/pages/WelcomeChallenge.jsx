@@ -226,7 +226,7 @@ export default function WelcomeChallenge() {
     return (
       <div className="mx-auto max-w-xl rounded-2xl border border-border/60 bg-card p-6 text-center sm:p-8">
         <p dir="rtl" lang="ar" className="text-lg font-semibold">
-          أهلاً {firstName || "بيك"} 👋
+          أهلاً {firstName || "بيك"}
         </p>
         <p className="mt-0.5 text-sm text-muted-foreground">Hi {firstName || "there"}, here is your result</p>
         <p className="mt-5 text-5xl font-semibold tracking-tight">
