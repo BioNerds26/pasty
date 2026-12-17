@@ -49,13 +49,19 @@ const POSE_MS = { look: 900, hop: 700, tilt: 800, dance: 1300, yawn: 1700 };
 const CARD_MS = 9000;
 const CARD_BREAK_MS = 12000;
 
-export default function MascotOwl() {
+// Whether Dodo draws on this screen, and in which mode. Exported so anything that draws something
+// for her to say can ask whether there is anyone there to say it, instead of reading the same
+// switch a second time and drifting from this answer.
+export function useMascotState() {
   const { pathname } = useLocation();
   const { visible } = useFeature(MASCOT_FEATURE);
-  const { board, answersVersion } = useAuth();
   const mode = mascotRouteMode(pathname);
-  const show = visible && mode !== "off";
-  const quiet = mode === "quiet";
+  return { show: visible && mode !== "off", quiet: mode === "quiet" };
+}
+
+export default function MascotOwl() {
+  const { board, answersVersion } = useAuth();
+  const { show, quiet } = useMascotState();
 
   const [entry, setEntry] = useState(false);
   const [greeting, setGreeting] = useState(false);
