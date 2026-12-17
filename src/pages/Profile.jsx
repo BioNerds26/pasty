@@ -430,11 +430,14 @@ function PreferencesCard({ onSaved, onError }) {
     setSaving(false);
     if (error) {
       patchProfile({ practice_layout: before });
-      onError(
-        /practice_layout/i.test(error.message || "")
-          ? "This setting is not available yet. Your other settings are unaffected."
-          : "That setting could not be saved. Please try again."
-      );
+      if (/practice_layout/i.test(error.message || "")) {
+        // The column is missing. The fix is to run supabase/profile-settings.sql, which is the owner's job
+        // and not something a student should read: the console keeps the diagnosis, the student gets a sentence.
+        console.error("practice_layout is missing from the database", error);
+        onError("This setting is not available yet. Your other settings are unaffected.");
+      } else {
+        onError("That setting could not be saved. Please try again.");
+      }
       return;
     }
     onSaved(value === "vertical" ? "Questions now scroll in one page" : "One question at a time");
