@@ -18,6 +18,8 @@ import ComparisonPairsQuestion from "./ComparisonPairsQuestion";
 import DistinctAnswersQuestion from "./DistinctAnswersQuestion";
 import NumericAnswerQuestion from "./NumericAnswerQuestion";
 import { gradeCompleteTable, normalizeCompleteTableOptions } from "../lib/completeTable";
+import LabelDiagramQuestion from "./LabelDiagramQuestion";
+import { gradeLabelDiagram } from "../lib/labelDiagram";
 import { gradeComparison } from "../lib/comparisonPairs";
 import { gradeDistinctAnswers } from "../lib/distinctAnswers";
 import { gradeNumericAnswer } from "../lib/numericAnswer";
@@ -123,6 +125,7 @@ export default function QuestionCard({
   const isTickTable = question.format === "tick_table";
   const isMatching = question.format === "matching";
   const isCompleteTable = question.format === "complete_table";
+  const isLabelDiagram = question.format === "label_diagram";
   const isDistinctAnswers = question.format === "distinct_answers";
   const isNumeric = question.format === "numeric";
   const isComparison = question.format === "comparison";
@@ -138,6 +141,8 @@ export default function QuestionCard({
   const matchingSubmitted = review || Boolean(draft.matchingSubmitted);
   const completeTableAnswers = draft.completeTableAnswers ?? {};
   const completeTableSubmitted = review || Boolean(draft.completeTableSubmitted);
+  const labelAnswers = draft.labelAnswers ?? {};
+  const labelSubmitted = review || Boolean(draft.labelSubmitted);
   const distinctAnswers = draft.distinctAnswers ?? {};
   const distinctSubmitted = review || Boolean(draft.distinctSubmitted);
   const numericAnswer = draft.numericAnswer ?? {};
@@ -222,7 +227,9 @@ export default function QuestionCard({
                 ? numericSubmitted
                 : isComparison
                   ? comparisonSubmitted
-                  : selfMarks !== null);
+                  : isLabelDiagram
+                    ? labelSubmitted
+                    : selfMarks !== null);
 
   const startedAt = useRef(draft.startedAt ?? Date.now());
   // The written-answer box grows with what the student types and is not
@@ -328,6 +335,21 @@ export default function QuestionCard({
     onDraft({ completeTableAnswers: finalAnswers, completeTableSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
     onAnswered(question.id, resultStatus, graded, { marks: graded.score, max: graded.maxMarks });
+    if (guest) return;
+    await saveAnswer({
+      answer_text: JSON.stringify(finalAnswers),
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
+      marking_status: "auto_marked",
+    });
+  }
+
+  async function submitLabelDiagram(finalAnswers) {
+    if (exam || review || labelSubmitted) return;
+    const graded = gradeLabelDiagram(question, finalAnswers);
+    onDraft({ labelAnswers: finalAnswers, labelSubmitted: true });
+    const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
+    onAnswered(question.id, resultStatus, graded);
     if (guest) return;
     await saveAnswer({
       answer_text: JSON.stringify(finalAnswers),
@@ -678,6 +700,16 @@ export default function QuestionCard({
               submitted={completeTableSubmitted}
               exam={exam}
               onSubmit={submitCompleteTable}
+              saving={saving}
+            />
+          ) : isLabelDiagram ? (
+            <LabelDiagramQuestion
+              question={question}
+              answers={labelAnswers}
+              onChangeAnswers={(nextAns) => onDraft({ labelAnswers: nextAns })}
+              submitted={labelSubmitted}
+              exam={exam}
+              onSubmit={submitLabelDiagram}
               saving={saving}
             />
           ) : isDistinctAnswers ? (
