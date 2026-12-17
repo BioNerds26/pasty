@@ -69,17 +69,23 @@ const STEPS = [
   {
     n: 1,
     title: "Decide what you change",
-    line: "One thing only. Everything else stays the same, or it is not a fair test.",
+    line: "One thing, and the temperatures you will test it at.",
     Picture: PictureChange,
   },
   {
     n: 2,
-    title: "Keep everything else the same",
-    line: "Tap each one to hold it. The bar at the top shows what is held while you work.",
-    Picture: PictureFair,
+    title: "Decide what you measure",
+    line: "One reading each time. Iodine gives you the moment the colour goes.",
+    Picture: PictureChange,
   },
   {
     n: 3,
+    title: "Keep everything else the same",
+    line: "Hold every other row. The bar at the top shows what is held while you work.",
+    Picture: PictureFair,
+  },
+  {
+    n: 4,
     title: "Run the trial and record it",
     line: "Set the temperature, watch the tube, read the instrument, record the reading.",
     Picture: PictureRun,
@@ -95,7 +101,7 @@ export default function FirstRunGuide({ onClose, firstRun = false }) {
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               {firstRun ? "Before your first trial" : "How this works"}
             </p>
-            <h2 className="mt-0.5 text-lg font-semibold tracking-tight">Three steps</h2>
+            <h2 className="mt-0.5 text-lg font-semibold tracking-tight">Four steps</h2>
           </div>
           <button
             type="button"

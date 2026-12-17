@@ -23,6 +23,7 @@ import FirstRunGuide from "../components/experiment/FirstRunGuide";
 import PointsGraph from "../components/experiment/PointsGraph";
 import ResultsTable from "../components/experiment/ResultsTable";
 import Stepper from "../components/experiment/Stepper";
+import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experiment/ShowMeHow";
 import {
   ConstantRow,
   ConstantsBar,
@@ -49,10 +50,12 @@ import {
   nextTask,
   optimumOf,
   planProblems,
+  planTempsProblem,
   readingFor,
   readingHint,
   readingIsRight,
   shortReason,
+  fixLabel,
   stillChanging,
   tableRows,
 } from "../lib/experiments";
@@ -66,6 +69,60 @@ const quietButton =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-foreground transition hover:bg-muted";
 
 const noop = () => {};
+
+// A sentence under a choice saying why that choice is the right one: the step teaches, it does not
+// just accept an answer.
+function WhyLine({ children }) {
+  return (
+    <p className="mt-2 rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-[12px] leading-snug text-emerald-900">
+      <span className="font-semibold">Why this is right: </span>
+      {children}
+    </p>
+  );
+}
+
+// The same shape for a choice that is not right, with the reason and nothing that feels like a
+// telling-off.
+function NotQuiteLine({ children }) {
+  return (
+    <div className="mt-2 rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-2 text-[12px] leading-snug text-amber-900">
+      {children}
+    </div>
+  );
+}
+
+// What iodine can and cannot tell you. This is the sentence that replaces the dead end: the bench
+// refused his plan and said nothing about why, so he thought he had done it right.
+const IODINE_EXPLANATION =
+  "Iodine only tells you whether starch is there or gone, not how much: blue-black, or colourless. The one thing it can give you here is the time until the colour goes; measuring a concentration needs a colorimeter, or Benedict's solution with a calibration curve.";
+
+// A result that cannot be recorded. The headline stays calm and the fix is one tap, but the panel
+// also says why the choice was wrong, because "not recorded" on its own teaches nothing.
+function NotRecordedPanel({ problems = [], plan = {}, onFix }) {
+  const first = problems[0];
+  if (!first) return null;
+  const explain =
+    first.code === "wrong-dependent" || first.code === "dependent-constant" ? IODINE_EXPLANATION : null;
+  return (
+    <div className="mt-3 rounded-xl border border-amber-400/70 bg-amber-50 p-3">
+      <p className="text-[13px] font-semibold text-amber-900">This result can&apos;t be recorded yet</p>
+      <p className="mt-1 text-[12px] leading-snug text-amber-900">{shortReason(problems, plan)}</p>
+      {explain && <p className="mt-1.5 text-[12px] leading-snug text-amber-900">{explain}</p>}
+      {onFix && (
+        <button
+          type="button"
+          onClick={onFix}
+          className="mt-2 inline-flex h-11 items-center rounded-xl bg-amber-600 px-4 text-[13px] font-semibold text-white transition hover:opacity-90"
+        >
+          {fixLabel(problems)}
+        </button>
+      )}
+      <p className="mt-1.5 text-[11px] leading-snug text-amber-800">
+        Nothing you already recorded is lost, and you can walk back to any step.
+      </p>
+    </div>
+  );
+}
 
 function Step({ label, children }) {
   return (
@@ -82,7 +139,7 @@ export default function ExperimentEnzyme() {
   const [guideIsFirstRun, setGuideIsFirstRun] = useState(false);
   const [stage, setStage] = useState("design");
   const [designStep, setDesignStep] = useState(0);
-  const [plan, setPlan] = useState({ independent: "", dependent: "", constant: [] });
+  const [plan, setPlan] = useState({ independent: "", dependent: "", constant: [], temps: [] });
   const [temp, setTemp] = useState(40);
   const [trials, setTrials] = useState([]);
   const [run, setRun] = useState(null);
@@ -101,8 +158,14 @@ export default function ExperimentEnzyme() {
   const changing = useMemo(() => stillChanging(plan), [plan]);
   const optimum = useMemo(() => optimumOf(trials), [trials]);
   const recordedTemps = useMemo(() => [...new Set(trials.map((t) => t.tempC))].sort((a, b) => a - b), [trials]);
-  const planIsReady = Boolean(plan.independent && plan.dependent);
+  const tempsProblem = planTempsProblem(plan.temps);
+  // Ready means: the one thing you change is the one thing this bench can change, you measure the
+  // thing it can measure, and your temperatures cover the range. Fair means nothing else changes.
+  const planIsReady =
+    plan.independent === "temperature" && plan.dependent === "time" && !tempsProblem;
   const planIsFair = planIsReady && changing.length === 0;
+  // The plan the bench will run: the temperatures he chose, in order.
+  const plannedTemps = plan.temps.length ? [...plan.temps].sort((a, b) => a - b) : TEMPERATURES;
 
   // The guide is a first-run thing: shown once per student on this device, replayable from ?.
   useEffect(() => {
@@ -180,6 +243,8 @@ export default function ExperimentEnzyme() {
     setRun({ ...run, stage: "recorded" });
   }, [run]);
 
+  // The one button on a result that could not be recorded. It performs whichever fix the problem
+  // names: hold the constants, measure the time, or change the temperature instead.
   // The one button on a result that could not be recorded: it does the fix itself.
   const resetConstantsAndRetry = useCallback(() => {
     setPlan((p) => holdEverythingElse(p));
@@ -187,27 +252,95 @@ export default function ExperimentEnzyme() {
     setNotice("Constants reset. Now only the temperature changes, so the next trial counts.");
   }, []);
 
+  const fixPlan = useCallback(
+    (problems = []) => {
+      const first = problems[0];
+      if (!first) return;
+      if (first.code === "wrong-dependent" || first.code === "dependent-constant") {
+        setPlan((p) => ({ ...p, dependent: "time" }));
+        setRun(null);
+        setNotice("You now measure the time. Run the trial again.");
+        return;
+      }
+      if (first.code === "wrong-independent") {
+        setPlan((p) => ({ ...p, independent: "temperature" }));
+        setRun(null);
+        setNotice("You now change the temperature. Run the trial again.");
+        return;
+      }
+      resetConstantsAndRetry();
+    },
+    [resetConstantsAndRetry]
+  );
+
+
   const toggleConstant = (id) =>
     setPlan((p) => ({
       ...p,
       constant: p.constant.includes(id) ? p.constant.filter((x) => x !== id) : [...p.constant, id],
     }));
 
-  // The steps: 0 what you change, 1 keep it fair, 2 the trial.
-  const stepIndex = stage === "design" ? (designStep < 2 ? 0 : 1) : 2;
+  // The steps are the screens: 0 what you change (and at which temperatures), 1 what you measure,
+  // 2 keeping it fair, 3 the trial.
+  const stepIndex = stage === "design" ? designStep : 3;
+  const maxReachable = !plan.independent
+    ? 0
+    : plan.independent !== "temperature" || plan.dependent !== "time" || tempsProblem
+      ? 1
+      : planIsFair
+        ? 3
+        : 2;
   const goStep = (i) => {
-    if (i === 0) {
+    if (i <= 2) {
       setStage("design");
-      setDesignStep(0);
-    } else if (i === 1) {
-      if (!planIsReady) return;
-      setStage("design");
-      setDesignStep(2);
-    } else if (i === 2) {
-      if (!planIsReady) return;
+      setDesignStep(i);
+    } else if (planIsFair) {
       setStage("bench");
     }
   };
+
+  // "Show me how": the shared kit walks the screen through the correct plan, one choice at a time,
+  // with one sentence above each saying why. Stopping leaves everything already chosen in place, so
+  // he can take over from wherever he stopped.
+  const showMe = useShowMeHow([
+    {
+      why: "We change temperature because the water bath is the one thing this bench lets you change.",
+      run: () => {
+        setStage("design");
+        setDesignStep(0);
+        setPlan((p) => ({ ...p, independent: "temperature" }));
+      },
+    },
+    {
+      why: "We test 20, 30, 40, 50 and 60 °C, so the graph can rise and fall and the top of the bath is in the plan.",
+      run: () => setPlan((p) => ({ ...p, temps: [...TEMPERATURES].slice(1) })),
+    },
+    {
+      why: "We measure the time for the starch to disappear, because iodine gives us the moment the colour goes, not a concentration.",
+      run: () => {
+        setStage("design");
+        setDesignStep(1);
+        setPlan((p) => ({ ...p, dependent: "time" }));
+      },
+    },
+    {
+      why: "We hold pH, starch, enzyme and volume the same, so temperature is the only thing that differs between trials.",
+      run: () => {
+        setStage("design");
+        setDesignStep(2);
+        setPlan((p) => holdEverythingElse({ ...p, dependent: "time" }));
+      },
+    },
+    {
+      why: "That is a fair test. The bench is yours now: run the trials yourself, and change any choice you like.",
+      run: () => setStage("bench"),
+    },
+  ]);
+
+  // A new plan can leave the bench pointing at a temperature that is no longer planned.
+  useEffect(() => {
+    if (plan.temps.length && !plan.temps.includes(temp)) setTemp(plan.temps[0]);
+  }, [plan.temps, temp]);
 
   // The bank question is read from the same table the practice pages use, so the wording and the
   // accepted answers are Cambridge's, not ours.
@@ -237,7 +370,15 @@ export default function ExperimentEnzyme() {
     <div className="mx-auto w-full max-w-xl">
       {showGuide && <FirstRunGuide firstRun={guideIsFirstRun} onClose={closeGuide} />}
 
-      <ConstantsBar />
+      <ShowMeBar
+        running={showMe.running}
+        index={showMe.index}
+        total={showMe.total}
+        why={showMe.current?.why}
+        onStop={showMe.stop}
+      />
+
+      {(stage !== "design" || designStep === 2) && <ConstantsBar />}
 
       <header className="mt-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -263,7 +404,7 @@ export default function ExperimentEnzyme() {
       </header>
 
       {stage !== "exit" && (
-        <Stepper current={stepIndex} maxReachable={stage === "design" && planIsReady ? 2 : undefined} onGo={goStep} />
+        <Stepper current={stepIndex} maxReachable={maxReachable} onGo={goStep} />
       )}
 
       {stage === "design" && (
@@ -287,6 +428,70 @@ export default function ExperimentEnzyme() {
                     />
                   ))}
                 </div>
+                {plan.independent === "temperature" && (
+                  <WhyLine>
+                    temperature is the one thing this bench lets you change, and amylase works faster as
+                    it warms up and stops when it gets too hot.
+                  </WhyLine>
+                )}
+                {plan.independent && plan.independent !== "temperature" && (
+                  <NotQuiteLine>
+                    <p>
+                      This bench can only change the temperature. The other three are things you would
+                      hold the same, not things you can change here.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setPlan((p) => ({ ...p, independent: "temperature" }))}
+                      className="mt-2 inline-flex h-10 items-center rounded-xl bg-amber-600 px-3 text-[13px] font-semibold text-white transition hover:opacity-90"
+                    >
+                      Change the temperature
+                    </button>
+                  </NotQuiteLine>
+                )}
+              </Step>
+
+              <Step label="Which temperatures will you test?">
+                <p className="mb-2 text-[12px] leading-snug text-muted-foreground">
+                  These are the temperatures your trials will cover. Tap to add or remove one.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {TEMPERATURES.map((t) => {
+                    const picked = plan.temps.includes(t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        aria-pressed={picked}
+                        onClick={() =>
+                          setPlan((p) => ({
+                            ...p,
+                            temps: picked
+                              ? p.temps.filter((x) => x !== t)
+                              : [...p.temps, t].sort((a, b) => a - b),
+                          }))
+                        }
+                        className={cx(
+                          "h-11 min-w-[64px] rounded-xl border px-3 text-sm font-semibold tabular-nums transition",
+                          picked
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border bg-card text-foreground hover:border-primary/50"
+                        )}
+                      >
+                        {t} °C
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-[11px] text-muted-foreground">{plan.temps.length} chosen</p>
+                {tempsProblem ? (
+                  <NotQuiteLine>{tempsProblem}</NotQuiteLine>
+                ) : (
+                  <WhyLine>
+                    four or more temperatures across the whole range is right: your graph can rise and
+                    fall, and you will meet what happens at the top of the bath in your own readings.
+                  </WhyLine>
+                )}
               </Step>
             </>
           )}
@@ -307,13 +512,32 @@ export default function ExperimentEnzyme() {
                   />
                 ))}
               </div>
+              {plan.dependent === "time" && (
+                <WhyLine>
+                  time is right: iodine only tells you whether the starch is still there, so the
+                  seconds until the colour goes is the one reading this bench can give.
+                </WhyLine>
+              )}
+              {plan.dependent && plan.dependent !== "time" && (
+                <NotQuiteLine>
+                  <p>{IODINE_EXPLANATION}</p>
+                  <button
+                    type="button"
+                    onClick={() => setPlan((p) => ({ ...p, dependent: "time" }))}
+                    className="mt-2 inline-flex h-10 items-center rounded-xl bg-amber-600 px-3 text-[13px] font-semibold text-white transition hover:opacity-90"
+                  >
+                    Measure the time instead
+                  </button>
+                </NotQuiteLine>
+              )}
             </Step>
           )}
 
           {designStep === 2 && (
             <Step label="Keep everything else the same">
               <p className="mb-2 text-[12px] leading-snug text-muted-foreground">
-                Tap a row to hold it the same in every trial. A fair test changes one thing only.
+                Tap each row to hold it the same in every trial. A fair test changes one thing only, so
+                every row here has to be held.
               </p>
               <div className="space-y-2">
                 {VARIABLES.filter((v) => v.id !== plan.independent).map((v) => (
@@ -327,40 +551,47 @@ export default function ExperimentEnzyme() {
                 ))}
               </div>
 
-              {changing.length > 0 && (
-                <div className="mt-3 rounded-xl border border-amber-400/70 bg-amber-50 p-3">
-                  <p className="text-[13px] font-semibold text-amber-900">
-                    {changing.length === 1 ? "One more thing is" : `${changing.length} more things are`} still
-                    changing
-                  </p>
-                  <p className="mt-1 text-[12px] leading-snug text-amber-900">
-                    You change {plan.independent ? VARIABLES.find((v) => v.id === plan.independent)?.label.toLowerCase() : "one thing"}.
-                    If {changing.length === 1 ? "something else changes" : "other things change"} too, the trial
-                    cannot show which one caused the result.
+              {planIsFair ? (
+                <WhyLine>
+                  every other variable is held, so the only thing that changes between trials is
+                  temperature, and any difference in your readings comes from that.
+                </WhyLine>
+              ) : (
+                <NotQuiteLine>
+                  <p>
+                    {changing.length === 1
+                      ? "One row is still changing."
+                      : `${changing.length} rows are still changing.`}{" "}
+                    Holding one is not enough: a fair test holds every one of them.
                   </p>
                   <button
                     type="button"
                     onClick={() => setPlan((p) => holdEverythingElse(p))}
-                    className="mt-2 inline-flex h-10 items-center rounded-xl bg-amber-600 px-4 text-[13px] font-semibold text-white transition hover:opacity-90"
+                    className="mt-2 inline-flex h-10 items-center rounded-xl bg-amber-600 px-3 text-[13px] font-semibold text-white transition hover:opacity-90"
                   >
                     Hold everything else the same
                   </button>
-                </div>
+                </NotQuiteLine>
               )}
             </Step>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {designStep > 0 && (
               <button type="button" className={quietButton} onClick={() => setDesignStep((s) => s - 1)}>
                 Back
               </button>
             )}
+            <ShowMeHowButton onClick={showMe.start} />
             {designStep < 2 ? (
               <button
                 type="button"
-                className={primaryButton}
-                disabled={designStep === 0 ? !plan.independent : !plan.dependent}
+                className={cx(primaryButton, "flex-1")}
+                disabled={
+                  designStep === 0
+                    ? plan.independent !== "temperature" || Boolean(tempsProblem)
+                    : plan.dependent !== "time"
+                }
                 onClick={() => setDesignStep((s) => s + 1)}
               >
                 Next
@@ -368,8 +599,8 @@ export default function ExperimentEnzyme() {
             ) : (
               <button
                 type="button"
-                className={primaryButton}
-                disabled={!planIsReady}
+                className={cx(primaryButton, "flex-1")}
+                disabled={!planIsFair}
                 onClick={() => setStage("bench")}
               >
                 Go to the trial
@@ -393,32 +624,39 @@ export default function ExperimentEnzyme() {
 
           <div className="rounded-2xl border border-border/60 bg-card p-4">
             <div className="flex items-end justify-between">
-              <label htmlFor="temp" className="text-sm font-semibold">
-                Water bath temperature
-              </label>
+              <span className="text-sm font-semibold">Water bath temperature</span>
               <span className="text-2xl font-semibold tabular-nums">{temp} °C</span>
             </div>
-            <input
-              id="temp"
-              type="range"
-              min={TEMPERATURES[0]}
-              max={TEMPERATURES[TEMPERATURES.length - 1]}
-              step={10}
-              value={temp}
-              onChange={(e) => {
-                setTemp(Number(e.target.value));
-                setRun(null);
-              }}
-              className="mt-3 h-9 w-full accent-primary"
-            />
-            <div className="flex justify-between text-[10px] text-muted-foreground">
-              {TEMPERATURES.map((t) => (
-                <span key={t} className={cx(t === temp && "font-semibold text-foreground")}>
-                  {t}
-                </span>
-              ))}
-            </div>
             <p className="mt-1 text-[11px] text-muted-foreground">
+              Your plan. Tap a temperature to set the bath to it.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {plannedTemps.map((t) => {
+                const picked = t === temp;
+                const done = trials.some((tr) => tr.tempC === t);
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={picked}
+                    onClick={() => {
+                      setTemp(t);
+                      setRun(null);
+                    }}
+                    className={cx(
+                      "h-11 min-w-[62px] rounded-xl border px-3 text-sm font-semibold tabular-nums transition",
+                      picked
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card text-foreground hover:border-primary/50",
+                      !picked && done && "border-emerald-400/70 text-emerald-800"
+                    )}
+                  >
+                    {t} °C
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[11px] text-muted-foreground">
               Only the temperature changes. Everything else in the bar above stays the same.
             </p>
           </div>
@@ -536,33 +774,15 @@ export default function ExperimentEnzyme() {
             )}
 
             {run?.stage === "unfair" && (
-              <div className="mt-3 rounded-xl border border-amber-400/70 bg-amber-50 p-3">
-                <p className="text-[13px] font-semibold text-amber-900">This result can&apos;t be recorded yet</p>
-                <p className="mt-1 text-[12px] leading-snug text-amber-900">{shortReason(run.problems, plan)}</p>
-                <button
-                  type="button"
-                  onClick={resetConstantsAndRetry}
-                  className="mt-2 inline-flex h-11 items-center rounded-xl bg-amber-600 px-4 text-[13px] font-semibold text-white transition hover:opacity-90"
-                >
-                  Reset the constants and retry
-                </button>
-              </div>
+              <NotRecordedPanel problems={run.problems} plan={plan} onFix={() => fixPlan(run.problems)} />
             )}
 
             {!planIsFair && (
-              <div className="mt-3 rounded-xl border border-amber-400/70 bg-amber-50 p-3">
-                <p className="text-[13px] font-semibold text-amber-900">This result can&apos;t be recorded yet</p>
-                <p className="mt-1 text-[12px] leading-snug text-amber-900">
-                  {shortReason(planProblems(plan), plan)}
-                </p>
-                <button
-                  type="button"
-                  onClick={resetConstantsAndRetry}
-                  className="mt-2 inline-flex h-11 items-center rounded-xl bg-amber-600 px-4 text-[13px] font-semibold text-white transition hover:opacity-90"
-                >
-                  Reset the constants and retry
-                </button>
-              </div>
+              <NotRecordedPanel
+                problems={planProblems(plan)}
+                plan={plan}
+                onFix={() => fixPlan(planProblems(plan))}
+              />
             )}
 
             {planIsFair && (!run || run.stage === "recorded") && (
