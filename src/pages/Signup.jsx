@@ -88,6 +88,7 @@ export default function Signup() {
     email: "",
     schoolYear: "",
     school: "",
+    isUnder18: "",
     phone: "",
     parentPhone: "",
     username: "",
@@ -138,6 +139,10 @@ export default function Signup() {
       setError("Enter a valid parent WhatsApp number with country code, e.g. +201001234567.");
       return;
     }
+    if (form.isUnder18 !== "yes" && form.isUnder18 !== "no") {
+      setError("Tell us if you are under 18. · قولنا لو عندك أقل من 18 سنة.");
+      return;
+    }
     if (form.password.length < 8) {
       setError("Your password needs at least 8 characters.");
       return;
@@ -164,6 +169,7 @@ export default function Signup() {
           parent_phone: normalizePhone(form.parentPhone),
           school: form.school.trim(),
           school_year: form.schoolYear,
+          is_under_18: form.isUnder18 === "yes",
           consent_version: "2026-11",
           consented_at: new Date().toISOString(),
         },
@@ -351,7 +357,31 @@ export default function Signup() {
           />
         </Field>
 
-        <Field label="Parent's WhatsApp number" id="parentPhone">
+        <Field
+          label="Are you under 18? · عندك أقل من 18 سنة؟"
+          id="isUnder18"
+          hint="If you are under 18, a parent or guardian has to agree before you use Pasty. · لو عندك أقل من 18 سنة، لازم ولي أمرك يكون موافق."
+        >
+          <select
+            id="isUnder18"
+            required
+            value={form.isUnder18}
+            onChange={set("isUnder18")}
+            className={inputClass}
+          >
+            <option value="" disabled>
+              Choose an answer · اختار إجابة
+            </option>
+            <option value="yes">Yes, I am under 18 · آه، عندي أقل من 18</option>
+            <option value="no">No, I am 18 or older · لأ، عندي 18 أو أكتر</option>
+          </select>
+        </Field>
+
+        <Field
+          label="Parent's WhatsApp number"
+          id="parentPhone"
+          hint="Your parent gets a weekly report on this number. · ولي أمرك بيوصله تقرير أسبوعي على الرقم ده"
+        >
           <input
             id="parentPhone"
             type="tel"
