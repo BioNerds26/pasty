@@ -1,5 +1,5 @@
 import { chapterLabel } from "./analytics";
-import { REPORT_REVIEW_NOTE } from "./copyClaims.js";
+import { AR_REVIEW_PHRASE, AR_REVIEW_VIDEO_NOTE, REPORT_REVIEW_NOTE } from "./copyClaims.js";
 import { MIN_CHAPTER_EVIDENCE } from "./nextStudy";
 import { boardLabel } from "./practice";
 
@@ -97,9 +97,9 @@ export function buildSupportTip({ weekCount = null } = {}) {
     key: "steady",
     paragraphs: [
       "خلي التركيز على الغلطات مش على الدرجة.",
-      "اقعدوا سوا وراجعوا الأسئلة اللي غلط فيها مع فيديوهات الشرح على Pasty. فهم الغلطة مرة واحدة أنفع من حل عشرة أسئلة تانية.",
+      AR_REVIEW_VIDEO_NOTE,
     ],
-    phrase: "تعالى نشوف الأسئلة اللي غلطت فيها ونفهمها سوا بالفيديو",
+    phrase: AR_REVIEW_PHRASE,
   };
 }
 

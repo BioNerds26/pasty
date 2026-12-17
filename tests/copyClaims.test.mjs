@@ -19,13 +19,16 @@ import * as CLAIMS from "../src/lib/copyClaims.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const BANNED = [/every question/i, /every one/i, /every missed/i, /all questions/i, /each question/i];
+// The Arabic copy was written separately from the English, so it gets its own list: "a video for any
+// question answered wrong" was on the public parent report, the page a parent opens from a link.
+const AR_BANNED = [/أي سؤال/, /كل سؤال/, /لكل سؤال/, /كل الاسئلة/, /كل الأسئلة/, /أي أسئلة/];
+const mentionsVideo = (s) => /video|فيديو/i.test(s);
 
-test("no exported string puts 'every' next to a video", () => {
+test("no exported string puts 'every' next to a video, in English or Arabic", () => {
   for (const [name, value] of Object.entries(CLAIMS)) {
-    if (typeof value !== "string" || !/video/i.test(value)) continue;
-    for (const banned of BANNED) {
-      assert.doesNotMatch(value, banned, `${name} claims too much: ${banned}`);
-    }
+    if (typeof value !== "string" || !mentionsVideo(value)) continue;
+    for (const banned of BANNED) assert.doesNotMatch(value, banned, `${name} claims too much: ${banned}`);
+    for (const banned of AR_BANNED) assert.doesNotMatch(value, banned, `${name} claims too much in Arabic: ${banned}`);
   }
 });
 
@@ -36,8 +39,30 @@ test("the copy still says videos exist, on selected questions", () => {
   assert.match(CLAIMS.WELCOME_VIDEO_TEXT, /mark scheme/i);
 });
 
+test("the public parent report uses the shared Arabic strings", () => {
+  const report = fs.readFileSync(path.join(ROOT, "src/pages/ParentPublicReport.jsx"), "utf8");
+  assert.match(report, /AR_VIDEO_PRO_ITEM/);
+  assert.match(report, /AR_PARENT_VIDEO_NOTE/);
+  assert.match(CLAIMS.AR_VIDEO_PRO_ITEM, /أسئلة مختارة/);
+});
+
 test("the mark scheme claim is scoped to written questions", () => {
   assert.match(CLAIMS.SCHEME_EVERY, /every written question/);
+});
+
+test("no string promises a mark scheme for a question that has none", () => {
+  // questions.mark_scheme is null on every MCQ row: the app marks those itself. A parent who reads
+  // "the mark scheme for the questions your child missed" after a week of multiple choice finds
+  // nothing, which is the same defect the video sentence had.
+  const EN = /mark schemes?/i;
+  const EN_OK = /written|where there is one|where one exists|where one has been recorded/i;
+  const AR = /مارك سكيم/;
+  const AR_OK = /المكتوبة|لما يكون|لو فيه/;
+  for (const [name, value] of Object.entries(CLAIMS)) {
+    if (typeof value !== "string") continue;
+    if (EN.test(value)) assert.match(value, EN_OK, `${name} must say which questions carry a mark scheme`);
+    if (AR.test(value)) assert.match(value, AR_OK, `${name} must say which questions carry a mark scheme (Arabic)`);
+  }
 });
 
 test("no line of the app promises a video on every question", () => {
@@ -56,8 +81,11 @@ test("no line of the app promises a video on every question", () => {
   for (const file of files) {
     const text = fs.readFileSync(file, "utf8");
     text.split("\n").forEach((line, i) => {
-      if (!/video/i.test(line)) return;
+      if (!mentionsVideo(line)) return;
       for (const banned of BANNED) {
+        if (banned.test(line)) offences.push(`${path.relative(ROOT, file)}:${i + 1} ${banned} :: ${line.trim().slice(0, 120)}`);
+      }
+      for (const banned of AR_BANNED) {
         if (banned.test(line)) offences.push(`${path.relative(ROOT, file)}:${i + 1} ${banned} :: ${line.trim().slice(0, 120)}`);
       }
     });
