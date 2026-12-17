@@ -16,3 +16,8 @@
 
 /
   Cache-Control: public, max-age=0, must-revalidate
+
+# The service worker script must be revalidated every time. It decides which build a browser runs,
+# so a cached copy delays every deploy by up to the cache lifetime.
+/sw.js
+  Cache-Control: no-cache
