@@ -66,64 +66,39 @@ export function scoreStatus(accuracy) {
   return { key: "ready", en: "Exam-ready", ar: "جاهز للامتحان" };
 }
 
-export const SUPPORT_TITLE = "كيف تدعم ابنك هذا الأسبوع؟";
+export const SUPPORT_TITLE = "كيف تدعم المذاكرة هذا الأسبوع؟";
 const LOW_WEEK = 10; // fewer questions than this in 7 days = low activity
 
 // The weekly parenting tip, in Egyptian Arabic, chosen from the student's numbers.
-// input: { streak, weekCount, accuracy, answered, board }. streak / weekCount may be null (an old snapshot without them).
+// input: { weekCount }, and nothing else. Only activity is used, because activity is the one number
+// the report actually has: admin_weekly_stats() returns no streak, and the accuracy already has its
+// own line on the page. A tip chosen on either would be describing a figure nobody checked.
+// The tip never names the student and never says anything about effort, diligence, commitment or
+// ability. None of those can be read off a count, and this is a page a parent keeps.
 // -> { key, paragraphs: string[], phrase }. Plain strings only (React escapes them).
-export function buildSupportTip({ streak = null, weekCount = null, accuracy = null, answered = 0, board = "" } = {}) {
-  const hasStreak = streak != null && streak >= 1;
+export function buildSupportTip({ weekCount = null } = {}) {
   const weekKnown = weekCount != null;
-  const goodCount = !weekKnown || weekCount >= LOW_WEEK;
-  const acc = accuracy == null ? null : Number(accuracy);
-  const boardName = /edexcel/i.test(String(board)) ? "Edexcel" : "Cambridge";
 
-  // 1) consistent and busy, but the score is still low: praise the effort, explain why the score starts low
-  if (hasStreak && goodCount && answered > 0 && acc != null && acc < 55) {
-    return {
-      key: "effort",
-      paragraphs: [
-        "ابنك ماشي بانتظام ومجهوده الأسبوع ده واضح، وده أهم من أي درجة دلوقتي.",
-        `في أول مرحلة من حل أسئلة ${boardName} Past Papers، الهدف مش الدرجة العالية، الهدف إنه يتعلم أسلوب الامتحان وإزاي الأسئلة بتتصاغ. الدرجة بتطلع بالتدريج مع التكرار.`,
-        "بدل ما تسأله عن الدرجة، اسأله عن سؤال واحد اتعلمه النهاردة.",
-      ],
-      phrase: "فخور بالتزامك ومجهودك الأسبوع ده، ومع مراجعة فيديوهات الشرح الدرجة هتزيد لوحدها",
-    };
-  }
-
-  // 2) consistent and strong: congratulate, keep the routine, add no pressure
-  if (hasStreak && acc != null && acc >= 75) {
-    return {
-      key: "strong",
-      paragraphs: [
-        "مبروك، ابنك ماشي بتقدم قوي ومنتظم. ده نتيجة التزامه اليومي.",
-        "الأفضل دلوقتي إنكم تحافظوا على الروتين اليومي زي ما هو، من غير ضغط زيادة ومن غير ما ترفعوا التوقعات فجأة.",
-      ],
-      phrase: "شغلك منتظم ونتيجتك حلوة، كمّل بنفس الإيقاع وإحنا واثقين فيك",
-    };
-  }
-
-  // 3) very little practice this week: no blame, no comparison, one tiny shared step
+  // 1) very little practice this week: no blame, no comparison, one tiny shared step
   if (weekKnown && weekCount < LOW_WEEK) {
     return {
       key: "gentle",
       paragraphs: [
         "الأسبوع ده المذاكرة كانت قليلة، وده طبيعي بيحصل مع أي طالب. الأفضل نتجنب اللوم أو المقارنة بحد تاني، لأنهم بيقللوا الحماس.",
-        "جرّب جلسة صغيرة مع ابنك: 10 دقايق بس، على موضوع واحد صغير، وانتوا الاتنين قاعدين سوا. البداية الصغيرة بترجّع العادة.",
+        "جرّبوا جلسة صغيرة سوا: 10 دقايق بس، على موضوع واحد صغير. البداية الصغيرة بترجّع العادة.",
       ],
       phrase: "تعالى نراجع سوا 10 دقايق في موضوع صغير، من غير أي ضغط",
     };
   }
 
-  // 4) default: acknowledge the effort, review the missed questions with the videos
+  // 2) default: review the missed questions with the videos
   return {
     key: "steady",
     paragraphs: [
-      "اعترف بمجهود ابنك ومواظبته، حتى لو الدرجة لسه بتتحسن.",
+      "خلي التركيز على الغلطات مش على الدرجة.",
       "اقعدوا سوا وراجعوا الأسئلة اللي غلط فيها مع فيديوهات الشرح على Pasty. فهم الغلطة مرة واحدة أنفع من حل عشرة أسئلة تانية.",
     ],
-    phrase: "شايف مجهودك، تعالى نشوف الأسئلة اللي غلطت فيها ونفهمها سوا بالفيديو",
+    phrase: "تعالى نشوف الأسئلة اللي غلطت فيها ونفهمها سوا بالفيديو",
   };
 }
 

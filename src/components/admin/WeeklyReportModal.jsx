@@ -77,7 +77,9 @@ export default function WeeklyReportModal({ student, report, period, sent, onClo
 
   const digits = normalizeWhatsApp(student.parent_phone);
   const fileName = reportFileName(student.full_name);
-  const text = buildWhatsAppText(student, report, period.label);
+  // Arabic: the parent is Egyptian and reads Arabic. Chapter names stay in English inside it,
+  // because that is how the student learns the subject. Do not translate them.
+  const text = buildWhatsAppText(student, report, period.label, "ar");
   const scale = width ? Math.min(1, width / A4_WIDTH) : 1;
   const shareOk = canSharePdf();
   const working = Boolean(busy);
@@ -178,7 +180,7 @@ export default function WeeklyReportModal({ student, report, period, sent, onClo
 
         {digits ? (
           <p className="text-xs text-muted-foreground">
-            WhatsApp opens a chat with the parent (+{digits}) and a short, effort-first summary already typed (streak, questions solved and a note about the weekly parent tip). Attach the downloaded PDF and press send.
+            WhatsApp opens a chat with the parent (+{digits}) and the weekly note already typed in Arabic: the week's numbers, the chapter to work on, and how to stop the messages. Attach the downloaded PDF and press send.
           </p>
         ) : (
           <p className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
