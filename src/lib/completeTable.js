@@ -57,7 +57,9 @@ export function normalizeCompleteTableOptions(rawOptions) {
         cells: Array.isArray(r?.cells)
           ? r.cells.map((cell, cIdx) => {
               const kind =
-                cell?.kind === "short" || cell?.kind === "choice"
+                cell?.kind === "short" ||
+                cell?.kind === "choice" ||
+                cell?.kind === "symbol"
                   ? cell.kind
                   : "given";
               const cellId = cell?.id ?? `r${rIdx}_c${cIdx}`;
@@ -221,7 +223,7 @@ export function isCellAnswerCorrect(cell, rawInput) {
   if (!input || !cell.accepted?.length) return false;
 
   // A choice cell or a cell the author marked strict takes an exact answer and nothing else.
-  if (cell.kind === "choice" || cell.strictExact) {
+  if (cell.kind === "choice" || cell.kind === "symbol" || cell.strictExact) {
     return cell.accepted.some((accRaw) => cleanText(accRaw) === input);
   }
 
