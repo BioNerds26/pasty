@@ -21,22 +21,37 @@ export function SimulatedChip({ className }) {
   );
 }
 
-// Requirement: the constants are visible the whole time, not only on the design screen.
-// The list is a parameter so a second experiment can show its own bench's constants; the enzyme
-// lab passes nothing and gets exactly what it had before.
-export function ConstantsBar({ constants = CONSTANTS }) {
+// Requirement: the constants are visible the whole time, not only on the design screen, and the lab
+// has to say which lab it is while the student is reading a result halfway down the page. So the
+// title and the constants are one pinned block: the bar cannot cover the title, because the title is
+// in it.
+//
+// One row on both labs. The enzyme bench has four constants and the photosynthesis bench has five,
+// and a wrapping row made the photosynthesis bar two lines tall, which ate the top of every screen
+// and pushed the title out of the picture. Five fit at 390; if a bench ever holds more than fits, the
+// row scrolls sideways rather than growing a second line over the bench.
+export function LabHeader({ title, constants = CONSTANTS }) {
   return (
-    <div className="sticky top-16 z-30 -mx-4 border-b border-border/60 bg-background px-4 py-2">
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-        <span className="mr-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="sticky top-16 z-30 -mx-4 border-b border-border/60 bg-background px-4 pb-1.5 pt-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Virtual lab · Paper 6 skill
+          </p>
+          <h1 className="truncate text-lg font-semibold leading-tight tracking-tight">{title}</h1>
+        </div>
+        <SimulatedChip className="shrink-0" />
+      </div>
+      <div className="mt-1.5 flex items-center gap-0.5 overflow-x-auto">
+        <span className="shrink-0 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
           Constant
         </span>
         {constants.map((c) => (
           <span
             key={c.id}
-            className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+            className="shrink-0 whitespace-nowrap rounded-full border border-border bg-muted px-1 py-0.5 text-[10px] font-medium text-foreground"
           >
-            {c.label} {c.value}
+            {[c.label, c.value].filter(Boolean).join(" ")}
           </span>
         ))}
       </div>
