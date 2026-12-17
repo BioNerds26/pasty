@@ -24,6 +24,7 @@ import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experime
 import { BubbleCounter, PhotoBench } from "../components/experiment/PhotoBench";
 import { ConstantsBar, SimulatedChip } from "../components/experiment/LabKit";
 import { useAuth } from "../lib/auth";
+import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
 import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -436,7 +437,7 @@ export function ExperimentClosed() {
 // so a student only gets this page once the teacher has moved it to everyone.
 export function ExperimentPhotosynthesisRoute() {
   const { profileLoading } = useAuth();
-  const feature = useFeature("photosynthesis_lab");
+  const feature = useFeature(PHOTOSYNTHESIS_LAB.key);
   if (profileLoading || feature.loading) return null;
   if (!feature.visible) return <ExperimentClosed />;
   return <ExperimentPhotosynthesis />;

@@ -19,6 +19,7 @@ import ResultsTable from "../components/experiment/ResultsTable";
 import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experiment/ShowMeHow";
 import { ConstantsBar, IodineTube, SimulatedChip, Stopwatch, Thermometer } from "../components/experiment/LabKit";
 import { useAuth } from "../lib/auth";
+import { ENZYME_LAB } from "../features/defs/enzymeLab";
 import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -533,7 +534,7 @@ export function ExperimentClosed() {
 // "On for you only", so a student only gets this page once the teacher has moved it to everyone.
 export function ExperimentEnzymeRoute() {
   const { profileLoading } = useAuth();
-  const feature = useFeature("enzyme_lab");
+  const feature = useFeature(ENZYME_LAB.key);
   if (profileLoading || feature.loading) return null;
   if (!feature.visible) return <ExperimentClosed />;
   return <ExperimentEnzyme />;

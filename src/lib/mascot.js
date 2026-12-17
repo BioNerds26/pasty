@@ -6,8 +6,11 @@
 // (src/lib/featureStates.js), so turning the owl on for students is a click in Admin -> Switches,
 // not a deploy.
 
-// The one place the flag key is written. A rename here is the only change needed.
-export const MASCOT_FEATURE = "header_mascot";
+import { HEADER_MASCOT } from "../features/defs/headerMascot.js";
+
+// The flag key comes from her declaration (src/features/defs/headerMascot.js), so the key is
+// written once for the page, the switch and the panel alike.
+export const MASCOT_FEATURE = HEADER_MASCOT.key;
 
 // She has a name, so nothing user-facing calls her "owl" or "mascot": the label, the tooltip and
 // the greeting all say Dodo.

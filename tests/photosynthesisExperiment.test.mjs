@@ -24,7 +24,9 @@ import {
   WHAT_YOU_DO,
   WHY_IT_IS_FAIR,
 } from "../src/lib/photosynthesis.js";
-import { FEATURE_DEFAULTS, FEATURE_STATE_WORDS } from "../src/lib/featureStates.js";
+import { ENZYME_LAB } from "../src/features/defs/enzymeLab.js";
+import { PHOTOSYNTHESIS_LAB } from "../src/features/defs/photosynthesisLab.js";
+import { FEATURE_STATE_WORDS } from "../src/lib/featureStates.js";
 
 const trial = (id, distanceCm, attempt, bubbles) => ({ id, distanceCm, attempt, bubbles });
 
@@ -131,10 +133,10 @@ test("the opening screen states the experiment rather than asking about it", () 
 });
 
 test("the photosynthesis lab is a flag of its own, starting at admins only", () => {
-  const flag = FEATURE_DEFAULTS.photosynthesis_lab;
-  assert.ok(flag, "the second lab is in the build's own list");
+  const flag = PHOTOSYNTHESIS_LAB;
+  assert.ok(flag && flag.__feature, "the second lab declares itself");
   assert.equal(flag.state, "admins", "nothing goes live to students before the teacher has seen it");
   assert.match(flag.name, /photosynthesis/i);
   assert.equal(FEATURE_STATE_WORDS[flag.state], "On for you only");
-  assert.equal(FEATURE_DEFAULTS.enzyme_lab.state, "admins", "the first lab is untouched");
+  assert.equal(ENZYME_LAB.state, "admins", "the first lab is untouched");
 });
