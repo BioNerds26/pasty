@@ -2,18 +2,20 @@
 //
 // The first live experiment: enzymes and temperature, Paper 6 style, one page, phone first.
 //
-// Rebuilt after the owner used the first version: the experiment teaches, it does not quiz. There
-// is one screen, the bench is on it, and two sentences say what is being changed, what is being
-// measured and why that is a fair test. He sets the water bath, runs the trial, watches the iodine
-// clear, and reads the stopwatch by tapping the time he sees rather than typing it. The table and
-// the graph fill themselves, the peak shows up in his own points, and the graph says what the peak
-// means at the moment it appears. One question closes it, and it is the real paper's.
+// The shape the owner asked for: the experiment teaches, it does not quiz. One screen, the bench on
+// it, two sentences saying what changes, what is measured and why that is a fair test. Tapping a
+// temperature runs that trial, so one trial is one tap. The read-the-instrument question is asked
+// once, on the first trial, because that skill is worth teaching once and not seven times. At 60 °C
+// the tube stays blue and the bench shows the active site changing shape, so denaturation is
+// something he watches. The table and the graph fill themselves, the graph says what the peak means
+// in his own numbers, and one question closes it: the real paper's.
 //
-// Every number on this page is simulated, and says so.
+// Every number on this page is simulated, and the page says so once.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import QuestionCard from "../components/QuestionCard";
+import DenatureScene from "../components/experiment/DenatureScene";
 import PointsGraph from "../components/experiment/PointsGraph";
 import ResultsTable from "../components/experiment/ResultsTable";
 import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experiment/ShowMeHow";
@@ -38,15 +40,13 @@ import {
   stopwatchDisplay,
   stopwatchHint,
   tableRows,
-  thermometerChoices,
-  thermometerHint,
 } from "../lib/experiments";
 
-const RUN_MS = 3200;
-const NO_CHANGE_MS = 4600;
+const RUN_MS = 2600;
+const NO_CHANGE_MS = 3200;
 
 const primaryButton =
-  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50";
+  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50";
 const quietButton =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-foreground transition hover:bg-muted";
 
@@ -70,96 +70,97 @@ export default function ExperimentEnzyme() {
   const peakLine = rows.length >= 3 ? optimumLine(optimum, trials) : "";
   const readyForQuestion = enoughForQuestion(trials);
 
+  const record = useCallback((bubblesOfRun) => {
+    trialId.current += 1;
+    setTrials((list) => [
+      ...list,
+      {
+        id: `t${trialId.current}`,
+        tempC: bubblesOfRun.tempC,
+        attempt: bubblesOfRun.attempt,
+        seconds: bubblesOfRun.seconds,
+        noChange: bubblesOfRun.noChange,
+      },
+    ]);
+  }, []);
+
+  // One tap on a temperature runs that trial. The read-the-instrument question comes once, on the
+  // very first reading; every trial after that records itself, because the skill has been taught.
+  const startRun = useCallback(
+    (atTemp) => {
+      const attempt = trials.filter((t) => t.tempC === atTemp).length + 1;
+      const reading = readingFor(atTemp, attempt);
+      const firstReading = trials.length === 0;
+      setTemp(atTemp);
+      setTapped(null);
+      setRun({
+        tempC: atTemp,
+        attempt,
+        seconds: reading.seconds,
+        noChange: reading.noChange,
+        stage: "running",
+        askReading: firstReading && !reading.noChange,
+      });
+    },
+    [trials]
+  );
+
   // The trial runs on screen in a few seconds; the reading is the time it really took.
   useEffect(() => {
     if (run?.stage !== "running") return undefined;
     const timer = setTimeout(() => {
-      setRun((r) => (r && r.stage === "running" ? { ...r, stage: "stopwatch" } : r));
+      setRun((r) => {
+        if (!r || r.stage !== "running") return r;
+        if (r.noChange) return { ...r, stage: "denatured" };
+        if (r.askReading) return { ...r, stage: "reading" };
+        // every later trial records itself
+        record(r);
+        return { ...r, stage: "recorded" };
+      });
     }, run?.noChange ? NO_CHANGE_MS : RUN_MS);
     return () => clearTimeout(timer);
-  }, [run?.stage, run?.noChange]);
+  }, [run?.stage, run?.noChange, record]);
 
-  const startRun = useCallback(
-    (atTemp = temp) => {
-      const attempt = trials.filter((t) => t.tempC === atTemp).length + 1;
-      const reading = readingFor(atTemp, attempt);
-      setTapped(null);
-      setRun({ tempC: atTemp, attempt, seconds: reading.seconds, noChange: reading.noChange, stage: "thermometer" });
-    },
-    [temp, trials]
-  );
-
-  // The thermometer is read by tapping too: the bath has to be at the temperature he set, and the
-  // reading is the check on it.
-  const tapThermometer = useCallback(
-    (value) => {
-      if (!run || run.stage !== "thermometer") return;
-      if (value !== run.tempC) {
-        setTapped({ value, hint: thermometerHint(run.tempC, value) });
-        return;
-      }
-      setTapped(null);
-      setRun({ ...run, stage: "running" });
-    },
-    [run]
-  );
-
-  // Reading the stopwatch is a tap. The right tap records the reading; a wrong tap says what the
-  // display reads and offers the right number.
   const tapTime = useCallback(
     (value) => {
-      if (!run || run.stage !== "stopwatch") return;
+      if (!run || run.stage !== "reading") return;
       if (value !== run.seconds) {
         setTapped({ value, hint: stopwatchHint(run.seconds, value) });
         return;
       }
-      trialId.current += 1;
-      setTrials((list) => [
-        ...list,
-        {
-          id: `t${trialId.current}`,
-          tempC: run.tempC,
-          attempt: run.attempt,
-          seconds: run.seconds,
-          noChange: run.noChange,
-        },
-      ]);
-      setRun(null);
+      record(run);
       setTapped(null);
+      setRun({ ...run, stage: "recorded" });
     },
-    [run]
+    [run, record]
   );
 
-  // "Show me how" is optional: it sets the bath, runs the trial and taps the time for him.
+  // "Show me how" is optional: it runs the first trial and reads the stopwatch for him.
   const runRef = useRef(run);
   runRef.current = run;
   const showMe = useShowMeHow([
     {
-      why: "Set the water bath to 40 °C: the amylase in the tube works fastest around body temperature.",
+      why: "Tap 40 °C. That is one tap: the trial starts, and the tube and the stopwatch do the rest.",
       run: () => {
         setStage("bench");
-        setTemp(40);
-        setRun(null);
+        startRun(40);
       },
     },
     {
-      why: "Run the trial and watch the iodine. The blue goes as the enzyme breaks the starch down.",
-      run: () => startRun(40),
-    },
-    {
-      why: "The stopwatch stopped at 41 seconds, so that is the number to tap. The table has it from there.",
+      why: "The stopwatch stopped at 41 seconds, so that is the number to tap. After this the readings record themselves.",
       run: () => {
         setTimeout(() => {
           const current = runRef.current;
-          if (current?.stage === "stopwatch") tapTime(current.seconds);
-        }, 2000);
+          if (current?.stage === "reading") tapTime(current.seconds);
+        }, 2600);
       },
     },
     {
-      why: "Now try 60 °C: the iodine never clears, because heat above the optimum denatures the enzyme.",
+      why: "Now tap 60 °C. The tube stays blue and the active site changes shape: the enzyme is denatured.",
       run: () => {
-        setTemp(60);
+        setStage("bench");
         setRun(null);
+        setTimeout(() => startRun(60), 300);
       },
     },
   ]);
@@ -186,10 +187,10 @@ export default function ExperimentEnzyme() {
   }, [stage, bank, bankError]);
 
   const running = run?.stage === "running";
-  const stopwatchUp = run?.stage === "stopwatch";
-  const tubeCleared = Boolean(run && !run.noChange && ["running", "stopwatch"].includes(run.stage));
-  const thermometerUp = run?.stage === "thermometer";
-  const options = stopwatchUp ? stopwatchChoices(run.seconds) : thermometerUp ? thermometerChoices(run.tempC) : [];
+  const reading = run?.stage === "reading";
+  const denatured = run?.stage === "denatured";
+  const tubeCleared = Boolean(run && !run.noChange && ["running", "reading", "recorded"].includes(run.stage));
+  const options = reading ? stopwatchChoices(run.seconds) : [];
 
   return (
     <div className="mx-auto w-full max-w-xl">
@@ -203,63 +204,52 @@ export default function ExperimentEnzyme() {
 
       <ConstantsBar constants={CONSTANTS} />
 
-      <header className="mt-4 flex items-start justify-between gap-3">
+      <header className="mt-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Virtual lab · Paper 6 skill
           </p>
-          <h1 className="mt-0.5 text-xl font-semibold tracking-tight">Enzyme and temperature</h1>
+          <h1 className="mt-0.5 text-lg font-semibold leading-tight tracking-tight">Enzyme and temperature</h1>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <SimulatedChip />
-        </div>
+        <SimulatedChip className="mt-1 shrink-0" />
       </header>
 
       {stage === "bench" && (
-        <div className="mt-4 space-y-4">
-          <div className="rounded-2xl border border-border/60 bg-card p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">The bench</h2>
-              <SimulatedChip />
-            </div>
-
-            <div className="mt-2 flex items-start gap-4">
+        <div className="mt-3 space-y-3">
+          <div className="rounded-2xl border border-border/60 bg-card p-3">
+            <div className="flex items-start gap-3">
               <IodineTube
                 runKey={`${run?.tempC ?? 0}:${run?.attempt ?? 0}`}
                 cleared={tubeCleared}
                 ms={run?.noChange ? NO_CHANGE_MS : RUN_MS}
               />
               <div className="min-w-0 flex-1">
-                <Thermometer valueC={run?.tempC ?? temp} />
+                <Thermometer valueC={run?.tempC ?? temp} height={150} />
               </div>
             </div>
 
-            {/* The whole design of the experiment, said rather than asked. */}
-            <p className="mt-2 text-[13px] leading-snug text-foreground">{WHAT_YOU_DO}</p>
-            <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{WHY_IT_IS_FAIR}</p>
+            <p className="mt-1.5 text-[12px] leading-snug text-foreground">{WHAT_YOU_DO}</p>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{WHY_IT_IS_FAIR}</p>
 
-            {!run && (
+            {(!run || run?.stage === "recorded") && (
               <>
-                <div className="mt-3 flex items-end justify-between">
-                  <span className="text-[12px] font-medium">Water bath</span>
-                  <span className="text-xl font-semibold tabular-nums">{temp} °C</span>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <p className="mt-2.5 text-[12px] font-medium">
+                  Tap a temperature to run that trial. The bath is at {temp} °C.
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {TEMPERATURES.map((t) => {
-                    const picked = t === temp;
                     const done = trials.some((tr) => tr.tempC === t);
                     return (
                       <button
                         key={t}
                         type="button"
-                        aria-pressed={picked}
-                        onClick={() => setTemp(t)}
+                        onClick={() => startRun(t)}
                         className={cx(
-                          "h-11 min-w-[62px] rounded-xl border px-3 text-sm font-semibold tabular-nums transition",
-                          picked
+                          "h-10 min-w-[58px] rounded-xl border px-2 text-sm font-semibold tabular-nums transition",
+                          t === temp
                             ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-card text-foreground hover:border-primary/50",
-                          !picked && done && "border-emerald-400/70 text-emerald-800"
+                            : "border-border bg-card text-foreground hover:border-primary/60",
+                          t !== temp && done && "border-emerald-400/70 text-emerald-800"
                         )}
                       >
                         {t} °C
@@ -267,127 +257,87 @@ export default function ExperimentEnzyme() {
                     );
                   })}
                 </div>
-                <button type="button" className={cx(primaryButton, "mt-3")} onClick={() => startRun()}>
-                  Run the trial at {temp} °C
-                </button>
               </>
             )}
 
-            {thermometerUp && (
-              <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
-                <p className="text-center text-[13px] font-medium">
-                  The bath has to be at {run.tempC} °C. What does the thermometer read?
-                </p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
+            {running && (
+              <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
+                {run.noChange
+                  ? "The iodine is staying blue. Watch the tube and the active site."
+                  : "The enzyme is breaking the starch down. Watch the colour go."}
+              </p>
+            )}
+
+            {reading && (
+              <div className="mt-2 rounded-xl border border-border bg-muted/40 p-2.5">
+                <Stopwatch seconds={run.seconds} size={190} />
+                <p className="mt-1 text-center text-[12px] font-medium">Which time did you read?</p>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                   {options.map((value) => (
                     <button
                       key={value}
                       type="button"
-                      onClick={() => tapThermometer(value)}
+                      onClick={() => tapTime(value)}
                       className={cx(
-                        "h-12 rounded-xl border text-base font-semibold tabular-nums transition",
+                        "h-11 rounded-xl border text-base font-semibold tabular-nums transition",
                         tapped?.value === value
                           ? "border-amber-500 bg-amber-50 text-amber-900"
                           : "border-border bg-card text-foreground hover:border-primary/60"
                       )}
                     >
-                      {value} °C
+                      {value}
                     </button>
                   ))}
                 </div>
                 {tapped && (
-                  <div className="mt-2 rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-2">
+                  <div className="mt-1.5 rounded-xl border border-amber-400/70 bg-amber-50 px-2.5 py-2">
                     <p className="text-[12px] leading-snug text-amber-900">{tapped.hint}</p>
                     <button
                       type="button"
-                      onClick={() => tapThermometer(run.tempC)}
-                      className="mt-2 inline-flex h-10 items-center rounded-xl bg-amber-600 px-3 text-[13px] font-semibold text-white transition hover:opacity-90"
+                      onClick={() => tapTime(run.seconds)}
+                      className="mt-1.5 inline-flex h-9 items-center rounded-lg bg-amber-600 px-3 text-[13px] font-semibold text-white"
                     >
-                      Tap {run.tempC} °C
+                      Tap {run.seconds}
                     </button>
                   </div>
                 )}
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  The stopwatch shows {stopwatchDisplay(run.seconds)}.
+                </p>
               </div>
             )}
 
-            {running && (
-              <p className="mt-3 text-[12px] leading-snug text-muted-foreground">
-                {run.noChange
-                  ? "The iodine is staying blue. Watch it, and the stopwatch."
-                  : "The enzyme is breaking the starch down. Watch the colour go, and the stopwatch."}
-              </p>
+            {denatured && (
+              <div className="mt-2 rounded-xl border border-rose-300/70 bg-rose-50 p-2.5">
+                <p className="text-[12px] font-semibold text-rose-900">
+                  No change at {run.tempC} °C, after {NO_CHANGE_SECONDS} seconds
+                </p>
+                <div className="mt-1">
+                  <DenatureScene denatured />
+                </div>
+                <p className="text-[11px] leading-snug text-rose-900">
+                  Heat above the optimum changed the shape of the active site, so the starch no longer
+                  fits it and is never broken down. The iodine stays blue however long you wait.
+                </p>
+                <button
+                  type="button"
+                  className={cx(primaryButton, "mt-2")}
+                  onClick={() => {
+                    record(run);
+                    setRun({ ...run, stage: "recorded" });
+                  }}
+                >
+                  Record it and carry on
+                </button>
+              </div>
             )}
 
-            {stopwatchUp && (
-              <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
-                {run.noChange ? (
-                  <div>
-                    <p className="text-center text-2xl font-semibold">no change</p>
-                    <p className="mt-1 text-center text-[12px] leading-snug text-muted-foreground">
-                      The iodine stayed blue for {NO_CHANGE_SECONDS} seconds. At {run.tempC} °C the enzyme
-                      has stopped working.
-                    </p>
-                    <button
-                      type="button"
-                      className={cx(primaryButton, "mt-2")}
-                      onClick={() => {
-                        trialId.current += 1;
-                        setTrials((list) => [
-                          ...list,
-                          {
-                            id: `t${trialId.current}`,
-                            tempC: run.tempC,
-                            attempt: run.attempt,
-                            seconds: null,
-                            noChange: true,
-                          },
-                        ]);
-                        setRun(null);
-                      }}
-                    >
-                      Record it as no change
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <Stopwatch seconds={run.seconds} />
-                    <p className="mt-1 text-center text-[13px] font-medium">
-                      The stopwatch stopped. Which time did you read?
-                    </p>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      {options.map((value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          onClick={() => tapTime(value)}
-                          className={cx(
-                            "h-12 rounded-xl border text-base font-semibold tabular-nums transition",
-                            tapped?.value === value
-                              ? "border-amber-500 bg-amber-50 text-amber-900"
-                              : "border-border bg-card text-foreground hover:border-primary/60"
-                          )}
-                        >
-                          {value}
-                        </button>
-                      ))}
-                    </div>
-                    {tapped && (
-                      <div className="mt-2 rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-2">
-                        <p className="text-[12px] leading-snug text-amber-900">{tapped.hint}</p>
-                        <button
-                          type="button"
-                          onClick={() => tapTime(run.seconds)}
-                          className="mt-2 inline-flex h-10 items-center rounded-xl bg-amber-600 px-3 text-[13px] font-semibold text-white transition hover:opacity-90"
-                        >
-                          Tap {run.seconds}
-                        </button>
-                      </div>
-                    )}
-                    <p className="mt-2 text-[11px] text-muted-foreground">
-                      Simulated reading. The stopwatch shows {stopwatchDisplay(run.seconds)}.
-                    </p>
-                  </>
-                )}
+            {run?.stage === "recorded" && (
+              <div className="mt-2">
+                <p className="text-[12px] font-medium text-emerald-700">
+                  Recorded{run.noChange ? ": no change" : `: ${run.seconds} s`}. The table and the graph
+                  have it.
+                </p>
               </div>
             )}
           </div>
@@ -398,21 +348,10 @@ export default function ExperimentEnzyme() {
           </div>
 
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Your results</h2>
-              <SimulatedChip />
-            </div>
+            <h2 className="mb-1.5 text-sm font-semibold">Your results</h2>
             <ResultsTable
               rows={rows}
-              pending={
-                thermometerUp
-                  ? { tempC: run.tempC, text: "setting the bath…" }
-                  : running
-                    ? { tempC: run.tempC, text: "running…" }
-                  : stopwatchUp
-                    ? { tempC: run.tempC, text: "waiting for your reading" }
-                    : null
-              }
+              pending={running ? { tempC: run.tempC, text: "running…" } : null}
               excludeId={null}
               onExclude={noop}
               onRestore={noop}
@@ -420,7 +359,7 @@ export default function ExperimentEnzyme() {
           </div>
 
           <div>
-            <h2 className="mb-2 text-sm font-semibold">Your graph</h2>
+            <h2 className="mb-1.5 text-sm font-semibold">Your graph</h2>
             <div className="rounded-xl border border-border bg-card p-2">
               <PointsGraph rows={rows} />
             </div>
@@ -439,16 +378,11 @@ export default function ExperimentEnzyme() {
           >
             One question from the paper
           </button>
-          {!readyForQuestion && (
-            <p className="-mt-2 text-center text-[11px] text-muted-foreground">
-              Run {Math.max(0, 3 - trials.length)} more trial{3 - trials.length === 1 ? "" : "s"} and it opens.
-            </p>
-          )}
         </div>
       )}
 
       {stage === "question" && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-3 space-y-3">
           <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
             <p className="text-[12px] leading-snug">
               The same skill in Cambridge&apos;s words. This is a real Paper 6 question from the bank,{" "}
@@ -480,8 +414,8 @@ export default function ExperimentEnzyme() {
           {bankResult && (
             <div className="rounded-2xl border border-border/60 bg-card p-4">
               <p className="text-[13px] leading-snug text-muted-foreground">
-                Your own graph said the same thing: one temperature gave the shortest time, and above
-                it the enzyme stopped working altogether.
+                Your own graph said the same thing: one temperature gave the shortest time, and above it
+                the enzyme stopped working altogether.
               </p>
               <p className="mt-2 text-[11px] text-muted-foreground">
                 Every reading in this experiment was simulated, not measured in a lab.

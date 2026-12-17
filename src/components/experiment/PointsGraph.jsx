@@ -26,7 +26,13 @@ export default function PointsGraph({ rows }) {
     x: xOf(row.tempC),
   }));
 
-  const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  // The line joins the readings that have a number. A "no change" marker is detached from it: the
+  // picture must not say "120 seconds" while the caption says the opposite.
+  const line = points
+    .filter((p) => p.mean !== null)
+    .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+    .join(" ");
+  const hasLine = points.filter((p) => p.mean !== null).length > 1;
   const caption =
     "Each point is a reading you recorded" +
     (points.some((p) => p.mean === null)
@@ -81,7 +87,7 @@ export default function PointsGraph({ rows }) {
           time / s
         </text>
 
-        {points.length > 1 && <path d={line} fill="none" stroke="#2563eb" strokeWidth="2" />}
+        {hasLine && <path d={line} fill="none" stroke="#2563eb" strokeWidth="2" />}
 
         {points.map((p) =>
           p.mean === null ? (
