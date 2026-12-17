@@ -1,3 +1,6 @@
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
 # Parent report pages (/p/<token>) must stay private: never indexed, never leak the link in the Referer header, never cached.
 /p/*
   X-Robots-Tag: noindex, nofollow
@@ -16,8 +19,3 @@
 
 /
   Cache-Control: public, max-age=0, must-revalidate
-
-# The service worker script must be revalidated every time. It decides which build a browser runs,
-# so a cached copy delays every deploy by up to the cache lifetime.
-/sw.js
-  Cache-Control: no-cache
