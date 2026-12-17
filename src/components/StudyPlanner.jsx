@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarCheck2, CalendarClock, ChevronDown, ChevronRight, ChevronUp, Clock, GraduationCap, Plus, Settings2, Sparkles, Trash2 } from "lucide-react";
+import { CalendarCheck2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, Clock, GraduationCap, Plus, Settings2, Sparkles, Trash2 } from "lucide-react";
 
 import Card from "./Card";
 import Modal from "./Modal";
@@ -40,6 +40,13 @@ const DEFAULT_SCHOOL = [0, 1, 2, 3, 4];
 
 // The next two Cambridge/Edexcel sessions, worked out from today. The presets used to be hardcoded
 // to 2027, which is right only until the calendar moves past it.
+// A <select> clips its option text without an ellipsis, so a long chapter name reads as broken
+// text rather than as a shortened label. Trim it ourselves, keeping the chapter number.
+function optionLabel(u, max = 34) {
+  const label = String(u?.label ?? "");
+  return label.length <= max ? label : `${label.slice(0, max - 1).trimEnd()}…`;
+}
+
 function nextSessions(now = new Date()) {
   const y = now.getFullYear();
   const pick = (month, day) => {
@@ -143,7 +150,7 @@ function SetupModal({ open, onClose, units, settings, onSave, saving }) {
               >
                 {units.map((u) => (
                   <option key={u.n} value={u.n}>
-                    {u.label}
+                    {optionLabel(u)}
                   </option>
                 ))}
               </select>
@@ -318,14 +325,14 @@ function QuickOnboardingCard({ units, onQuickStart, saving }) {
           >
             {units.map((u) => (
               <option key={u.n} value={u.n}>
-                {u.label}
+                {optionLabel(u)}
               </option>
             ))}
           </select>
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-2.5">
         <button
           type="button"
           onClick={() => onQuickStart(examDate || null, currentUnit)}
@@ -334,16 +341,29 @@ function QuickOnboardingCard({ units, onQuickStart, saving }) {
         >
           {saving ? "Creating plan…" : "Create my study plan"}
         </button>
-        {sessions.map((s) => (
-          <button
-            key={s.iso}
-            type="button"
-            onClick={() => setExamDate(s.iso)}
-            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            {s.label}
-          </button>
-        ))}
+        {/* Two dated choices, shaped like buttons so nobody has to guess they can be pressed */}
+        <div className="space-y-1.5">
+          <span className="block text-xs text-muted-foreground">Or use a session date</span>
+          <div className="flex flex-wrap gap-2">
+          {sessions.map((s) => (
+            <button
+              key={s.iso}
+              type="button"
+              onClick={() => setExamDate(s.iso)}
+              aria-pressed={examDate === s.iso}
+              className={cx(
+                "inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-xs font-medium transition",
+                examDate === s.iso
+                  ? "border-primary bg-primary/15 font-semibold text-primary ring-1 ring-primary/30"
+                  : "border-border/60 bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+            >
+              {examDate === s.iso && <Check className="size-3.5" aria-hidden="true" />}
+              {s.label}
+            </button>
+          ))}
+          </div>
+        </div>
       </div>
     </Card>
   );
@@ -423,7 +443,7 @@ function WeeklyQuizCard({ units, settings, onSave, saving }) {
             >
               {units.map((u) => (
                 <option key={u.topicId} value={u.topicId}>
-                  {u.label}
+                  {optionLabel(u)}
                 </option>
               ))}
             </select>
