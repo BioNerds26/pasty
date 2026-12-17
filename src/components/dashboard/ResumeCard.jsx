@@ -52,8 +52,7 @@ export default function ResumeCard({ solved }) {
             </p>
             {typed > 0 && (
               <p className="mt-1 text-sm text-muted-foreground">
-                {typed === 1 ? "One answer you typed is" : `${typed} answers you typed are`} still there,
-                unsent.
+                {typed === 1 ? "One unfinished answer is" : `${typed} unfinished answers are`} kept.
               </p>
             )}
             <div

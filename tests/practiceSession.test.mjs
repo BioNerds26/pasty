@@ -10,6 +10,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  draftHasContent,
   fromSessionRow,
   isResumable,
   newerOf,
@@ -64,6 +65,22 @@ test("a row the server returns for a damaged or empty session is not offered", (
   assert.equal(fromSessionRow(null), null);
   assert.equal(fromSessionRow({ question_ids: null }), null);
   assert.equal(isResumable(fromSessionRow({ question_ids: [] }), "cambridge"), false);
+});
+
+test("a question opened but not answered is not counted as an unfinished answer", () => {
+  assert.equal(draftHasContent({ revealed: true }), false);
+  assert.equal(draftHasContent({ revealed: true, selfMarks: 2 }), false);
+  assert.equal(draftHasContent({ text: "   " }), false);
+  assert.equal(draftHasContent({ text: "denatures" }), true);
+  assert.equal(draftHasContent({ selected: "B" }), true);
+  assert.equal(draftHasContent({ tickTableSelected: { r1: true } }), true);
+  assert.equal(draftHasContent(undefined), false);
+
+  const session = normaliseSession({
+    ...leftMidway,
+    drafts: { q1: { text: "done" }, q2: { revealed: true }, q3: { text: "denatures" } },
+  });
+  assert.equal(unsubmittedCount(session), 1); // q2 was only opened
 });
 
 test("a session belongs to one exam board", () => {
