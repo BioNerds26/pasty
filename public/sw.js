@@ -1,16 +1,21 @@
-/* Pasty service worker: a faster start, and always-fresh data.
+/* Pasty service worker: a faster start, and never a stale app.
 
-   - Build files (/assets/*: JS, CSS, fonts and images made by the build) are saved on the phone and
-     reused straight away. Their names change whenever their content changes, so this is safe.
-   - The page itself (index.html) is fetched from the network first, so a new version of the site shows up
-     immediately. The saved copy is only used when there is no internet.
+   - The page itself (index.html) is always fetched from the network, with the browser's own HTTP
+     cache bypassed, and the saved copy is used only when the network really fails. A deploy
+     therefore reaches a returning browser on its next page load, with nothing to clear.
+   - Build files (/assets/*: JS, CSS, fonts and images made by the build) are saved and reused.
+     Their names change whenever their content changes, and the whole cache is thrown away on
+     every deploy, so a saved file can never be an old version of a file the page asks for.
    - Everything else is left alone, and that includes ALL Supabase requests (*.supabase.co):
      login, questions and answers always go straight to the network and are never saved here.
 
-   To make every phone drop its saved files after a big change, change VERSION below. */
+   VERSION is written by the build (see vite.config.js), not by hand: it is a hash of the files
+   in that build, so the cache name changes on every deploy and old caches are deleted on
+   activate. Do not replace it with a constant: that is what made a deployed fix invisible to a
+   browser that had already loaded the site. */
 
-const VERSION = "pasty-v2";
-const CACHE = `${VERSION}-static`;
+const VERSION = "__BUILD_VERSION__";
+const CACHE = `pasty-${VERSION}-static`;
 const SHELL_KEY = "/index.html"; // the key the saved copy of the page is stored under
 
 self.addEventListener("install", (event) => {
@@ -37,10 +42,13 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Page loads: network first; the saved page when the internet is down.
+// Page loads: the network, always, bypassing the browser's HTTP cache. The saved page is a
+// fallback for a real network failure and nothing else. `cache: "reload"` is the important part:
+// without it a navigation can be answered from the HTTP cache and the browser boots the shell it
+// already had, which is exactly how a deployed fix stayed invisible.
 async function handleNavigation(request) {
   try {
-    const response = await fetch(request);
+    const response = await fetch(request, { cache: "reload" });
     if (response.ok && !response.redirected) {
       const copy = response.clone();
       caches.open(CACHE).then((cache) => cache.put(SHELL_KEY, copy)).catch(() => {});
@@ -52,7 +60,8 @@ async function handleNavigation(request) {
   }
 }
 
-// Build files: the saved copy first; download and save it the first time only.
+// Build files: the saved copy first. Safe because their names carry a content hash and because the
+// cache is per-build, so a name can only ever map to one version of the file.
 async function handleAsset(request) {
   const saved = await caches.match(request);
   if (saved) return saved;
