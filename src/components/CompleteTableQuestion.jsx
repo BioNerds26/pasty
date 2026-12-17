@@ -13,6 +13,8 @@ export default function CompleteTableQuestion({
   answers = {},
   onChangeAnswers,
   submitted = false,
+  checking = false,
+  secondOpinionAccepted = null,
   exam = false,
   onSubmit,
   saving = false,
@@ -23,11 +25,14 @@ export default function CompleteTableQuestion({
   );
 
   const [activeChoiceCellId, setActiveChoiceCellId] = useState(null);
-  const locked = submitted;
+  const locked = submitted || checking;
 
   const result = useMemo(
-    () => (submitted ? gradeCompleteTable(question, answers) : null),
-    [submitted, question, answers]
+    () =>
+      submitted
+        ? gradeCompleteTable(question, answers, { secondOpinionAccepted })
+        : null,
+    [submitted, question, answers, secondOpinionAccepted]
   );
 
   function setCellValue(cellId, value) {
@@ -244,7 +249,17 @@ export default function CompleteTableQuestion({
         })}
       </div>
 
-      {!exam && !submitted && (
+      {!exam && checking && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-border bg-muted/50 p-4 text-sm text-foreground"
+        >
+          <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          Checking your answers…
+        </div>
+      )}
+
+      {!exam && !submitted && !checking && (
         <div className="flex justify-end">
           <button
             type="button"

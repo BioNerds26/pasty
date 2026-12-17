@@ -18,6 +18,7 @@ import ComparisonPairsQuestion from "./ComparisonPairsQuestion";
 import DistinctAnswersQuestion from "./DistinctAnswersQuestion";
 import NumericAnswerQuestion from "./NumericAnswerQuestion";
 import { gradeCompleteTable, normalizeCompleteTableOptions } from "../lib/completeTable";
+import { checkRejectedCells } from "../lib/secondOpinion";
 import LabelDiagramQuestion from "./LabelDiagramQuestion";
 import { gradeLabelDiagram } from "../lib/labelDiagram";
 import { gradeComparison } from "../lib/comparisonPairs";
@@ -141,6 +142,10 @@ export default function QuestionCard({
   const matchingSubmitted = review || Boolean(draft.matchingSubmitted);
   const completeTableAnswers = draft.completeTableAnswers ?? {};
   const completeTableSubmitted = review || Boolean(draft.completeTableSubmitted);
+  // One wait for the whole table: every rejected free-text cell is asked at the same time, and the
+  // table is not shown as marked until they answer or the four-second budget runs out.
+  const [tableChecking, setTableChecking] = useState(false);
+  const [tableSecondOpinion, setTableSecondOpinion] = useState(null);
   const labelAnswers = draft.labelAnswers ?? {};
   const labelSubmitted = review || Boolean(draft.labelSubmitted);
   const distinctAnswers = draft.distinctAnswers ?? {};
@@ -330,8 +335,25 @@ export default function QuestionCard({
   }
 
   async function submitCompleteTable(finalAnswers) {
-    if (exam || review || completeTableSubmitted) return;
-    const graded = gradeCompleteTable(question, finalAnswers);
+    if (exam || review || completeTableSubmitted || tableChecking) return;
+    setTableSecondOpinion(null);
+    let graded = gradeCompleteTable(question, finalAnswers);
+
+    // A rejected free-text cell may still be right in the student's own words. Ask about all of
+    // them at once, behind one wait. Guests have no session, so they keep the matcher's verdict.
+    if (!guest && !review && graded.secondOpinion.length) {
+      setTableChecking(true);
+      const accepted = await checkRejectedCells({
+        questionId: question.id,
+        cells: graded.secondOpinion,
+      });
+      setTableChecking(false);
+      if (accepted.size) {
+        setTableSecondOpinion(accepted);
+        graded = gradeCompleteTable(question, finalAnswers, { secondOpinionAccepted: accepted });
+      }
+    }
+
     onDraft({ completeTableAnswers: finalAnswers, completeTableSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
     onAnswered(question.id, resultStatus, graded, { marks: graded.score, max: graded.maxMarks });
@@ -698,6 +720,8 @@ export default function QuestionCard({
               answers={completeTableAnswers}
               onChangeAnswers={(nextAns) => onDraft({ completeTableAnswers: nextAns })}
               submitted={completeTableSubmitted}
+              checking={tableChecking}
+              secondOpinionAccepted={tableSecondOpinion}
               exam={exam}
               onSubmit={submitCompleteTable}
               saving={saving}
