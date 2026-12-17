@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Flag as FinishIcon,
   Lock,
+  LogOut,
   Timer,
 } from "lucide-react";
 
@@ -15,7 +16,7 @@ import QuestionGroupContainer from "../components/QuestionGroupContainer";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import QuestionCard from "../components/QuestionCard";
 import UpgradeModal from "../components/UpgradeModal";
-import { clearActiveSession, readActiveSession, saveActiveSession } from "../lib/activeSession";
+import { clearSession, loadSession, saveSession } from "../lib/practiceSessionStore";
 import { latestMissedIds } from "../lib/analytics";
 import {
   gradeComparison,
@@ -117,6 +118,8 @@ export default function PracticeSession() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [savingExit, setSavingExit] = useState(false);
+  const navigate = useNavigate();
   const [usedSeconds, setUsedSeconds] = useState(0);
   const [examElapsed, setExamElapsed] = useState(0);
   const [examError, setExamError] = useState("");
@@ -156,7 +159,7 @@ export default function PracticeSession() {
 
     async function load() {
       if (resume) {
-        const saved = readActiveSession(user?.id, board);
+        const saved = await loadSession(user?.id, board);
         if (!saved) {
           setResumeMissing(true);
           return setQuestions([]);
@@ -171,7 +174,7 @@ export default function PracticeSession() {
         const byId = new Map(data.map((q) => [q.id, q]));
         const ordered = saved.questionIds.map((id) => byId.get(id)).filter(Boolean);
         if (ordered.length === 0) {
-          clearActiveSession(user?.id);
+          void clearSession(user?.id);
           setResumeMissing(true);
           return setQuestions([]);
         }
@@ -181,6 +184,11 @@ export default function PracticeSession() {
         setDrafts(only(saved.drafts));
         setIndex(Math.min(Math.max(saved.currentIndex, 0), ordered.length - 1));
         setResumeTitle(saved.sessionTitle);
+        // A timed paper picks the clock up where it stopped, not from zero.
+        if (saved.style === "exam" && saved.secondsUsed) {
+          setExamElapsed(saved.secondsUsed);
+          startRef.current = Date.now() - saved.secondsUsed * 1000;
+        }
         return setQuestions(ordered);
       }
 
@@ -502,16 +510,21 @@ export default function PracticeSession() {
           ? `${paperShort(paper)} · ${sessionLabel(sessionParam)} ${year}${variant ? ` · Variant ${variant}` : ""}`
           : topicTitle || "Classified practice";
 
-  useEffect(() => {
-    if (!userId || exam || !board || !questions?.length) return;
+  // ---- Keeping the session: this browser at once, the server a moment later ---------------------
+  //
+  // The session a student leaves is the one they can come back to, on this device or another. It is
+  // written when they answer, when they type, and when they walk out through Save & exit; a paper
+  // they are halfway through in exam mode is kept too, with the clock where they stopped it.
+
+  const sessionNow = useCallback(() => {
+    if (!userId || !board || !questions?.length) return null;
     const answered = Object.keys(results).length;
-    if (finished || answered >= questions.length) {
-      endedRef.current = true;
-      return clearActiveSession(userId);
-    }
-    if (endedRef.current || answered === 0) return;
+    if (finished || (exam && submitted)) return null; // nothing left to continue
+    if (answered >= questions.length) return null;
+    const typing = Object.keys(drafts).length > 0;
+    if (answered === 0 && !typing) return null; // nothing to keep yet
     const firstOpen = questions.findIndex((q) => !results[q.id]);
-    saveActiveSession(userId, {
+    return {
       sessionTitle: title,
       questionIds: questions.map((q) => q.id),
       currentIndex: vertical ? Math.max(0, firstOpen) : index,
@@ -520,9 +533,88 @@ export default function PracticeSession() {
       mode,
       style,
       board,
+      secondsUsed: exam ? examElapsed : null,
       updatedAt: Date.now(),
+    };
+  }, [
+    userId,
+    board,
+    questions,
+    results,
+    drafts,
+    finished,
+    index,
+    title,
+    mode,
+    style,
+    vertical,
+    exam,
+    examElapsed,
+    submitted,
+  ]);
+
+  const sessionRef = useRef(null);
+  const saveTimer = useRef(null);
+
+  useEffect(() => {
+    const session = sessionNow();
+    sessionRef.current = session;
+
+    if (!session) {
+      const done =
+        Boolean(questions?.length) &&
+        (finished || (exam && submitted) || Object.keys(results).length >= questions.length);
+      if (done) {
+        endedRef.current = true;
+        void clearSession(userId);
+      }
+      return;
+    }
+
+    // Typing is saved on a short delay so a keystroke is not a request; leaving flushes it at once.
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => void saveSession(userId, session), 1200);
+    return () => clearTimeout(saveTimer.current);
+  }, [sessionNow, userId, questions, results, finished]);
+
+  // A closed tab or a locked phone still keeps the session: the browser tells us on the way out.
+  useEffect(() => {
+    const flush = () => {
+      if (sessionRef.current && userId) void saveSession(userId, sessionRef.current);
+    };
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHidden);
+      flush();
+    };
+  }, [userId]);
+
+  // Leaving on purpose: save what is on screen now, wait for it, then go.
+  async function saveAndExit() {
+    const session = sessionNow();
+    if (!session || !userId) {
+      navigate("/dashboard", {
+        state: { notice: "Nothing to keep yet. Answer a question or type an answer and it will be here when you come back." },
+      });
+      return;
+    }
+    setSavingExit(true);
+    const where = await saveSession(userId, session);
+    setSavingExit(false);
+    navigate("/dashboard", {
+      state: {
+        notice:
+          where === "none"
+            ? "We could not keep this session. Stay on this page if you want to carry on."
+            : "Your place is saved. Open Continue where you left off to pick this session up, on this device or another.",
+      },
     });
-  }, [userId, exam, board, questions, results, drafts, index, finished, title, mode, style, vertical]);
+  }
 
   // تجميع الأسئلة المتتالية اللي ليها نفس group_id عشان تظهر جوه حاضنة واحدة في الوضع العمودي
   const verticalBlocks = useMemo(() => {
@@ -540,14 +632,31 @@ export default function PracticeSession() {
     return blocks;
   }, [questions]);
 
+  // The exit control only means something once there is a session on screen to come back to.
+  const canExit = Boolean(questions?.length) && !finished && !(exam && submitted);
+
   const header = (
     <div className="mb-6">
-      <Link
-        to="/practice"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" /> Back to practice
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          to="/practice"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" /> Back to practice
+        </Link>
+        {/* Leaving without losing the place: the same control sits here and in the exam bar. */}
+        {canExit && (
+          <button
+            type="button"
+            onClick={saveAndExit}
+            disabled={savingExit}
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border/60 px-3 text-sm font-medium transition hover:bg-muted disabled:opacity-60"
+          >
+            <LogOut className="size-4" />
+            {savingExit ? "Saving…" : "Save & exit"}
+          </button>
+        )}
+      </div>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
@@ -837,14 +946,26 @@ export default function PracticeSession() {
             <p className="hidden flex-1 text-center text-xs text-muted-foreground md:block">
               Answers, mark schemes and videos unlock after you submit.
             </p>
-            <button
-              type="button"
-              onClick={() => setConfirmOpen(true)}
-              disabled={submitting}
-              className={cx(navPrimary, "h-10 px-4 disabled:opacity-60")}
-            >
-              <ClipboardCheck className="size-4" /> Submit Paper
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={saveAndExit}
+                disabled={savingExit}
+                aria-label="Save and exit"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 px-3 text-sm font-medium transition hover:bg-muted disabled:opacity-60"
+              >
+                <LogOut className="size-4" />
+                <span className="hidden sm:inline">{savingExit ? "Saving…" : "Save & exit"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(true)}
+                disabled={submitting}
+                className={cx(navPrimary, "h-10 px-4 disabled:opacity-60")}
+              >
+                <ClipboardCheck className="size-4" /> Submit Paper
+              </button>
+            </div>
           </div>
           {duration && (
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
