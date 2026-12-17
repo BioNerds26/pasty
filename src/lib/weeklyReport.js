@@ -208,6 +208,14 @@ export function buildWhatsAppText(student, report, range) {
   // a parent must never read a two-month figure as this week's score.
   if (report.accuracy != null) lines.push(`🎯 Overall score this week: ${report.accuracy}%`);
   if (report.strongest) lines.push(`🌱 Strongest chapter this week: ${chapterName(report.strongest.topic)}`);
+  if (!report.weakest) {
+    // Say it rather than drop the line: a parent who had one last week should not just see it vanish.
+    lines.push(
+      report.enoughEvidence === false
+        ? "📌 Chapter to work on: not enough answers on any one chapter yet to say. A few more questions on the same chapter will make it clear."
+        : "📌 Chapter to work on: nothing urgent this week."
+    );
+  }
   if (report.weakest) {
     const w = report.weakest;
     const history = w.allTime != null ? ` He has answered ${w.allTime} questions on this chapter in total.` : "";
