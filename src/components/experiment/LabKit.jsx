@@ -22,14 +22,16 @@ export function SimulatedChip({ className }) {
 }
 
 // Requirement: the constants are visible the whole time, not only on the design screen.
-export function ConstantsBar() {
+// The list is a parameter so a second experiment can show its own bench's constants; the enzyme
+// lab passes nothing and gets exactly what it had before.
+export function ConstantsBar({ constants = CONSTANTS }) {
   return (
     <div className="sticky top-16 z-30 -mx-4 border-b border-border/60 bg-background/95 px-4 py-2 backdrop-blur">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
         <span className="mr-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
           Constant
         </span>
-        {CONSTANTS.map((c) => (
+        {constants.map((c) => (
           <span
             key={c.id}
             className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground"
