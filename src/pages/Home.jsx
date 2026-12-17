@@ -25,7 +25,7 @@ const PRO_ITEMS = [
 
 // Which hero composition to show. The owner is choosing between ten of them, so a word here switches the page,
 // and ?hero=<name> switches it without a rebuild while he looks.
-const DEFAULT_CONCEPT = "dodo";
+const DEFAULT_CONCEPT = "fan";
 
 // Concepts whose own idea changes the button's words. Everything else keeps the same one.
 const CTA_LABEL = { verdict: "Find yours" };
@@ -63,7 +63,9 @@ export default function Home() {
   // The orbit puts the button at the centre of the composition instead of beside it, so it moves into the art.
   const ctaInArt = concept === "orbit";
   // The grid of circles is 334 tall and only fits above the fold if the two quiet links follow it.
-  const linksAfterArt = concept === "dodo";
+  const linksAfterArt = concept === "fan" || concept === "dodo" || concept === "marking";
+  // The fan is wider than a side column, so this concept puts the cards under the words instead of beside them.
+  const stacked = linksAfterArt;
   const quietLinks = (
     <p className="mt-5 text-sm">
       <Link to="/signup" className={quietLink}>
@@ -92,9 +94,9 @@ export default function Home() {
   return (
     <div className="space-y-20 pb-8 sm:space-y-24">
       {/* ---------- Hero: the student, then one button ---------- */}
-      <section className="mx-auto pt-6 pb-2 sm:pt-10">
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_540px] lg:items-center lg:gap-10">
-        <div className="mx-auto max-w-xl sm:text-center lg:mx-0 lg:text-left">
+      <section className="mx-auto pt-3 pb-0 sm:pt-5">
+        <div className={stacked ? "" : "lg:grid lg:grid-cols-[minmax(0,1fr)_540px] lg:items-start lg:gap-10"}>
+        <div className={stacked ? "mx-auto max-w-xl sm:text-center" : "mx-auto max-w-xl sm:text-center lg:mx-0 lg:text-left"}>
         <div
           role="radiogroup"
           aria-label="Exam board"
@@ -119,22 +121,18 @@ export default function Home() {
           ))}
         </div>
 
-        <h1 className="mt-7 text-[2.1rem] font-bold leading-[1.1] tracking-tight sm:text-5xl">
+        <h1 className="mt-5 text-[2.1rem] font-bold leading-[1.1] tracking-tight sm:text-5xl">
           You&rsquo;re losing marks you don&rsquo;t know about.
         </h1>
-        <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-          Five past-paper questions, marked the way the exam marks them. You&rsquo;ll see which ones you got
-          wrong, what each cost, and what the mark scheme wanted.
-        </p>
 
         {loading ? (
-          <div className="mt-7 flex flex-col gap-3">
+          <div className="mt-6 flex flex-col gap-3">
             <Skeleton className="h-14 w-full" />
             <Skeleton className="mx-auto h-4 w-40" />
           </div>
         ) : (
           <>
-            {!ctaInArt && <div className="mt-7">{cta}</div>}
+            {!ctaInArt && <div className="mt-5">{cta}</div>}
             <p className="mt-3 text-sm text-muted-foreground">No account needed.</p>
           </>
         )}
@@ -144,10 +142,14 @@ export default function Home() {
         </div>
 
         {/* The product itself, in whichever composition the owner is looking at. */}
-        <div className={linksAfterArt ? "mt-2 lg:mt-0" : "mt-4 lg:mt-0"}>
+        <div className={stacked ? "mt-5" : linksAfterArt ? "mt-5 lg:mt-0" : "mt-4 lg:mt-0"}>
           <HeroArt concept={concept} cta={cta} />
         </div>
-        {linksAfterArt && <div className="mx-auto max-w-xl sm:text-center lg:mx-0 lg:text-left">{quietLinks}</div>}
+        {linksAfterArt && (
+          <div className={stacked ? "mx-auto max-w-xl text-center" : "mx-auto max-w-xl sm:text-center lg:mx-0 lg:text-left"}>
+            {quietLinks}
+          </div>
+        )}
         </div>
       </section>
 

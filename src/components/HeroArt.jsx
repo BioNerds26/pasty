@@ -7,7 +7,7 @@
 // Mobile first. The composition starts under the button and is allowed to run past the bottom of the viewport;
 // what must never move below the fold at 390 is the button itself.
 
-import HeroDodo from "./HeroDodo";
+import HeroCards from "./HeroCards";
 
 const SCREENS = {
   question: {
@@ -36,6 +36,8 @@ const SCREENS = {
 };
 
 export const HERO_CONCEPTS = [
+  "fan",
+  "marking",
   "dodo",
   "deck",
   "wall",
@@ -76,8 +78,9 @@ function FaceDown({ w, h, className = "", style }) {
 export default function HeroArt({ concept = "deck", cta = null }) {
   const shell = "relative mx-auto w-full max-w-[560px]";
 
-  // K. Dodo in the middle of four real question formats, the lab underneath.
-  if (concept === "dodo") return <HeroDodo />;
+  // K. Five cards: the marking screen in the middle, four question formats beside it, the lab underneath.
+  // "dodo" and "marking" are the two names this composition was tried under before the owner settled it.
+  if (concept === "fan" || concept === "dodo" || concept === "marking") return <HeroCards />;
 
   // A. the deck: a hand of cards, one face up.
   if (concept === "deck") {

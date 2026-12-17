@@ -74,7 +74,7 @@ export async function signInWithIdentifier(identifier, password) {
   return { error: "other" };
 }
 
-const AuthContext = createContext({
+export const AuthContext = createContext({
   session: null,
   user: null,
   profile: null, // { id, full_name, username, school, school_year, board, ... }
