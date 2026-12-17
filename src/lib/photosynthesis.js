@@ -176,10 +176,9 @@ export function photoPlateauLine(plateau) {
   return `Your rate stopped rising: ${rate} bubbles per minute at ${plateau.near.distanceCm} cm and again at ${plateau.far.distanceCm} cm. Close in, light is no longer what limits the plant; the carbon dioxide concentration or the temperature is.`;
 }
 
-// What the bench has to have shown before the paper's question is worth asking: three trials, at
-// two different distances.
-export const enoughForQuestion = (trials = []) =>
-  trials.length >= 3 && new Set(trials.map((t) => t.distanceCm)).size >= 2;
+// The paper's question needs one reading and no more: it is a question about the apparatus, not
+// about his numbers, and gating it behind a third trial only made him run a trial he did not want.
+export const enoughForQuestion = (trials = []) => trials.length >= 1;
 
 // The accepted answers this experiment writes itself, marked for the teacher's review. The bank
 // question's own accepted answers come from the question row and are not written here.

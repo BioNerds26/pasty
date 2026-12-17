@@ -121,10 +121,10 @@ test("when the curve turns the graph says what the peak means, in his numbers", 
   assert.equal(optimumLine(null, trials), "");
 });
 
-test("the paper's question opens once he has run three trials at two temperatures", () => {
-  assert.equal(enoughForQuestion([]), false);
-  assert.equal(enoughForQuestion([trial("a", 40, 1, 41), trial("b", 40, 2, 43)]), false);
-  assert.equal(enoughForQuestion([trial("a", 40, 1, 41), trial("b", 20, 1, 74), trial("c", 30, 1, 52)]), true);
+test("the paper's question opens after one reading, not after three", () => {
+  assert.equal(enoughForQuestion([]), false, "not before he has seen the bench work");
+  assert.equal(enoughForQuestion([trial("a", 40, 1, 41)]), true, "one reading is enough data for it");
+  assert.equal(enoughForQuestion([trial("a", 40, 1, 41), trial("b", 20, 1, 74)]), true);
 });
 
 test("the opening screen states the experiment rather than asking about it", () => {
