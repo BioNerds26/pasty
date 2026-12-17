@@ -2,6 +2,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A phone must never pan sideways. `overflow-x: clip` is only honoured from Safari 16, and where it
+   is ignored a single wide child turns the whole app into a canvas the student can drag sideways,
+   which is what happened on the practice screen. Hidden is honoured everywhere, so the document is
+   always exactly as wide as the viewport and anything wider is clipped inside its own container. */
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
 /* ---------- Light mode (default) ---------- */
 :root {
   --radius: 0.75rem;
