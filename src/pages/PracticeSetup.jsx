@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { inputClass } from "../components/AuthLayout";
+import Paper6Locked from "../components/Paper6Locked";
 import Paper6Types from "../components/Paper6Types";
 import TheLab from "../components/TheLab";
 import UpgradeModal from "../components/UpgradeModal";
@@ -258,27 +259,34 @@ function Classified({ board, isPro, onStart, onLocked }) {
       </div>
 
       {paper6 ? (
-        <div className="space-y-6">
-          {/* The lab opens the Paper 6 view: Paper 6 is the practical paper, so the bench belongs at
-              the top of it and nowhere else. A student who has not chosen Paper 6 never sees the
-              card, and it still draws itself only when a lab's own switch says this visitor may
-              open it, and draws nothing at all when neither can. */}
-          <TheLab />
-          <Paper6Types
-            board={board}
-            yearRange={yearRange}
-            onStart={(type) =>
-              onStart({
-                mode: "classified",
-                paper: PAPER_6,
-                types: type,
-                years: yearRange,
-                shuffle: 0,
-                limit: "all",
-              })
-            }
-          />
-        </div>
+        isPro ? (
+          <div className="space-y-6">
+            {/* The lab opens the Paper 6 view: Paper 6 is the practical paper, so the bench belongs at
+                the top of it and nowhere else. A student who has not chosen Paper 6 never sees the
+                card, and it still draws itself only when a lab's own switch says this visitor may
+                open it, and draws nothing at all when neither can. */}
+            <TheLab />
+            <Paper6Types
+              board={board}
+              yearRange={yearRange}
+              onStart={(type) =>
+                onStart({
+                  mode: "classified",
+                  paper: PAPER_6,
+                  types: type,
+                  years: yearRange,
+                  shuffle: 0,
+                  limit: "all",
+                })
+              }
+            />
+          </div>
+        ) : (
+          // A free student cannot read these rows, so twelve cards would be twelve counts about a
+          // slice. One panel instead: it says the skills are in testing and what the student will
+          // practise, and it promises nothing. No lab card inside it, and no way in.
+          <Paper6Locked />
+        )
       ) : failed ? (
         <p className="text-sm text-destructive">Couldn't load topics. Please refresh.</p>
       ) : topics === null ? (
