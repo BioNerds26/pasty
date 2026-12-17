@@ -24,12 +24,18 @@ export default function MobileBottomNav() {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const sync = () =>
+    const sync = () => {
+      // A page that is wider than the phone (or zoomed out to fit one) makes the visual viewport wider
+      // than the screen's own column. The bar must never be wider than that column, or its last tab
+      // sits off the edge and the student has to scroll sideways to reach it.
+      const column = document.documentElement.clientWidth || vv.width;
+      const width = Math.min(Math.round(vv.width), column);
       setViewport({
-        width: Math.round(vv.width),
-        left: Math.round(vv.offsetLeft),
+        width,
+        left: Math.min(Math.round(vv.offsetLeft), Math.max(0, column - width)),
         bottom: Math.round(window.innerHeight - vv.height - vv.offsetTop),
       });
+    };
     sync();
     vv.addEventListener("resize", sync);
     vv.addEventListener("scroll", sync);
@@ -61,7 +67,7 @@ export default function MobileBottomNav() {
       ref={navRef}
       style={viewport ? { width: `${viewport.width}px`, left: `${viewport.left}px`, right: "auto", bottom: `${viewport.bottom}px` } : undefined}
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 box-border max-w-full overflow-hidden border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden print:hidden"
     >
       <div className="grid h-16 grid-cols-4">
         {TABS.map(({ to, label, icon: Icon }) => (

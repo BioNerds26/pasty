@@ -884,7 +884,7 @@ export default function QuestionCard({
                           src={url}
                           alt="Mark scheme"
                           loading="lazy"
-                          className="max-h-96 rounded-lg border border-border bg-white object-contain"
+                          className="block h-auto max-h-96 max-w-full rounded-lg border border-border bg-white object-contain"
                         />
                       ))}
                     </div>
