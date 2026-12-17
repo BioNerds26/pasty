@@ -1,0 +1,33 @@
+// src/lib/labDoors.js
+//
+// The two virtual labs, as the student's door into them: what each one is called, the page it
+// opens, and the one line that says what the student does in it. Pure on purpose (no React, no
+// Supabase), so the list can be checked without a browser.
+//
+// A door is not permission. Each entry names the feature key that switches its lab, and the card
+// that draws these (src/components/TheLab.jsx) asks that switch first: a lab that is off, or
+// admin-only for a visitor who is not an admin, is not listed, and a card with nothing left in it
+// is not drawn at all.
+import { ENZYME_LAB } from "../features/defs/enzymeLab.js";
+import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab.js";
+import { EXPERIMENT } from "./experiments.js";
+import { PHOTO_EXPERIMENT } from "./photosynthesis.js";
+
+export const LAB_DOORS = [
+  {
+    key: ENZYME_LAB.key,
+    path: EXPERIMENT.path,
+    lab: EXPERIMENT.title,
+    blurb: "Set the water bath, time the iodine, and see why 60 °C stops it.",
+  },
+  {
+    key: PHOTOSYNTHESIS_LAB.key,
+    path: PHOTO_EXPERIMENT.path,
+    lab: PHOTO_EXPERIMENT.title,
+    blurb: "Move the lamp, count the bubbles, and find where the rate stops rising.",
+  },
+];
+
+export function doorByKey(key) {
+  return LAB_DOORS.find((door) => door.key === key) ?? null;
+}
