@@ -46,6 +46,7 @@ import {
 } from "../lib/practice";
 import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { MASCOT_BREAK_EVERY, MASCOT_BREAK_MINUTES, mascotSignal } from "../lib/mascot";
 import { gradeMatching, hasAnyLink } from "../lib/matching";
 import { gradeTickTable, hasAnyTick } from "../lib/tickTable";
 import { useYear9Scope } from "../lib/useCorePapers";
@@ -110,6 +111,22 @@ export default function PracticeSession() {
   const [drafts, setDrafts] = useState({});
   const draftsRef = useRef({});
   draftsRef.current = drafts;
+
+  // ---------- what Dodo sees of this session ----------
+  // Every answer the card records is also published to the header: a hop for a right one, a head
+  // tilt for a wrong or partly right one, and a dance on the fifth right answer in a row. The count
+  // is per session and resets on any answer that is not right.
+  const correctRun = useRef(0);
+  const handleAnswered = useCallback((id, result) => {
+    setResults((r) => ({ ...r, [id]: result }));
+    if (result === "correct") {
+      correctRun.current += 1;
+      mascotSignal("correct", { run: correctRun.current });
+    } else {
+      correctRun.current = 0;
+      mascotSignal("wrong", { result });
+    }
+  }, []);
   const patchDraft = useCallback(
     (id, patch) => setDrafts((d) => ({ ...d, [id]: { ...d[id], ...patch } })),
     []
@@ -337,6 +354,21 @@ export default function PracticeSession() {
     );
     return () => clearInterval(t);
   }, [examRunning]);
+
+  // A long session gets a yawn and an offer of a break. Timed exams are left alone: a break in the
+  // middle of a timed paper is not advice, it is lost marks.
+  useEffect(() => {
+    if (exam) return undefined;
+    const opened = Date.now();
+    let nextAt = MASCOT_BREAK_MINUTES * 60000;
+    const t = setInterval(() => {
+      const elapsed = Date.now() - opened;
+      if (elapsed < nextAt) return;
+      mascotSignal("break", { minutes: Math.round(elapsed / 60000) });
+      nextAt = elapsed + MASCOT_BREAK_EVERY * 60000;
+    }, 30000);
+    return () => clearInterval(t);
+  }, [exam]);
 
   useEffect(() => {
     if (!examRunning) return;
@@ -1065,7 +1097,7 @@ export default function PracticeSession() {
                         onDraft={(patch) => patchDraft(q.id, patch)}
                         bookmarked={bookmarks.has(q.id)}
                         onToggleBookmark={toggleBookmark}
-                        onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
+                        onAnswered={handleAnswered}
                         isLast={idx === questions.length - 1}
                         onWide={ignoreWide}
                         onNext={() => {
@@ -1093,7 +1125,7 @@ export default function PracticeSession() {
                         onDraft={(patch) => patchDraft(q.id, patch)}
                         bookmarked={bookmarks.has(q.id)}
                         onToggleBookmark={toggleBookmark}
-                        onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
+                        onAnswered={handleAnswered}
                         isLast={idx === questions.length - 1}
                         onWide={ignoreWide}
                         onNext={() => {
@@ -1119,7 +1151,7 @@ export default function PracticeSession() {
               onDraft={(patch) => patchDraft(question.id, patch)}
               bookmarked={bookmarks.has(question.id)}
               onToggleBookmark={toggleBookmark}
-              onAnswered={(id, result) => setResults((r) => ({ ...r, [id]: result }))}
+              onAnswered={handleAnswered}
               isLast={isLast}
               onWide={setWide}
               onNext={() => {
