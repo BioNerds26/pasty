@@ -160,7 +160,7 @@ export default function CompleteTableQuestion({
                             onChange={(e) => setCellValue(cell.id, e.target.value)}
                             placeholder={cell.placeholder}
                             autoComplete="off"
-                            className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60 disabled:cursor-default"
+                            className="w-full bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground/60 disabled:cursor-default sm:text-sm"
                           />
                           {submitted &&
                             (cellRes?.isCorrect ? (
