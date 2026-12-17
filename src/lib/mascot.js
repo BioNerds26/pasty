@@ -57,6 +57,14 @@ export function mascotRouteMode(pathname = "") {
   return "off";
 }
 
+// Everything that decides whether she is on the page, in one answer: the switch and the page list.
+// Pure, so a page that draws something around her (the dashboard's bubble tail points at her beak)
+// asks the same rule she obeys instead of keeping a second copy of it.
+export function mascotStateFor(visible = false, pathname = "") {
+  const mode = mascotRouteMode(pathname);
+  return { show: Boolean(visible) && mode !== "off", quiet: mode === "quiet", mode };
+}
+
 // ---------- the entry plays once per page load ----------
 // A route change unmounts and remounts the header, and the owl must not walk in again when a
 // student moves from the dashboard to practice. The guard is module state, so it survives every

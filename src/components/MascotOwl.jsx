@@ -16,23 +16,21 @@
 // she may do there: the quiet pages (react, never speak) and reduced motion (stand still).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import { useAuth } from "../lib/auth";
-import { useFeature } from "../lib/features";
 import { loadMascotFacts } from "../lib/mascotFacts";
 import {
   MASCOT_DANCE_RUN,
-  MASCOT_FEATURE,
   MASCOT_GREETING,
   MASCOT_NAME,
   mascotBreakText,
   mascotEntry,
   mascotLine,
   mascotPrefersReducedMotion,
-  mascotRouteMode,
   onMascotSignal,
 } from "../lib/mascot";
+import { useMascotState } from "../lib/useMascotState";
 import { cx } from "../lib/utils";
 
 // When the wave lands inside the entry timeline: after the walk (2.5s), the settle (0.2s), the
@@ -50,12 +48,8 @@ const CARD_MS = 9000;
 const CARD_BREAK_MS = 12000;
 
 export default function MascotOwl() {
-  const { pathname } = useLocation();
-  const { visible } = useFeature(MASCOT_FEATURE);
+  const { show, quiet } = useMascotState();
   const { board, answersVersion } = useAuth();
-  const mode = mascotRouteMode(pathname);
-  const show = visible && mode !== "off";
-  const quiet = mode === "quiet";
 
   const [entry, setEntry] = useState(false);
   const [greeting, setGreeting] = useState(false);
