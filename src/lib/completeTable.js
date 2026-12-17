@@ -570,6 +570,10 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
     ok: true,
     value: {
       columns: table.columns,
+      // A band table the row declares is kept exactly as it was written: the module that scores it
+      // (src/lib/scoreThresholds.js) reads it, and dropping it here would silently put a banded
+      // question back on proportional marks the moment an admin opened and saved the row.
+      ...(Array.isArray(raw.thresholds) && raw.thresholds.length ? { thresholds: raw.thresholds } : {}),
       rows: table.rows,
       ...(table.groups.length ? { groups: table.groups } : {}),
       ...(table.distinctCells.length ? { distinctCells: table.distinctCells } : {}),

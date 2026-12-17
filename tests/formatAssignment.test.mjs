@@ -445,6 +445,24 @@ test("complete_table: a saved table round-trips through the form's JSON box", ()
   assert.deepEqual(again.options, first.options);
 });
 
+test("complete_table: a band table the row declares survives the form", () => {
+  // Three published rows print a banded scheme; opening one in the admin form must not drop it.
+  const withBands = JSON.parse(COMPLETE_TABLE_JSON);
+  withBands.thresholds = [
+    { min: 2, marks: 2 },
+    { min: 1, marks: 1 },
+  ];
+  const built = structuredFormatOptions("complete_table", JSON.stringify(withBands), { maxMarks: 2 });
+  assert.equal(built.error, undefined);
+  assert.deepEqual(built.options.thresholds, withBands.thresholds);
+
+  const again = structuredFormatOptions("complete_table", JSON.stringify(built.options), { maxMarks: 2 });
+  assert.deepEqual(again.options.thresholds, withBands.thresholds, "and it survives a second round trip");
+
+  const plain = structuredFormatOptions("complete_table", COMPLETE_TABLE_JSON, { maxMarks: 2 });
+  assert.equal(plain.options.thresholds, undefined, "a table with no bands saves no bands key");
+});
+
 test("complete_table: the reader refuses a table a student could not answer", () => {
   const bad = (obj, maxMarks = 2) => structuredFormatOptions("complete_table", JSON.stringify(obj), { maxMarks }).error;
 
