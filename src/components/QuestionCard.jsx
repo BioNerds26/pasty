@@ -781,7 +781,7 @@ export default function QuestionCard({
                         ? "Type your answer here or solve on paper. You will grade yourself after you submit the paper..."
                         : "Type your answer here or solve on paper, then reveal the Mark Scheme to grade yourself..."
                   }
-                  className="w-full resize-none overflow-hidden rounded-xl border border-border/60 bg-background px-4 py-3 text-sm leading-relaxed outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25 read-only:opacity-80"
+                  className="w-full resize-none overflow-hidden rounded-xl border border-border/60 bg-background px-4 py-3 text-base leading-relaxed outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/25 read-only:opacity-80 sm:text-sm"
                 />
               </div>
 

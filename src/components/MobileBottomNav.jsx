@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpenCheck, CalendarCheck, CalendarClock, LayoutDashboard } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
@@ -15,6 +15,31 @@ const TABS = [
 export default function MobileBottomNav() {
   const { user } = useAuth();
   const navRef = useRef(null);
+  const [viewport, setViewport] = useState(null);
+
+  // The bar is pinned to the visual viewport, not the layout one. A student who pinches in keeps a
+  // 390px layout viewport but sees about 240px of it, and a bar sized to the layout viewport then
+  // runs off the right edge with the last tab unreachable. This keeps all four tabs on the glass at
+  // any zoom level, and costs nothing when the page is not zoomed.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () =>
+      setViewport({
+        width: Math.round(vv.width),
+        left: Math.round(vv.offsetLeft),
+        bottom: Math.round(window.innerHeight - vv.height - vv.offsetTop),
+      });
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+    };
+  }, [user]);
 
   // Its real height, including the phone's home indicator, so the page can reserve exactly that much
   // and the last option of a question stops above it instead of running underneath it.
@@ -34,6 +59,7 @@ export default function MobileBottomNav() {
   return (
     <nav
       ref={navRef}
+      style={viewport ? { width: `${viewport.width}px`, left: `${viewport.left}px`, right: "auto", bottom: `${viewport.bottom}px` } : undefined}
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden print:hidden"
     >
