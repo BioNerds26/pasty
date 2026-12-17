@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
 import { normalizeMatchingOptions } from "./matching";
 import { normalizeTickTableOptions } from "./tickTable";
 import { structuredFormatOptions } from "./formatPayload";
-import { STRUCTURED_WRITTEN_FORMATS } from "./writtenFormats";
+import { JSON_OPTION_FORMATS } from "./writtenFormats";
 
 export const BUCKET = "question-images";
 export const MAX_IMAGE_MB = 5;
@@ -114,7 +114,7 @@ export function formFromQuestion(q) {
     paper: q.paper,
     format: q.format,
     formatOptionsJson:
-      STRUCTURED_WRITTEN_FORMATS.includes(q.format) && q.options && typeof q.options === "object"
+      JSON_OPTION_FORMATS.includes(q.format) && q.options && typeof q.options === "object"
         ? JSON.stringify(q.options, null, 2)
         : "",
     topicId: q.topic_id == null ? "" : String(q.topic_id),
@@ -181,7 +181,7 @@ export function buildPayload(f) {
   const mcq = f.format === "mcq";
   const tickTable = f.format === "tick_table";
   const matching = f.format === "matching";
-  const structured = STRUCTURED_WRITTEN_FORMATS.includes(f.format);
+  const jsonOptions = JSON_OPTION_FORMATS.includes(f.format);
   const text = (v) => (v.trim() ? v.trim() : null);
 
   if (!f.topicId) return { error: "Choose a chapter." };
@@ -264,7 +264,7 @@ export function buildPayload(f) {
       right: rightEntries.map((x) => x.text),
       correct: cleanCorrect,
     };
-  } else if (structured) {
+  } else if (jsonOptions) {
     const built = structuredFormatOptions(f.format, f.formatOptionsJson, {
       maxMarks: Number(f.maxMarks) || 0,
     });
@@ -283,7 +283,7 @@ export function buildPayload(f) {
   }
   const hasVariants = configFor(f.board).hasVariants;
 
-  const isWritten = !mcq && !tickTable && !matching && !structured;
+  const isWritten = !mcq && !tickTable && !matching && !jsonOptions;
   const points = isWritten ? parsePoints(f.markScheme) : [];
   const scheme = isWritten ? markSchemePlan({ mark_scheme_points: points, max_marks: maxMarks }) : null;
   // AVP points are shown to the student but never earn a mark, so they do not count here.

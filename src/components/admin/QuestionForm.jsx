@@ -20,9 +20,9 @@ import {
   FORMAT_LABELS,
   formatOptionsForPaper,
   isMcqPaper,
+  JSON_OPTION_FORMATS,
   nextFormatForPaper,
   parseFormatOptions,
-  STRUCTURED_WRITTEN_FORMATS,
 } from "../../lib/writtenFormats";
 import { BOARDS, configFor, getYouTubeId } from "../../lib/practice";
 import { supabase } from "../../lib/supabase";
@@ -155,7 +155,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
   const mcq = form.format === "mcq";
   const tickTable = form.format === "tick_table";
   const matching = form.format === "matching";
-  const structured = STRUCTURED_WRITTEN_FORMATS.includes(form.format);
+  const structured = JSON_OPTION_FORMATS.includes(form.format);
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
   const formatOptionsError =

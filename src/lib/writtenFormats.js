@@ -8,6 +8,7 @@ export const FORMAT_LABELS = {
   written: "Written",
   tick_table: "Tick-box table (Auto-graded)",
   matching: "Line matching (Auto-graded)",
+  complete_table: "Complete table (Auto-graded)",
   distinct_answers: "Two or more distinct answers (Auto-graded)",
   numeric: "Number with a unit (Auto-graded)",
   comparison: "Paired comparison (Auto-graded)",
@@ -16,13 +17,17 @@ export const FORMAT_LABELS = {
 // Formats that replace the free-text box on a written paper.
 export const STRUCTURED_WRITTEN_FORMATS = ["distinct_answers", "numeric", "comparison"];
 
-// Everything an admin may pick for a written paper. tick_table and matching keep working;
-// complete_table is left out on purpose: buildPayload has no reader for its option shape yet,
-// so offering it would let an admin save a row with no table in it.
+// Formats whose settings the admin writes as one JSON object in the form, and that buildPayload
+// reads through structuredFormatOptions(). complete_table is here rather than in
+// STRUCTURED_WRITTEN_FORMATS because its own editor is the table itself, not a mark-scheme box.
+export const JSON_OPTION_FORMATS = [...STRUCTURED_WRITTEN_FORMATS, "complete_table"];
+
+// Everything an admin may pick for a written paper.
 export const WRITTEN_PAPER_FORMATS = [
   "written",
   "tick_table",
   "matching",
+  "complete_table",
   ...STRUCTURED_WRITTEN_FORMATS,
 ];
 
