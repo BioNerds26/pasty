@@ -30,7 +30,9 @@ const C = {
   blueBg: "#eff6ff",
   blueLine: "#bfdbfe",
 };
-const FONT = 'Inter, "Segoe UI", "Noto Sans Arabic", Tahoma, Roboto, Arial, sans-serif';
+// The parent report card is its own A4 surface with its own stack, so it names Cairo as well: a parent's
+// PDF and the student's screen should not be in two different Arabic typefaces.
+const FONT = 'Inter, "Cairo", "Segoe UI", "Noto Sans Arabic", Tahoma, Roboto, Arial, sans-serif';
 
 const label = { fontSize: 11, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: C.muted };
 const card = { border: `1px solid ${C.line}`, borderRadius: 12, background: "#ffffff" };
