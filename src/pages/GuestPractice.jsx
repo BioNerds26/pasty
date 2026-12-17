@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Hourglass, RotateCcw, WifiOff } from "lucide-react";
 
+import MissAnswer from "../components/MissAnswer";
 import QuestionCard from "../components/QuestionCard";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import { useAuth } from "../lib/auth";
 import { GUEST_FIRST_SET, GUEST_SET_SIZE, readGuest, writeGuest } from "../lib/guest";
-import { statusFromMarks, summariseGuestSet } from "../lib/guestResult";
-import { BOARD_CONFIG, BOARDS, normalizeOptions } from "../lib/practice";
+import { isAutoMarked, missesByChapter, statusFromMarks, summariseGuestSet } from "../lib/guestResult";
+import { markSchemePlan } from "../lib/markScheme";
+import { BOARD_CONFIG, BOARDS, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
 import { withOneRetry } from "../lib/retry";
 import { MAX_FETCH, shuffled } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
@@ -61,7 +63,10 @@ function pickFirstSet(board, pool) {
   const chosen = pinned.filter((id) => byId.has(id)).slice(0, GUEST_SET_SIZE);
   if (chosen.length < GUEST_SET_SIZE) {
     const taken = new Set(chosen);
-    for (const q of shuffled(pool)) {
+    // A top-up question is marked by the app, never self-marked: the five are a diagnosis, and a written
+    // answer that the visitor scores themselves would make the diagnosis theirs rather than the app's.
+    const topUp = [...shuffled(pool.filter(isAutoMarked)), ...shuffled(pool.filter((q) => !isAutoMarked(q)))];
+    for (const q of topUp) {
       if (chosen.length >= GUEST_SET_SIZE) break;
       if (taken.has(q.id)) continue;
       taken.add(q.id);
@@ -72,6 +77,96 @@ function pickFirstSet(board, pool) {
 }
 
 const signupLink = (board) => `/signup?board=${board}&from=guest`;
+
+// "Paper 2 · Feb/March 2019 · V2 · Q2" - the same words the question card wears above the stem, so a miss
+// on the result screen can be recognised as the question the visitor just answered.
+function questionLabel(question) {
+  const parts = [];
+  if (question?.paper) parts.push(paperShort(question.paper));
+  const when = [question?.session ? sessionLabel(question.session) : "", question?.year ?? ""].filter(Boolean).join(" ");
+  if (when) parts.push(`${when}${question?.variant ? ` · V${question.variant}` : ""}`);
+  const number = question?.question_number;
+  if (number) parts.push(`Q${number}${question?.sub_label ?? ""}`);
+  return parts.join(" · ");
+}
+
+// What the mark scheme asked for, read the same way the question card reads it: the points when the row
+// has them, the plain scheme text when it does not.
+function MarkSchemePoints({ question }) {
+  const points = markSchemePlan(question).points.filter((p) => String(p.text ?? "").trim());
+  if (points.length > 0) {
+    return (
+      <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
+        {points.map((point) => (
+          <li key={point.index} className="flex gap-2">
+            <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/40" />
+            <span>
+              {point.text}
+              {point.avp && <span className="text-muted-foreground"> (any valid point)</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  const text = String(question?.mark_scheme ?? "").trim();
+  return (
+    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">
+      {text || "No mark scheme has been added to this question yet."}
+    </p>
+  );
+}
+
+// Where the marks went: the misses of the set, chapter by chapter, each with the scheme that says what it
+// cost. This is the whole reason the five questions are worth answering, so it sits above the sign-up ask.
+function WhereTheMarksWent({ questions, answers }) {
+  const groups = missesByChapter(questions, answers);
+  if (groups.length === 0) return null;
+  return (
+    <div className="mt-8 text-left">
+      <h2 className="text-base font-semibold tracking-tight">Where the marks went</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        The ones you did not get fully right, and what the mark scheme wanted.
+      </p>
+      <div className="mt-4 space-y-6">
+        {groups.map((group) => (
+          <div key={group.chapterNumber ?? "none"}>
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              {group.chapterNumber ? `Chapter ${group.chapterNumber}` : "Not filed under a chapter"}
+              {group.chapterTitle ? ` · ${group.chapterTitle}` : ""}
+            </p>
+            <ul className="mt-2 space-y-3">
+              {group.misses.map(({ question, state, marks, max }) => (
+                <li key={question.id} className="rounded-xl border border-border/60 bg-card p-4">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-sm font-medium">{questionLabel(question)}</span>
+                    <span
+                      className={cx(
+                        "shrink-0 text-sm font-semibold",
+                        state === "partial" ? "text-amber-600 dark:text-amber-400" : "text-red-600 dark:text-red-400"
+                      )}
+                    >
+                      {marks ?? 0} / {max}
+                    </span>
+                  </div>
+                  {question.format !== "written" && <MissAnswer question={question} />}
+                  {question.format === "written" && (
+                    <details className="group mt-2">
+                      <summary className="cursor-pointer text-sm font-medium text-primary underline-offset-4 hover:underline">
+                        Mark scheme
+                      </summary>
+                      <MarkSchemePoints question={question} />
+                    </details>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function BackToHome() {
   return (
@@ -379,12 +474,15 @@ function GuestSession({ board }) {
             <p className="mt-2 text-xs text-muted-foreground">Amber is partly right: some of the marks, not all.</p>
           )}
 
+          <WhereTheMarksWent questions={questions} answers={session?.answers ?? []} />
+
           <div className="mt-8 rounded-xl bg-muted/50 p-4">
             <p dir="rtl" lang="ar" className="text-base font-medium leading-relaxed">
-              سجّل عشان تفتح باقي التوبيكس المجانية، الشرح، وخطة دراسة مناسبة ليك
+              سجّل عشان تفتح باقي التوبيكس المجانية، والإجابة الصح ورا كل غلطة، ومارك سكيم الأسئلة المكتوبة، وخطة دراسة مناسبة ليك
             </p>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Register to unlock the other free topics, explanations and a personalised study plan.
+              Register to unlock the other free topics, the right answer behind each miss, the mark scheme on
+              written questions, and a study plan built around you.
             </p>
           </div>
 

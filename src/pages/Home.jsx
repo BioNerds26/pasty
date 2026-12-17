@@ -1,33 +1,19 @@
-import { Check, CirclePlay, ListChecks, Target } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 
+import HeroArt, { HERO_CONCEPTS } from "../components/HeroArt";
+import ThreeSteps from "../components/ThreeSteps";
 import PilotCard from "../components/PilotCard";
 import Skeleton from "../components/Skeleton";
 import { useAuth } from "../lib/auth";
 import { freeAccessItem, useFreeTopics } from "../lib/freeTopics";
 import { usePilot } from "../lib/maintenance";
 import { PLANS, formatEgp } from "../lib/plan";
+import { VIDEO_PRO_ITEM } from "../lib/copyClaims";
 import { BOARDS } from "../lib/practice";
 import { useUpgrade } from "../lib/upgrade";
-import { HERO_LINE, HERO_TITLE, VIDEO_FEATURE_TEXT, VIDEO_FEATURE_TITLE, VIDEO_PRO_ITEM } from "../lib/copyClaims";
-
-const FEATURES = [
-  {
-    icon: ListChecks,
-    title: "Classified & Yearly Papers",
-    text: "Practice Paper 2 (MCQ), Paper 4 (Theory) and Paper 6 (ATP), filtered by chapter or exam session.",
-  },
-  {
-    icon: CirclePlay,
-    title: VIDEO_FEATURE_TITLE,
-    text: VIDEO_FEATURE_TEXT,
-  },
-  {
-    icon: Target,
-    title: "A* Revision Plan & Parent Reports",
-    text: "Automatic weak-chapter detection and one-click WhatsApp progress reports for parents.",
-  },
-];
+import { cx } from "../lib/utils";
 
 const PRO_ITEMS = [
   "All chapters",
@@ -37,8 +23,13 @@ const PRO_ITEMS = [
   "Parent reports",
 ];
 
-const primaryButton =
-  "inline-flex h-12 items-center justify-center rounded-xl bg-primary px-7 text-sm font-semibold text-primary-foreground transition hover:opacity-90";
+// Which hero composition to show. The owner is choosing between ten of them, so a word here switches the page,
+// and ?hero=<name> switches it without a rebuild while he looks.
+const DEFAULT_CONCEPT = "dodo";
+
+// Concepts whose own idea changes the button's words. Everything else keeps the same one.
+const CTA_LABEL = { verdict: "Find yours" };
+
 const outlineButton =
   "inline-flex h-12 items-center justify-center rounded-xl border border-border/60 bg-transparent px-7 text-sm font-semibold transition hover:bg-muted";
 const quietLink =
@@ -64,82 +55,104 @@ export default function Home() {
   const loggedIn = Boolean(user);
   const freeTopics = useFreeTopics(null); // which chapters are free, for the pricing card wording
   const FREE_ITEMS = [freeAccessItem(freeTopics), "Basic dashboard"];
+  // Which paper the button opens. Cambridge is the bigger cohort, so it is the one already chosen when the
+  // page loads; switching is one tap and does not move the button.
+  const [board, setBoard] = useState(BOARDS[0].value);
+  const askedConcept = new URLSearchParams(window.location.search).get("hero");
+  const concept = HERO_CONCEPTS.includes(askedConcept) ? askedConcept : DEFAULT_CONCEPT;
+  // The orbit puts the button at the centre of the composition instead of beside it, so it moves into the art.
+  const ctaInArt = concept === "orbit";
+  // The grid of circles is 334 tall and only fits above the fold if the two quiet links follow it.
+  const linksAfterArt = concept === "dodo";
+  const quietLinks = (
+    <p className="mt-5 text-sm">
+      <Link to="/signup" className={quietLink}>
+        Create account
+      </Link>
+      <span aria-hidden="true" className="mx-3 text-muted-foreground/60">
+        ·
+      </span>
+      <Link to="/login" className={quietLink}>
+        Log in
+      </Link>
+    </p>
+  );
+  const cta = (
+    <Link
+      to={`/try?board=${board}`}
+      className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 text-base font-semibold text-primary-foreground transition hover:opacity-90 sm:mx-auto sm:w-auto sm:px-10"
+    >
+      {CTA_LABEL[concept] || "Answer 5 questions and find out"} <ArrowRight className="size-5" />
+    </Link>
+  );
 
   // Opening the app while logged in: go straight to the main inside page
   if (!loading && user) return <Navigate to="/dashboard" replace />;
 
   return (
-    <div className="space-y-24 pb-8 sm:space-y-28">
-      {/* ---------- Hero ---------- */}
-      <section className="mx-auto flex max-w-3xl flex-col items-center py-12 text-center sm:py-20">
-        <span className="rounded-full border border-border/60 bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground">
-          Cambridge IGCSE 0610 · Edexcel 4BI1
-        </span>
-        <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
-          {HERO_TITLE}
-        </h1>
-        <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-          {HERO_LINE}
-          <br className="hidden sm:block" /> Find your weak spots and revise for an A*.
-        </p>
-
-        <div className="mt-10 flex min-h-12 w-full flex-col items-center gap-5">
-          {loading ? (
-            <>
-              <Skeleton className="h-5 w-64" />
-              <div className="flex w-full max-w-md flex-col gap-3 sm:flex-row">
-                <Skeleton className="h-12 flex-1" />
-                <Skeleton className="h-12 flex-1" />
-              </div>
-            </>
-          ) : loggedIn ? (
-            <Link to="/dashboard" className={primaryButton}>
-              Go to Dashboard
-            </Link>
-          ) : (
-            <>
-              {/* The one main call to action: free practice, no account */}
-              <div className="flex w-full max-w-md flex-col items-center gap-3">
-                <p className="text-base font-semibold">Practice for free · no account needed</p>
-                <div className="flex w-full flex-col gap-3 sm:flex-row">
-                  {BOARDS.map((b) => (
-                    <Link key={b.value} to={`/try?board=${b.value}`} className={`${primaryButton} w-full sm:flex-1`}>
-                      {b.short}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-              {/* Quiet secondary actions */}
-              <p className="text-sm">
-                <Link to="/signup" className={quietLink}>
-                  Create account
-                </Link>
-                <span aria-hidden="true" className="mx-3 text-muted-foreground/60">
-                  ·
-                </span>
-                <Link to="/login" className={quietLink}>
-                  Log in
-                </Link>
-              </p>
-            </>
-          )}
-        </div>
-      </section>
-
-      {/* ---------- Features ---------- */}
-      <section id="features" className="scroll-mt-24">
-        <div className="grid gap-6 md:grid-cols-3">
-          {FEATURES.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="rounded-2xl border border-border/60 bg-card p-6">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
-                <Icon className="size-5" />
-              </span>
-              <h2 className="mt-5 font-semibold tracking-tight">{title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
-            </div>
+    <div className="space-y-20 pb-8 sm:space-y-24">
+      {/* ---------- Hero: the student, then one button ---------- */}
+      <section className="mx-auto pt-6 pb-2 sm:pt-10">
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_540px] lg:items-center lg:gap-10">
+        <div className="mx-auto max-w-xl sm:text-center lg:mx-0 lg:text-left">
+        <div
+          role="radiogroup"
+          aria-label="Exam board"
+          className="flex w-full gap-1 rounded-2xl border border-border/60 bg-card p-1 sm:mx-auto sm:max-w-sm"
+        >
+          {BOARDS.map((b) => (
+            <button
+              key={b.value}
+              type="button"
+              role="radio"
+              aria-checked={board === b.value}
+              onClick={() => setBoard(b.value)}
+              className={cx(
+                "h-10 flex-1 rounded-xl text-sm font-semibold transition",
+                board === b.value
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+            >
+              {b.short}
+            </button>
           ))}
         </div>
+
+        <h1 className="mt-7 text-[2.1rem] font-bold leading-[1.1] tracking-tight sm:text-5xl">
+          You&rsquo;re losing marks you don&rsquo;t know about.
+        </h1>
+        <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
+          Five past-paper questions, marked the way the exam marks them. You&rsquo;ll see which ones you got
+          wrong, what each cost, and what the mark scheme wanted.
+        </p>
+
+        {loading ? (
+          <div className="mt-7 flex flex-col gap-3">
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="mx-auto h-4 w-40" />
+          </div>
+        ) : (
+          <>
+            {!ctaInArt && <div className="mt-7">{cta}</div>}
+            <p className="mt-3 text-sm text-muted-foreground">No account needed.</p>
+          </>
+        )}
+
+        {/* The grid needs the height these two links were taking; for that concept they follow the art. */}
+        {!linksAfterArt && quietLinks}
+        </div>
+
+        {/* The product itself, in whichever composition the owner is looking at. */}
+        <div className={linksAfterArt ? "mt-2 lg:mt-0" : "mt-4 lg:mt-0"}>
+          <HeroArt concept={concept} cta={cta} />
+        </div>
+        {linksAfterArt && <div className="mx-auto max-w-xl sm:text-center lg:mx-0 lg:text-left">{quietLinks}</div>}
+        </div>
       </section>
+
+      {/* ---------- Three steps, then the number ---------- */}
+      <ThreeSteps />
 
       {/* ---------- Pricing (or the pilot card while the price is being settled) ---------- */}
       <section id="pricing" className="scroll-mt-24">
