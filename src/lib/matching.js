@@ -16,6 +16,17 @@ export function normalizeMatchingOptions(rawOptions) {
     ? parsed.right.map((item) => String(item ?? "").trim())
     : [];
 
+  // Optional per-item group labels, same length as the column. Items sharing a
+  // label are drawn under one heading, which is what keeps a list such as
+  // "enzymes" and "molecules" from being read as one undifferentiated set.
+  const normalizeGroups = (raw, count) => {
+    if (!Array.isArray(raw)) return Array(count).fill("");
+    return Array.from({ length: count }, (_, i) => String(raw[i] ?? "").trim());
+  };
+
+  const leftGroup = normalizeGroups(parsed?.leftGroup, left.length);
+  const rightGroup = normalizeGroups(parsed?.rightGroup, right.length);
+
   const leftHeader =
     typeof parsed?.leftHeader === "string" ? parsed.leftHeader.trim() : "";
   const rightHeader =
@@ -110,6 +121,8 @@ export function normalizeMatchingOptions(rawOptions) {
   return {
     leftHeader,
     rightHeader,
+    leftGroup,
+    rightGroup,
     left,
     right,
     oneLinePerLeft,
