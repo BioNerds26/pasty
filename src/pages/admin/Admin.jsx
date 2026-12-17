@@ -212,8 +212,6 @@ export default function Admin() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-        <MaintenanceSwitch />
-        <PilotSwitch />
         <button
           type="button"
           onClick={() => setTab("messages")}
@@ -224,7 +222,7 @@ export default function Admin() {
         </div>
       </div>
 
-      <div className="max-w-full overflow-x-auto">
+      <div className="max-w-full">
         <Segmented
           label="Admin sections"
           value={tab}
@@ -237,7 +235,7 @@ export default function Admin() {
             { value: "messages", label: "Messages & quizzes" },
             { value: "parents", label: "Parent links" },
             { value: "free", label: "Free topics" },
-            { value: "features", label: "Test features" },
+            { value: "features", label: "Switches" },
             { value: "stats", label: "Counters" },
             { value: "ai-grading", label: "AI grading" },
           ]}
@@ -261,7 +259,16 @@ export default function Admin() {
       {tab === "messages" && <AnnouncementsManager />}
       {tab === "parents" && <ParentLinks />}
       {tab === "free" && <FreeTopics />}
-      {tab === "features" && <FeaturesManager />}
+      {tab === "features" && (
+        <FeaturesManager
+          siteSwitches={
+            <>
+              <MaintenanceSwitch />
+              <PilotSwitch />
+            </>
+          }
+        />
+      )}
       {tab === "stats" && <QuestionStats />}
     </div>
   );

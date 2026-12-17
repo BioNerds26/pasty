@@ -26,6 +26,37 @@ export const FEATURE_STATE_HINTS = {
   everyone: "Every student sees it.",
 };
 
+// The state in plain words, shown next to the buttons so nobody has to read a control to know
+// where a feature stands.
+export const FEATURE_STATE_WORDS = {
+  off: "Off",
+  admins: "On for you only",
+  everyone: "On for everyone",
+};
+
+// The control reads as two buttons rather than a state to decode: one that moves the feature on
+// (try it, or on for everyone) and one that switches it off. Never more than two, so the choice at
+// a glance is "on or off", not "which of three pills is lit".
+export function featureActions(state) {
+  const s = normalizeState(state);
+  if (s === "off") {
+    return [
+      { to: "admins", label: "Try it", hint: "Only you can open it" },
+      { to: "everyone", label: "Turn on for everyone", hint: "Every student sees it" },
+    ];
+  }
+  if (s === "admins") {
+    return [
+      { to: "everyone", label: "Turn on for everyone", hint: "Every student sees it" },
+      { to: "off", label: "Switch it off", hint: "Nobody sees it, not even you" },
+    ];
+  }
+  return [
+    { to: "admins", label: "Back to you only", hint: "Students lose access" },
+    { to: "off", label: "Switch it off", hint: "Nobody sees it, not even you" },
+  ];
+}
+
 // The features this build knows about. The table overrides the state; this is what the site
 // falls back to before the migration has been run.
 export const FEATURE_DEFAULTS = {
