@@ -11,7 +11,7 @@
 // One read per page load, on the first tap, never on page load: a mascot must not make the
 // dashboard slower for the students who never touch her.
 import { computeStats, fetchAnswers, fetchTopics } from "./analytics";
-import { weakestChapter } from "./nextStudy";
+import { weakChapterFor } from "./mascotWeak";
 
 let cache = null; // { key, promise }
 
@@ -45,8 +45,9 @@ export async function loadMascotFacts(board, version = 0) {
     const stats = computeStats(answers, topics);
     if (!stats.attempts) return { attempts: 0, weak: null, missed: 0 };
 
-    // nextStudy owns the rule: the evidence bar, the ordering and the chapter itself.
-    const weak = weakestChapter(stats, topics, board);
+    // nextStudy owns the rule: the evidence bar, the ordering and the chapter itself. The only
+    // thing added here is her own bar for speaking at all.
+    const weak = weakChapterFor(stats, topics, board);
     if (weak?.topic) {
       const inChapter = answers.filter((a) => a.question?.topic_id === weak.topic.id);
       return {
@@ -55,7 +56,7 @@ export async function loadMascotFacts(board, version = 0) {
           topicId: weak.topic.id,
           title: weak.topic.title,
           // The number the chapter card shows the student, not the smoothed `adjusted` behind it.
-          accuracy: Math.round(weak.accuracy),
+          accuracy: weak.accuracy,
           toFix: countToFix(inChapter),
         },
         missed: 0,
