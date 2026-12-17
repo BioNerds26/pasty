@@ -70,6 +70,19 @@ export const waDigits = (phone) =>
     .replace(/\D/g, "")
     .replace(/^00/, "");
 
+// ------------------------------------------------------------
+// The pilot: while site_settings.pilot_mode is on, every student sees the WhatsApp call to
+// action below instead of a price or a subscribe button. Two constants, nothing else.
+// Leave the number empty and the button disappears rather than becoming a dead link.
+export const PILOT_WHATSAPP_MESSAGE = "عايز أفعّل حسابي على Pasty";
+export const PILOT_BUTTON_LABEL = "ابعتلنا على واتس ونفعّلك شهر مجاني";
+
+export function pilotWhatsAppUrl() {
+  const digits = waDigits(WHATSAPP_NUMBER);
+  if (!digits) return null;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(PILOT_WHATSAPP_MESSAGE)}`;
+}
+
 export const formatEgp = (amount) => `${Number(amount).toLocaleString("en-US")} EGP`;
 
 // Link that opens WhatsApp to you with the student's details and chosen plan already typed

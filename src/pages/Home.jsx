@@ -1,9 +1,11 @@
 import { Check, CirclePlay, ListChecks, Target } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 
+import PilotCard from "../components/PilotCard";
 import Skeleton from "../components/Skeleton";
 import { useAuth } from "../lib/auth";
 import { freeAccessItem, useFreeTopics } from "../lib/freeTopics";
+import { usePilot } from "../lib/maintenance";
 import { PLANS, formatEgp } from "../lib/plan";
 import { BOARDS } from "../lib/practice";
 import { useUpgrade } from "../lib/upgrade";
@@ -57,6 +59,7 @@ function Included({ items }) {
 export default function Home() {
   const { user, loading, isPro } = useAuth();
   const { openUpgrade } = useUpgrade();
+  const pilot = usePilot();
   const loggedIn = Boolean(user);
   const freeTopics = useFreeTopics(null); // which chapters are free, for the pricing card wording
   const FREE_ITEMS = [freeAccessItem(freeTopics), "Basic dashboard"];
@@ -137,67 +140,80 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ---------- Pricing ---------- */}
+      {/* ---------- Pricing (or the pilot card while the price is being settled) ---------- */}
       <section id="pricing" className="scroll-mt-24">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold tracking-tight">Simple, transparent pricing</h2>
-          <p className="mt-3 text-muted-foreground">Start free. Upgrade when you are ready for every chapter.</p>
-        </div>
-
-        <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
-          {/* Free */}
-          <div className="flex flex-col rounded-2xl border border-border/60 bg-card p-6 sm:p-8">
-            <h3 className="font-semibold">Free Trial</h3>
-            <p className="mt-4 text-4xl font-bold tracking-tight">{formatEgp(0)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">No payment needed</p>
-            <Included items={FREE_ITEMS} />
-            <div className="mt-auto pt-8">
-              <Link to={loggedIn ? "/practice" : "/signup"} className={`${outlineButton} w-full`}>
-                {loggedIn ? "Go to Practice" : "Start Free"}
-              </Link>
+        {pilot ? (
+          <>
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-3xl font-bold tracking-tight">Unlock Pasty Pro</h2>
             </div>
-          </div>
-
-          {/* Pro */}
-          <div className="flex flex-col rounded-2xl border border-primary bg-card p-6 sm:p-8">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="font-semibold">Pasty Pro</h3>
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
-                Everything unlocked
-              </span>
+            <div className="mt-10">
+              <PilotCard />
             </div>
-            <p className="mt-4 text-4xl font-bold tracking-tight">
-              {formatEgp(PLANS[0].price)}
-              <span className="ml-1.5 text-base font-medium text-muted-foreground">{PLANS[0].period}</span>
-            </p>
-            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-              {PLANS.slice(1).map((p) => (
-                <li key={p.id}>
-                  {formatEgp(p.price)} {p.period}
-                </li>
-              ))}
-            </ul>
-            <Included items={PRO_ITEMS} />
-            <div className="mt-auto pt-8">
-              {isPro ? (
-                <p className="rounded-xl border border-border/60 px-4 py-3 text-center text-sm text-muted-foreground">
-                  You are on Pasty Pro
+          </>
+        ) : (
+          <>
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-3xl font-bold tracking-tight">Simple, transparent pricing</h2>
+              <p className="mt-3 text-muted-foreground">Start free. Upgrade when you are ready for every chapter.</p>
+            </div>
+
+            <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
+              {/* Free */}
+              <div className="flex flex-col rounded-2xl border border-border/60 bg-card p-6 sm:p-8">
+                <h3 className="font-semibold">Free Trial</h3>
+                <p className="mt-4 text-4xl font-bold tracking-tight">{formatEgp(0)}</p>
+                <p className="mt-1 text-sm text-muted-foreground">No payment needed</p>
+                <Included items={FREE_ITEMS} />
+                <div className="mt-auto pt-8">
+                  <Link to={loggedIn ? "/practice" : "/signup"} className={`${outlineButton} w-full`}>
+                    {loggedIn ? "Go to Practice" : "Start Free"}
+                  </Link>
+                </div>
+              </div>
+
+              {/* Pro */}
+              <div className="flex flex-col rounded-2xl border border-primary bg-card p-6 sm:p-8">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-semibold">Pasty Pro</h3>
+                  <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+                    Everything unlocked
+                  </span>
+                </div>
+                <p className="mt-4 text-4xl font-bold tracking-tight">
+                  {formatEgp(PLANS[0].price)}
+                  <span className="ml-1.5 text-base font-medium text-muted-foreground">{PLANS[0].period}</span>
                 </p>
-              ) : loggedIn ? (
-                <button type="button" onClick={() => openUpgrade()} className={`${outlineButton} w-full`}>
-                  Upgrade to Pro
-                </button>
-              ) : (
-                <Link to="/signup" className={`${outlineButton} w-full`}>
-                  Create account to upgrade
-                </Link>
-              )}
+                <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                  {PLANS.slice(1).map((p) => (
+                    <li key={p.id}>
+                      {formatEgp(p.price)} {p.period}
+                    </li>
+                  ))}
+                </ul>
+                <Included items={PRO_ITEMS} />
+                <div className="mt-auto pt-8">
+                  {isPro ? (
+                    <p className="rounded-xl border border-border/60 px-4 py-3 text-center text-sm text-muted-foreground">
+                      You are on Pasty Pro
+                    </p>
+                  ) : loggedIn ? (
+                    <button type="button" onClick={() => openUpgrade()} className={`${outlineButton} w-full`}>
+                      Upgrade to Pro
+                    </button>
+                  ) : (
+                    <Link to="/signup" className={`${outlineButton} w-full`}>
+                      Create account to upgrade
+                    </Link>
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-        <p className="mt-6 text-center text-xs text-muted-foreground">
-          Pay with Vodafone Cash or InstaPay from inside the app. Prices are in Egyptian Pounds (EGP).
-        </p>
+            <p className="mt-6 text-center text-xs text-muted-foreground">
+              Pay with Vodafone Cash or InstaPay from inside the app. Prices are in Egyptian Pounds (EGP).
+            </p>
+          </>
+        )}
       </section>
     </div>
   );

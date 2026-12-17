@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileQuestion, Megaphone, Send, Trash2 } from "lucide-react";
+import { FileQuestion, Megaphone, Pencil, Send, Trash2, X } from "lucide-react";
 
 import { inputClass } from "../AuthLayout";
 import Card from "../Card";
@@ -16,6 +16,9 @@ export default function AnnouncementsManager() {
   const [topics, setTopics] = useState([]);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [draft, setDraft] = useState({ title: "", body: "", actionUrl: "", actionLabel: "" });
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const [kind, setKind] = useState("message");
   const [targetBoard, setTargetBoard] = useState("");
@@ -126,6 +129,44 @@ export default function AnnouncementsManager() {
     } else {
       show("Deleted");
     }
+  }
+
+  function startEdit(item) {
+    setEditingId(item.id);
+    setDraft({
+      title: item.title ?? "",
+      body: item.body ?? "",
+      actionUrl: item.action_url ?? "",
+      actionLabel: item.action_label ?? "",
+    });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setDraft({ title: "", body: "", actionUrl: "", actionLabel: "" });
+  }
+
+  async function saveEdit(id) {
+    if (!draft.title.trim() || !draft.body.trim()) {
+      return show("A message needs a title and a body.", "error");
+    }
+    setSavingEdit(true);
+    const patch = {
+      title: draft.title.trim(),
+      body: draft.body.trim(),
+      action_url: draft.actionUrl.trim() || null,
+      action_label: draft.actionLabel.trim() || null,
+    };
+    const { data, error: dbErr } = await supabase
+      .from("announcements")
+      .update(patch)
+      .eq("id", id)
+      .select("id, title, body, kind, action_url, action_label, target_board, target_plan, created_at");
+    setSavingEdit(false);
+    if (dbErr) return show("Couldn't save the change.", "error");
+    setItems((list) => (list ?? []).map((i) => (i.id === id ? (data?.[0] ?? { ...i, ...patch }) : i)));
+    cancelEdit();
+    show("Message updated for students");
   }
 
   const visibleTopics = targetBoard ? topics.filter((t) => t.board === targetBoard) : topics;
@@ -259,6 +300,11 @@ export default function AnnouncementsManager() {
       {/* Sent history */}
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-muted-foreground">Sent notifications ({items?.length ?? 0})</h3>
+        <p className="text-xs text-muted-foreground">
+          Every message here lives in the site only: students read it in the bell in their top bar. Editing changes
+          what they see from now on, and deleting takes it out of the bell. Nothing is emailed or sent to Telegram,
+          so there is no second copy anywhere to chase.
+        </p>
         {items === null ? (
           <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
         ) : items.length === 0 ? (
@@ -283,21 +329,104 @@ export default function AnnouncementsManager() {
                         </span>
                       )}
                       <span className="text-muted-foreground">
-                        {new Date(item.created_at).toLocaleDateString()}
+                        {new Date(item.created_at).toLocaleString()}
                       </span>
                     </div>
-                    <p className="font-semibold">{item.title}</p>
-                    <p className="whitespace-pre-line text-xs text-muted-foreground">{item.body}</p>
+
+                    {editingId === item.id ? (
+                      <div className="space-y-2 pt-1">
+                        <label className="block space-y-1 text-xs">
+                          <span className="font-medium text-muted-foreground">Title</span>
+                          <input
+                            type="text"
+                            maxLength={140}
+                            value={draft.title}
+                            onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
+                            className={inputClass}
+                          />
+                        </label>
+                        <label className="block space-y-1 text-xs">
+                          <span className="font-medium text-muted-foreground">Message</span>
+                          <textarea
+                            rows={3}
+                            maxLength={2000}
+                            value={draft.body}
+                            onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
+                            className={cx(inputClass, "h-auto py-2.5")}
+                          />
+                        </label>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <label className="space-y-1 text-xs">
+                            <span className="font-medium text-muted-foreground">Action link</span>
+                            <input
+                              type="text"
+                              placeholder="e.g. /revision"
+                              value={draft.actionUrl}
+                              onChange={(e) => setDraft((d) => ({ ...d, actionUrl: e.target.value }))}
+                              className={inputClass}
+                            />
+                          </label>
+                          <label className="space-y-1 text-xs">
+                            <span className="font-medium text-muted-foreground">Button text</span>
+                            <input
+                              type="text"
+                              value={draft.actionLabel}
+                              onChange={(e) => setDraft((d) => ({ ...d, actionLabel: e.target.value }))}
+                              className={inputClass}
+                            />
+                          </label>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => saveEdit(item.id)}
+                            disabled={savingEdit}
+                            className="inline-flex h-9 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+                          >
+                            <Send className="size-3.5" /> {savingEdit ? "Saving…" : "Save change"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelEdit}
+                            disabled={savingEdit}
+                            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border px-3 text-xs font-semibold transition hover:bg-muted disabled:opacity-50"
+                          >
+                            <X className="size-3.5" /> Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="font-semibold">{item.title}</p>
+                        <p className="whitespace-pre-line text-xs text-muted-foreground">{item.body}</p>
+                        {(item.action_url || item.action_label) && (
+                          <p className="text-[11px] text-muted-foreground">
+                            Button: {item.action_label || "(no text)"}
+                            {item.action_url ? ` → ${item.action_url}` : " (no link)"}
+                          </p>
+                        )}
+                      </>
+                    )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item.id)}
-                    aria-label="Delete notification"
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground transition hover:border-red-500/50 hover:text-red-600"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
+                  <div className="flex shrink-0 flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => (editingId === item.id ? cancelEdit() : startEdit(item))}
+                      aria-label={editingId === item.id ? "Stop editing" : "Edit notification"}
+                      className="inline-flex size-9 items-center justify-center rounded-xl border border-border text-muted-foreground transition hover:border-primary hover:text-primary"
+                    >
+                      <Pencil className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(item.id)}
+                      aria-label="Delete notification"
+                      className="inline-flex size-9 items-center justify-center rounded-xl border border-border text-muted-foreground transition hover:border-red-500/50 hover:text-red-600"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
                 </Card>
               </li>
             ))}

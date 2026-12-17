@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Crown, Sparkles } from "lucide-react";
 
 import Card from "../components/Card";
+import PilotCard from "../components/PilotCard";
 import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
+import { usePilot } from "../lib/maintenance";
 import { normalizeOrder, useWallet } from "../lib/orders";
 import { formatDate, formatEgp, planOf } from "../lib/plan";
 
@@ -13,6 +15,7 @@ export default function Billing() {
   const freeTopics = useFreeTopics(board); // which chapters are free (for the wording only)
   const [open, setOpen] = useState(false);
   const plan = planOf(profile);
+  const pilot = usePilot();
   const wallet = useWallet(!isAdmin); // a pending order shows here and can be opened again to pay or cancel
   const pending = normalizeOrder(wallet?.pending_order);
 
@@ -32,7 +35,9 @@ export default function Billing() {
         : "Active."
       : plan.state === "expired"
         ? `Your Pro plan ended on ${formatDate(plan.expires)}. Renew to unlock everything again.`
-        : `${freeNote(freeTopics, "open as a free trial")} Upgrade to unlock every chapter and all past papers.`.trim();
+        : pilot
+          ? freeNote(freeTopics, "open as a free trial")
+          : `${freeNote(freeTopics, "open as a free trial")} Upgrade to unlock every chapter and all past papers.`.trim();
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
@@ -49,7 +54,7 @@ export default function Billing() {
           <h2 className="font-semibold">{title}</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">{detail}</p>
         </div>
-        {!isAdmin && plan.state !== "pro" && (
+        {!isAdmin && plan.state !== "pro" && !pilot && (
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -59,6 +64,10 @@ export default function Billing() {
           </button>
         )}
       </Card>
+
+      {!isAdmin && pilot && plan.state !== "pro" && (
+        <PilotCard note="Message us on WhatsApp and we will set up your account." />
+      )}
 
       {!isAdmin && pending && plan.state !== "pro" && (
         <Card className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-primary/40 bg-primary/5 p-4 sm:p-5">

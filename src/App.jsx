@@ -28,7 +28,7 @@ import Profile from "./pages/Profile";
 import Revision from "./pages/Revision";
 import Signup from "./pages/Signup";
 import { useAuth } from "./lib/auth";
-import { useMaintenance } from "./lib/maintenance";
+import { useSiteFlags } from "./lib/maintenance";
 import { captureRefFromUrl } from "./lib/referral";
 import { pageWidth } from "./lib/layout";
 import { cx } from "./lib/utils";
@@ -45,7 +45,7 @@ function Placeholder({ title }) {
 export default function App() {
   const { pathname, search } = useLocation();
   const { user, profile, profileLoading, isAdmin } = useAuth();
-  const [maintenance] = useMaintenance();
+  const { maintenance } = useSiteFlags();
 
   useEffect(() => {
     captureRefFromUrl(search);

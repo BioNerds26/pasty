@@ -10,11 +10,12 @@ import Modal from "../../components/Modal";
 import ParentLinks from "../../components/admin/ParentLinks";
 import QuestionForm from "../../components/admin/QuestionForm";
 import QuestionList from "../../components/admin/QuestionList";
+import QuestionStats from "../../components/admin/QuestionStats";
 import ReportedQuestions, { countPendingReports } from "../../components/admin/ReportedQuestions";
 import StudentsManager from "../../components/admin/StudentsManager";
 import Segmented from "../../components/Segmented";
 import Toast, { useToast } from "../../components/Toast";
-import { fetchMaintenance, setMaintenance } from "../../lib/maintenance";
+import { fetchMaintenance, fetchSiteFlags, setMaintenance, setPilot } from "../../lib/maintenance";
 import { isConfigured } from "../../lib/plan";
 
 // Button that closes the site to all students (maintenance page) and opens it again. Admins are never blocked.
@@ -59,6 +60,69 @@ function MaintenanceSwitch() {
       >
         {on ? <Power className="size-4" /> : <Wrench className="size-4" />}
         {on === null ? "…" : on ? "Maintenance ON: open site to students" : "Close site for maintenance"}
+      </button>
+    </>
+  );
+}
+
+// The pilot: hides the price and the subscribe call to action from every student and shows the
+// WhatsApp card instead. Off by default, and it never changes what anyone can open.
+function PilotSwitch() {
+  const [on, setOn] = useState(null); // null = loading
+  const [busy, setBusy] = useState(false);
+  const { toast, show, dismiss } = useToast();
+
+  useEffect(() => {
+    fetchSiteFlags().then((flags) => setOn(flags ? flags.pilot : false));
+  }, []);
+
+  async function toggle() {
+    const next = !on;
+    const ok = window.confirm(
+      next
+        ? "Turn ON the pilot?\nEvery student stops seeing the price and the subscribe button, and sees the WhatsApp card instead. Nobody's access changes: locked chapters stay locked and Pro students keep Pro."
+        : "Turn OFF the pilot and show the price to students again?"
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      setOn(await setPilot(next));
+      show(next ? "Pilot is ON: students see no price" : "Pilot is OFF: the price is back");
+    } catch (e) {
+      show(e.message || "Could not change it");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Toast toast={toast} onClose={dismiss} />
+      <button
+        type="button"
+        role="switch"
+        aria-checked={Boolean(on)}
+        onClick={toggle}
+        disabled={busy || on === null}
+        className={`inline-flex h-10 items-center gap-2.5 rounded-xl border px-3.5 text-sm font-semibold transition disabled:opacity-60 ${
+          on
+            ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+            : "border-border bg-card hover:border-primary"
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${
+            on ? "bg-emerald-600" : "bg-muted-foreground/40"
+          }`}
+        >
+          <span
+            className={`inline-block size-4 rounded-full bg-white shadow transition ${
+              on ? "translate-x-4" : "translate-x-0.5"
+            }`}
+          />
+        </span>
+        {on === null ? "Pilot…" : on ? "Pilot ON: students see no price" : "Pilot OFF: price shown"}
       </button>
     </>
   );
@@ -148,6 +212,7 @@ export default function Admin() {
 
         <div className="flex flex-wrap gap-2">
         <MaintenanceSwitch />
+        <PilotSwitch />
         <button
           type="button"
           onClick={() => setTab("messages")}
@@ -171,6 +236,7 @@ export default function Admin() {
             { value: "messages", label: "Messages & quizzes" },
             { value: "parents", label: "Parent links" },
             { value: "free", label: "Free topics" },
+            { value: "stats", label: "Counters" },
             { value: "ai-grading", label: "AI grading" },
           ]}
         />
@@ -193,6 +259,7 @@ export default function Admin() {
       {tab === "messages" && <AnnouncementsManager />}
       {tab === "parents" && <ParentLinks />}
       {tab === "free" && <FreeTopics />}
+      {tab === "stats" && <QuestionStats />}
     </div>
   );
 }
