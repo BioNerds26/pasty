@@ -69,6 +69,7 @@ test("a row the server returns for a damaged or empty session is not offered", (
 
 test("a question opened but not answered is not counted as an unfinished answer", () => {
   assert.equal(draftHasContent({ revealed: true }), false);
+  assert.equal(draftHasContent({ startedAt: 1797497471295 }), false); // opened and left, nothing in it
   assert.equal(draftHasContent({ revealed: true, selfMarks: 2 }), false);
   assert.equal(draftHasContent({ text: "   " }), false);
   assert.equal(draftHasContent({ text: "denatures" }), true);
@@ -78,7 +79,12 @@ test("a question opened but not answered is not counted as an unfinished answer"
 
   const session = normaliseSession({
     ...leftMidway,
-    drafts: { q1: { text: "done" }, q2: { revealed: true }, q3: { text: "denatures" } },
+    drafts: {
+      q1: { text: "done" },
+      q2: { revealed: true, startedAt: 1 },
+      q3: { text: "denatures" },
+      q4: { startedAt: 2 },
+    },
   });
   assert.equal(unsubmittedCount(session), 1); // q2 was only opened
 });
