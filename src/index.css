@@ -537,3 +537,48 @@
     animation: none !important;
   }
 }
+
+/* ---------- Dodo speaks ---------- */
+/* Her face and one line, in the space a paragraph would take. Used at signup, in the challenge and
+   in the labs: she is the one saying it, not a layer on top of the same words. */
+.dodo-says {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.dodo-says__face {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-card);
+  background-image: url("/mascot/owl-sprite.webp");
+  background-repeat: no-repeat;
+  background-size: calc(26px * 15) 26px;
+  background-position-x: calc(26px * -6);
+}
+.dodo-says__bubble {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.dodo-says__bubble::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 9px;
+  width: 8px;
+  height: 8px;
+  border-left: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-card);
+  transform: rotate(45deg);
+}

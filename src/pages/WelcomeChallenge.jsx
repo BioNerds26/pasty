@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, LoaderCircle, RotateCcw, Timer, WifiOff } from "lucide-react";
 
+import DodoSays from "../components/DodoSays";
 import QuestionCard from "../components/QuestionCard";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import { useAuth } from "../lib/auth";
@@ -25,6 +26,10 @@ const primaryButton =
 const quietButton =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground";
 const noop = () => {};
+
+// What she promised on the signup screen, said again where it is about to be kept.
+export const DODO_CHALLENGE_LINE =
+  "Five questions, then I will tell you what to revise.";
 
 function isPlayable(q) {
   const options = normalizeOptions(q.options);
@@ -260,6 +265,8 @@ export default function WelcomeChallenge() {
             <SoftTimer />
           </span>
         </div>
+        {/* The promise she made at signup, kept: five questions, then she says what to revise. */}
+        <DodoSays lines={[DODO_CHALLENGE_LINE]} />
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
             Question {index + 1} / {total}
