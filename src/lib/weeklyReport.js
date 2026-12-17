@@ -92,8 +92,18 @@ export function buildWeeklyReport(student, stat, topicById) {
   });
 
   // Strongest and weakest chapter of the week
+  // The chapter to work on is chosen from this week, but whether a chapter has enough behind it to be
+  // called weak is judged on the student's all-time count for it: a parent paying for this wants a
+  // signal, and a student who spread 20 questions over eight chapters this week still has a history.
+  // Payloads from before admin_weekly_stats returned all_time fall back to this week's count.
   const ranked = (stat?.topics ?? [])
-    .map((t) => ({ topic: topicById.get(t.topic_id), solved: num(t.solved), got: num(t.marks), max: num(t.max) }))
+    .map((t) => ({
+      topic: topicById.get(t.topic_id),
+      solved: num(t.solved),
+      allTime: t.all_time == null ? null : num(t.all_time),
+      got: num(t.marks),
+      max: num(t.max),
+    }))
     .filter((t) => t.topic && t.max > 0)
     .map((t) => ({
       ...t,
@@ -103,11 +113,12 @@ export function buildWeeklyReport(student, stat, topicById) {
     .sort((a, b) => b.score - a.score || b.max - a.max || a.topic.chapter_number - b.topic.chapter_number);
 
   const strongest = ranked[0] ?? null;
-  const last = ranked.length > 1 ? ranked[ranked.length - 1] : null;
-  // Same evidence bar as the student's own screens: five answers on the chapter, this week, before
-  // a parent is told it needs work. Fewer than that is noise.
-  const enoughEvidence = ranked.some((t) => t.solved >= MIN_CHAPTER_EVIDENCE);
-  const weakest = last && enoughEvidence && last.solved >= MIN_CHAPTER_EVIDENCE && last.accuracy < 80 ? last : null; // nothing to revise when every chapter is 80%+
+  // Same five-answer bar as the student's own screens, judged on all-time counts: the weakest of the
+  // chapters that have a history, not whichever chapter happened to be touched twice this week.
+  const evidenceFor = (t) => (t.allTime == null ? t.solved : t.allTime);
+  const judged = ranked.filter((t) => evidenceFor(t) >= MIN_CHAPTER_EVIDENCE); // ranked is best first
+  const enoughEvidence = judged.length > 0;
+  const weakest = [...judged].reverse().find((t) => t.accuracy < 80) ?? null; // nothing to revise when every judged chapter is 80%+
 
   return {
     solved,

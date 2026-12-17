@@ -38,6 +38,22 @@ const outlineBtn =
 
 const DEFAULT_SCHOOL = [0, 1, 2, 3, 4];
 
+// The next two Cambridge/Edexcel sessions, worked out from today. The presets used to be hardcoded
+// to 2027, which is right only until the calendar moves past it.
+function nextSessions(now = new Date()) {
+  const y = now.getFullYear();
+  const pick = (month, day) => {
+    const thisYear = new Date(y, month, day);
+    return thisYear >= now ? thisYear : new Date(y + 1, month, day);
+  };
+  const may = pick(4, 15); // May/June session
+  const oct = pick(9, 15); // Oct/Nov session
+  return [
+    { iso: toISO(may), label: `May/June ${may.getFullYear()}` },
+    { iso: toISO(oct), label: `Oct/Nov ${oct.getFullYear()}` },
+  ];
+}
+
 function toForm(settings, units) {
   const schoolByDay = new Map((settings?.school ?? []).map((b) => [Number(b.day), b]));
   const first = Math.min(Math.max(Number(settings?.current_unit) || 1, 1), Math.max(units.length, 1));
@@ -262,8 +278,11 @@ function DayCard({ day, isToday }) {
 
 // Step 1 Progressive Onboarding: just ONE question ("When is your next exam?")
 function QuickOnboardingCard({ units, onQuickStart, saving }) {
-  const [examDate, setExamDate] = useState("2027-05-15");
+  // No pre-filled date: a date five months out made every plan built on it meaningless. A student who
+  // does not know his exam date can leave it empty and the plan says so instead of pretending.
+  const [examDate, setExamDate] = useState("");
   const [currentUnit, setCurrentUnit] = useState(1);
+  const sessions = nextSessions();
 
   return (
     <Card className="space-y-4 border-primary/40 p-5 sm:p-6">
@@ -274,14 +293,15 @@ function QuickOnboardingCard({ units, onQuickStart, saving }) {
         <div>
           <h2 className="text-base font-semibold tracking-tight">Build your personal plan in 10 seconds</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Just tell us when your next exam is — you can customize school hours and weekly quizzes anytime later.
+            Tell us when your next exam is if you know it — without a date the plan keeps a steady learning
+            pace instead of counting down. School hours and weekly quizzes can be set later.
           </p>
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-sm">
-          <span className="font-medium">When is your next exam?</span>
+          <span className="font-medium">When is your next exam? (optional)</span>
           <input
             type="date"
             value={examDate}
@@ -308,26 +328,22 @@ function QuickOnboardingCard({ units, onQuickStart, saving }) {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => onQuickStart(examDate, currentUnit)}
-          disabled={saving || !examDate}
+          onClick={() => onQuickStart(examDate || null, currentUnit)}
+          disabled={saving}
           className={primaryBtn}
         >
           {saving ? "Creating plan…" : "Create my study plan"}
         </button>
-        <button
-          type="button"
-          onClick={() => setExamDate("2027-05-15")}
-          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          May/June 2027
-        </button>
-        <button
-          type="button"
-          onClick={() => setExamDate("2027-10-15")}
-          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          Oct/Nov 2027
-        </button>
+        {sessions.map((s) => (
+          <button
+            key={s.iso}
+            type="button"
+            onClick={() => setExamDate(s.iso)}
+            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            {s.label}
+          </button>
+        ))}
       </div>
     </Card>
   );
@@ -504,11 +520,18 @@ export default function StudyPlanner({ board, topics, stats }) {
                 </div>
               </div>
 
-              {exam && (
+              {exam ? (
                 <div className="text-sm">
                   <p className="font-semibold">{exam.label}</p>
                   <p className="text-xs text-muted-foreground">
                     {exam.daysTo === 0 ? "Today" : `In ${exam.daysTo} ${exam.daysTo === 1 ? "day" : "days"}`}
+                  </p>
+                </div>
+              ) : (
+                <div className="text-sm">
+                  <p className="font-semibold">No exam date yet</p>
+                  <p className="text-xs text-muted-foreground">
+                    Steady learning pace, not a countdown · add your date under Edit plan
                   </p>
                 </div>
               )}

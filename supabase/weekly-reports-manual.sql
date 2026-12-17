@@ -98,9 +98,20 @@ begin
               from a group by user_id, paper) s
      group by user_id
   ),
+  -- every answer the student has ever given on a chapter, so a parent report can tell a chapter
+  -- with a history behind it from one he answered twice this week. Added as a correlated count so
+  -- the aggregate sees exactly the rows it saw before: the only change to the payload is one new
+  -- field per topic, and the array is ordered so the output is the same on every call.
   byt as (
     select user_id,
-           jsonb_agg(jsonb_build_object('topic_id', topic_id, 'solved', n, 'marks', g, 'max', mx)) as topics
+           jsonb_agg(jsonb_build_object('topic_id', topic_id, 'solved', n, 'marks', g, 'max', mx,
+                                        'all_time', (
+                                          select count(*)
+                                            from public.user_answers ua
+                                            join public.questions q on q.id = ua.question_id
+                                           where ua.user_id = s.user_id
+                                             and q.topic_id = s.topic_id
+                                        )) order by topic_id) as topics
       from (select user_id, topic_id, count(*) as n, sum(got) as g, sum(max_marks) as mx
               from a group by user_id, topic_id) s
      group by user_id
