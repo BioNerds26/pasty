@@ -64,7 +64,7 @@ export function scoreStatus(accuracy) {
   if (accuracy == null || !Number.isFinite(Number(accuracy))) return null;
   if (accuracy < 50) return { key: "foundation", en: "Building foundation", ar: "بنبني الأساس" };
   if (accuracy < 75) return { key: "steady", en: "Steady progress", ar: "تقدم ثابت" };
-  return { key: "ready", en: "Exam-ready", ar: "جاهز للامتحان" };
+  return { key: "ready", en: "75% and above", ar: "75٪ وأكتر" };
 }
 
 export const SUPPORT_TITLE = "كيف تدعم المذاكرة هذا الأسبوع؟";
@@ -106,7 +106,6 @@ export function buildSupportTip({ weekCount = null } = {}) {
 const line = (c) => `${chapterLabel(c.topic)} (${c.accuracy}%)`;
 
 export function buildSummaryText(profile, stats, report) {
-  const status = scoreStatus(stats.accuracy);
   const header = [
     cleanMeta(profile.school, { needsLetter: true }),
     cleanMeta(profile.school_year),
@@ -120,7 +119,7 @@ export function buildSummaryText(profile, stats, report) {
     "",
     `Day streak: ${stats.streak}`,
     `Questions solved: ${stats.attempts} (${stats.weekCount} in the last 7 days)`,
-    `Overall score: ${stats.accuracy == null ? "no answers yet" : `${stats.accuracy}%${status ? ` · ${status.en}` : ""}`}`,
+    `Overall score: ${stats.accuracy == null ? "no answers yet" : `${stats.accuracy}%`}`,
     "",
     `Strongest: ${report.strongest.length ? report.strongest.map(line).join(", ") : "not enough data yet"}`,
     `Needs work: ${
