@@ -56,9 +56,9 @@ export default function Navbar() {
   const { pathname } = useLocation();
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl print:hidden">
+    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background print:hidden">
       <div className={cx(pageWidth(pathname), "relative grid h-16 grid-cols-2 items-center md:grid-cols-[1fr_auto_1fr]")}>
-        {/* Left: logo, and the owl in the same row so it can only ever move inside the header. */}
+        {/* Left: the wordmark. No mascot in the header: she was asked off it on every page. */}
         <div className="flex items-center justify-self-start">
           <Link to="/" className="flex items-center gap-2.5">
             <BrandLogo />

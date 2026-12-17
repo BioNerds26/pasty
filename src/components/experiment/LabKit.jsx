@@ -26,7 +26,7 @@ export function SimulatedChip({ className }) {
 // lab passes nothing and gets exactly what it had before.
 export function ConstantsBar({ constants = CONSTANTS }) {
   return (
-    <div className="sticky top-16 z-30 -mx-4 border-b border-border/60 bg-background/95 px-4 py-2 backdrop-blur">
+    <div className="sticky top-16 z-30 -mx-4 border-b border-border/60 bg-background px-4 py-2">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
         <span className="mr-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
           Constant
