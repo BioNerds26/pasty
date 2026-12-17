@@ -109,3 +109,54 @@ export function summariseGuestSet(questions, answers) {
   const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
   return { total, correct, percent, rows, counts };
 }
+
+/* ------------------------------------------------------------------ */
+/* Where the marks went                                               */
+/* ------------------------------------------------------------------ */
+
+// The formats the app marks itself: the answer is compared to what the row stores, so a visitor with no
+// account can be told exactly what they lost. A written answer is self-marked against the mark scheme,
+// which is a different promise, so it is not in this list and the free five never rely on it.
+export const AUTO_MARKED_FORMATS = ["mcq", "mcq_table", "matching", "tick_table", "complete_table"];
+
+export const isAutoMarked = (question) => AUTO_MARKED_FORMATS.includes(String(question?.format ?? ""));
+
+// The questions of one set the visitor did not get fully right, with the question row itself so the page
+// can name the paper and show the mark scheme. A skipped question is counted in the dots but never listed
+// here: there is no answer of theirs to explain.
+export function missRows(questions, answers) {
+  const { rows } = summariseGuestSet(questions, answers);
+  const byId = new Map((questions ?? []).map((q) => [q?.id, q]));
+  const out = [];
+  for (const row of rows) {
+    if (row.state === "correct" || row.state === "skipped") continue;
+    const question = byId.get(row.id);
+    if (!question) continue;
+    out.push({ question, state: row.state, marks: row.marks, max: row.max });
+  }
+  return out;
+}
+
+// The same misses grouped by the chapter they came from, earliest chapter first, so the result screen can
+// say where the marks went instead of only how many. A question with no chapter is its own last group.
+export function missesByChapter(questions, answers) {
+  const groups = [];
+  const index = new Map();
+  for (const miss of missRows(questions, answers)) {
+    const number = Number(miss.question?.topic?.chapter_number);
+    const hasChapter = Number.isFinite(number);
+    const key = hasChapter ? `c${number}` : "c?";
+    let group = index.get(key);
+    if (!group) {
+      group = {
+        chapterNumber: hasChapter ? number : null,
+        chapterTitle: String(miss.question?.topic?.title ?? "").trim() || null,
+        misses: [],
+      };
+      index.set(key, group);
+      groups.push(group);
+    }
+    group.misses.push(miss);
+  }
+  return groups.sort((a, b) => (a.chapterNumber ?? 999) - (b.chapterNumber ?? 999));
+}

@@ -40,17 +40,24 @@ const CHUNK = 50; // rows per insert when saving to the account
 // per format. Pinned for the FIRST set only - "Try 5 new questions" goes back to the random
 // shuffle, so a visitor who wants more still gets more instead of meeting the same five again.
 // A board with no entry here keeps the random behaviour.
-// Chosen for: published, visible to a logged-out visitor (checked with the anon key), chapters 1-2,
-// no stem images, one per format. The matching question asks for three lines from a single left box,
-// which the component draws now: it was pinned away while a box could only hold one link, and it comes
-// back now that a left box can carry several. Its stem is clean prose, not a flattened table.
+// Chosen for: published, visible to a logged-out visitor (checked with the anon key), chapters 1-2, no stem
+// images, one per format, and every one of them marked by the app itself (mcq, matching, tick_table,
+// complete_table, mcq_table) so a guest is never asked to score their own answer. The matching question asks
+// for three lines from a single left box, which the component draws now: it was pinned away while a box could
+// only hold one link, and it comes back now that a left box can carry several. Its stem is clean prose, not a
+// flattened table.
+//
+// The mcq and the mcq_table were replaced: both of the ids they used to name (0610_s26_13_q2 and
+// 0610_w21_12_q2) are published, but they sit past the 1000 rows the page can fetch, so pickFirstSet never saw
+// them and every first set was silently three pinned questions plus two random ones. These two are inside that
+// window, so the five a visitor meets are really the five written here.
 export const GUEST_FIRST_SET = {
   cambridge_0610: [
-    "117a86c1-1f57-4c49-a565-7c605ecfb1fd", // mcq           - how many pairs of jointed legs an insect has
+    "b190705a-c128-4940-82b9-46ae113e1f10", // mcq           - naming a species with the binomial system
     "c0f94b02-8ad2-4382-bd77-dc02b82c050a", // matching      - three links from one box, sexual reproduction
     "171e240c-e3ba-4979-8818-1b4898544ca1", // tick_table    - three rows of arthropod groups
     "b45d1b5c-5ec7-48f4-9f82-fa750a19d516", // complete_table - two vertebrate groups
-    "8669a020-bae7-4f66-91a3-0f538be8571e", // mcq_table     - which animal is a mammal
+    "0df8b1eb-728b-4ec7-963b-d8393348f494", // mcq_table     - which features animal cells share with plant cells
   ],
 };
 
