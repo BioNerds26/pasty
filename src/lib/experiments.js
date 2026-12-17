@@ -6,10 +6,10 @@
 //
 // EVERY NUMBER THIS FILE PRODUCES IS SIMULATED. The page says so wherever a reading appears.
 
-// The switch. A student sees the lab only when this is true; an admin can always open it to
-// review. It is false on purpose: the accepted answers in this experiment have not been read by
-// a biology teacher yet, and nothing goes live to students before they have been.
-export const EXPERIMENTS_ENABLED = false;
+// This experiment is not switched on here. It is a row in public.feature_flags (key
+// "enzyme_lab"), managed from Admin -> Test features, and it starts at Admins only. The accepted
+// answers below have not been read by a biology teacher yet, and nothing goes live to students
+// before they have been.
 
 export const EXPERIMENT = {
   id: "enzyme-temperature",

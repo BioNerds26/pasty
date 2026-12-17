@@ -24,12 +24,12 @@ import {
   VariableCard,
 } from "../components/experiment/LabKit";
 import { useAuth } from "../lib/auth";
+import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 import {
   DEPENDENT_CHOICES,
   EXPERIMENT,
-  EXPERIMENTS_ENABLED,
   TEMPERATURES,
   VARIABLES,
   anomalyAt,
@@ -681,11 +681,12 @@ export function ExperimentClosed() {
   );
 }
 
-// The route's guard: a student sees the closed page until the switch is on; an admin can always
-// open it to review.
+// The route's guard: Admin -> Test features decides who sees the lab. Anything new there starts
+// at "Admins only", so a student only gets this page once the teacher has moved it to "Everyone".
 export function ExperimentEnzymeRoute() {
-  const { isAdmin, profileLoading } = useAuth();
-  if (profileLoading) return null;
-  if (!EXPERIMENTS_ENABLED && !isAdmin) return <ExperimentClosed />;
+  const { profileLoading } = useAuth();
+  const feature = useFeature("enzyme_lab");
+  if (profileLoading || feature.loading) return null;
+  if (!feature.visible) return <ExperimentClosed />;
   return <ExperimentEnzyme />;
 }

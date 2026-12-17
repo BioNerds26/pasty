@@ -4,6 +4,7 @@ import { BellPlus, FileUp, Power, ShieldCheck, TriangleAlert, Wrench } from "luc
 
 import AnnouncementsManager from "../../components/admin/AnnouncementsManager";
 import BulkImportModal from "../../components/admin/BulkImportModal";
+import FeaturesManager from "../../components/admin/FeaturesManager";
 import FreeTopics from "../../components/admin/FreeTopics";
 import OrdersManager, { countPendingOrders } from "../../components/admin/OrdersManager";
 import Modal from "../../components/Modal";
@@ -236,6 +237,7 @@ export default function Admin() {
             { value: "messages", label: "Messages & quizzes" },
             { value: "parents", label: "Parent links" },
             { value: "free", label: "Free topics" },
+            { value: "features", label: "Test features" },
             { value: "stats", label: "Counters" },
             { value: "ai-grading", label: "AI grading" },
           ]}
@@ -259,6 +261,7 @@ export default function Admin() {
       {tab === "messages" && <AnnouncementsManager />}
       {tab === "parents" && <ParentLinks />}
       {tab === "free" && <FreeTopics />}
+      {tab === "features" && <FeaturesManager />}
       {tab === "stats" && <QuestionStats />}
     </div>
   );

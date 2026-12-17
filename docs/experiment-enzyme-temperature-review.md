@@ -4,7 +4,8 @@ Everything below is what the virtual lab (`/experiments/enzyme-temperature`) tre
 It is written by the agent that built the page, not by a biology teacher, so **every line is
 marked for review** before the flag is switched on for students.
 
-The page itself is behind `EXPERIMENTS_ENABLED` in `src/lib/experiments.js`, which is `false`.
+The page itself is behind the `enzyme_lab` switch in Admin -> Test features, which starts at
+**Admins only**.
 
 ## 1. The design step (written here)
 
