@@ -246,9 +246,49 @@ function listAnswersMatch(inputItems, targetItems) {
   return true;
 }
 
+// A genotype cell (AA, Aa, aa) is decided by case: lowercasing makes all three the same answer.
+// A cell is compared as written only when its own accepted answers say case matters - two of them
+// differing only by case, a homozygous pair (a letter doubled), or a short mixed-case token such
+// as Aa or pH. Everything else keeps the lowercased comparison, so a cell accepting "lh" or "LV"
+// still accepts "LH".
+const HOMOZYGOUS_SHAPE = /^([A-Za-z])\1$/;
+const SHORT_MIXED_CASE = /^(?=.{1,3}$)(?=.*[A-Z])(?=.*[a-z]).+$/;
+
+function cleanExact(val) {
+  return String(val ?? "")
+    .trim()
+    .replace(/[.,;:!?()'"`]/g, "")
+    .replace(/\s+/g, " ");
+}
+
+// aA and Aa are the same genotype: the dominant allele is written first. AA, Aa and aa stay three
+// different answers.
+function canonicalPair(text) {
+  const t = cleanExact(text);
+  // Only a pair that differs in case is a genotype written the other way round: "aA" reads as
+  // "Aa". "AA" and "aa" are homozygous and stay exactly as written.
+  if (/^[A-Za-z]{2}$/.test(t) && t[0] !== t[1] && t[0].toLowerCase() === t[1].toLowerCase()) {
+    return t[0].toUpperCase() + t[1].toLowerCase();
+  }
+  return t;
+}
+
+export function caseMatters(cell) {
+  const accepted = (cell.accepted ?? []).map((a) => String(a).trim()).filter(Boolean);
+  if (accepted.some((a) => accepted.some((b) => a !== b && a.toLowerCase() === b.toLowerCase()))) return true;
+  return accepted.some((a) => HOMOZYGOUS_SHAPE.test(a) || SHORT_MIXED_CASE.test(a));
+}
+
 function acceptedMatches(cell, accRaw, rawInput) {
   const input = cleanText(rawInput);
   if (!input || !accRaw) return false;
+
+  // Cells whose own answers say case matters are compared as written, and exactly: no typo
+  // tolerance, because "AA" and "Aa" are one letter apart and mean different genotypes.
+  if (caseMatters(cell)) {
+    const want = canonicalPair(accRaw);
+    return Boolean(want) && canonicalPair(rawInput) === want;
+  }
 
   // A choice cell or a cell the author marked strict takes an exact answer and nothing else.
   if (cell.kind === "choice" || cell.kind === "symbol" || cell.strictExact) {

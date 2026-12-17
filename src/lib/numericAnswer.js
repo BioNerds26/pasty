@@ -134,11 +134,18 @@ function approx(a, b) {
 }
 
 function roundsTo(candidate, target, { sf, dp }) {
+  // The declared precision has to describe the key itself before it can credit anything. A row
+  // that says dp: 0 for a value of 0.42 is contradictory, and comparing after rounding then
+  // accepts any number that rounds to the same integer: 0.43, 0.1, even 4.9 all paid for 0.42.
+  // With a coherent row the rounding still credits a more precise correct answer, which is what
+  // the mark schemes ask for, but never a different number.
   if (dp !== null && dp !== undefined) {
-    return approx(Number(candidate.toFixed(dp)), Number(target.toFixed(dp)));
+    if (!approx(Number(target.toFixed(dp)), target)) return false;
+    return approx(Number(candidate.toFixed(dp)), target);
   }
   if (sf !== null && sf !== undefined) {
-    return approx(Number(candidate.toPrecision(sf)), Number(target.toPrecision(sf)));
+    if (!approx(Number(target.toPrecision(sf)), target)) return false;
+    return approx(Number(candidate.toPrecision(sf)), target);
   }
   return false;
 }
