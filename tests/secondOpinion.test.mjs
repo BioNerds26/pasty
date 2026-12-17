@@ -7,7 +7,7 @@
 //      capped by one budget, and any failure leaves the matcher's verdict exactly as it was.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gradeCompleteTable, isCellAnswerCorrect } from "../src/lib/completeTable.js";
+import { gradeCompleteTable, isCellAnswerCorrect, samePolarity } from "../src/lib/completeTable.js";
 import { checkRejectedCells } from "../src/lib/secondOpinion.js";
 
 /* ------------------------------- 1. rejections are escalated ------------------------------- */
@@ -120,4 +120,28 @@ test("a blank answer is never sent", async () => {
   });
   assert.equal(calls, 0);
   assert.equal(accepted.size, 0);
+});
+
+/* ------------------------- polarity: a denial is not the answer ------------------------- */
+
+const deny = (accepted, answer) => isCellAnswerCorrect({ kind: "short", accepted: [accepted] }, answer);
+
+test("a denial no longer pays for the accepted answer", () => {
+  assert.equal(deny("muscle contraction", "not muscles contract"), false, "the stem rule used to pay this");
+  assert.equal(deny("generations", "not generation"), false);
+  assert.equal(deny("antibiotics", "no antibiotics"), false, "the token set used to ignore the no");
+  assert.equal(deny("saturated", "unsaturated"), false, "two edits used to swallow the prefix");
+});
+
+test("the answers that must still score, do", () => {
+  assert.equal(deny("muscle contraction", "muscle contraction"), true);
+  assert.equal(deny("no sugar", "no sugar"), true, "an accepted answer may carry the negator itself");
+  assert.equal(deny("thermostat", "a thermostat"), true);
+  assert.equal(deny("no antibiotics", "antibiotics"), false, "and the reverse direction is refused too");
+});
+
+test("polarity is a comparison, not a reading of meaning", () => {
+  assert.equal(samePolarity("muscle contraction", "muscle contraction"), true);
+  assert.equal(samePolarity("not muscles contract", "muscle contraction"), false);
+  assert.equal(samePolarity("doesn't increase", "does not increase"), true, "n't reads as not");
 });
