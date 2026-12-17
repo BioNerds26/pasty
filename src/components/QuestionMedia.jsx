@@ -167,7 +167,7 @@ export function InlineImageBox({ item, compactHeight = false, onHide = null }) {
               ? "max-h-none w-[165%] max-w-none sm:w-[140%]"
               : compactHeight
                 ? "max-h-56 w-auto max-w-full"
-                : "max-h-80 w-auto max-w-full sm:max-h-96"
+                : "h-auto w-full max-w-full"
           )}
         />
       </div>
@@ -215,7 +215,9 @@ export function InlineMediaViewer({
     );
   }
 
-  // حالة صورتين فأكثر: فتح مستقل لأي عدد من الصور
+  // صورتين فأكثر: أول صورتين بيتعرضوا كاملين تحت بعض، لأن أسئلة كتير بتحتاج المفتاح والصورة مع بعض
+  // (زي مفتاح ثنائي التفرع وصورة ست طيور). الباقي مصغّر بيتفتح بالضغط. قبل كده كانوا كلهم 38 بكسل.
+  const fullCount = Math.min(2, media.length);
   const currentUrls = onToggleMedia ? openUrls || [] : internalUrls;
   const openItems = media.filter((m) => currentUrls.includes(m.url));
 
@@ -234,7 +236,10 @@ export function InlineMediaViewer({
   return (
     <div className={cx("space-y-3", className)}>
       <div className="flex flex-wrap gap-2">
-        {media.map((item) => {
+        {media.map((item, i) => {
+          if (i < fullCount) {
+            return <InlineImageBox key={item.url} item={item} />;
+          }
           const isOpen = currentUrls.includes(item.url);
           const thumbBroken = failedThumbs.has(item.url);
 
