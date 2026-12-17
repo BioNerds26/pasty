@@ -10,6 +10,8 @@ import assert from "node:assert/strict";
 import {
   FEATURE_DEFAULTS,
   FEATURE_STATES,
+  FEATURE_STATE_WORDS,
+  featureActions,
   isFeatureState,
   isFeatureVisible,
   mergeFeatures,
@@ -70,4 +72,38 @@ test("a row the build does not know about is still listed, not dropped", () => {
   assert.ok(mascot, "an older row stays in the list");
   assert.equal(mascot.state, "admins");
   assert.equal(rows.length, Object.keys(FEATURE_DEFAULTS).length + 1);
+});
+
+test("the control is two buttons, never a state to decode", () => {
+  for (const state of FEATURE_STATES) {
+    const actions = featureActions(state);
+    assert.equal(actions.length, 2, `${state} shows two buttons`);
+    for (const a of actions) {
+      assert.ok(FEATURE_STATES.includes(a.to), `${state}: "${a.label}" leads somewhere real`);
+      assert.notEqual(a.to, state, `${state}: no button offers the state it is already in`);
+      assert.ok(a.label && a.hint, "every button says what it does and what it costs");
+    }
+    assert.equal(new Set(actions.map((a) => a.to)).size, 2, `${state}: the two buttons differ`);
+  }
+});
+
+test("off offers a way to try it, on offers a way to switch it off", () => {
+  const off = featureActions("off").map((a) => a.label);
+  assert.deepEqual(off, ["Try it", "Turn on for everyone"]);
+
+  const admins = featureActions("admins");
+  assert.equal(admins[0].to, "everyone");
+  assert.equal(admins[1].to, "off", "the second button is always the off switch");
+  assert.equal(admins[1].label, "Switch it off");
+
+  const everyone = featureActions("everyone");
+  assert.equal(everyone[0].to, "admins", "back to you only, without going dark");
+  assert.equal(everyone[1].to, "off");
+});
+
+test("every state has words a teacher would use", () => {
+  assert.equal(FEATURE_STATE_WORDS.off, "Off");
+  assert.equal(FEATURE_STATE_WORDS.admins, "On for you only");
+  assert.equal(FEATURE_STATE_WORDS.everyone, "On for everyone");
+  for (const state of FEATURE_STATES) assert.ok(FEATURE_STATE_WORDS[state]);
 });
