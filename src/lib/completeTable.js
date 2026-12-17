@@ -9,6 +9,32 @@ function cleanText(val) {
     .replace(/\s+/g, " ");
 }
 
+// A second, looser normalisation used only for a free-text cell (never for a choice, symbol or
+// strict cell). A hyphen, a dash or a slash is a word break, not a different word, and a, an and
+// the carry no marking meaning: "water bath with a thermostat" is the same answer as the scheme's
+// "water-bath with thermostat".
+const IGNORED_WORDS = new Set(["a", "an", "the"]);
+
+function looseText(val) {
+  return cleanText(val)
+    .replace(/[-\u2010-\u2015/]/g, " ")
+    .split(" ")
+    .filter((w) => w && !IGNORED_WORDS.has(w))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// The shortest word that may stand for a longer one: "thermostat" for "thermostatically" (the
+// shorter word is the whole start of the longer one), but never "thermometer", which only shares
+// "thermo" and is a different piece of equipment. Eight letters is the floor, so short answers
+// such as "lid", "bath" or "water" can never be stretched this way.
+const STEM_MIN = 8;
+
+function stemMatches(short, long) {
+  return short.length >= STEM_MIN && long.length > short.length && long.startsWith(short);
+}
+
 function levenshtein(a, b) {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -93,7 +119,8 @@ export function normalizeCompleteTableOptions(rawOptions) {
                 // لو الخانة ليها اختيارات خاصة بيها بدل البنك المشترك
                 choices: Array.isArray(cell?.choices) ? cell.choices : null,
                 strictExact: Boolean(cell?.strictExact),
-                marks: Number.isFinite(cellMarks) && cellMarks >= 0 ? cellMarks : 1,
+                marks: Number.isFinite(cellMarks) && cellMarks >= 0 ? cellMarks : 1,
+
               };
             })
           : [],
@@ -137,7 +164,8 @@ export function normalizeCompleteTableOptions(rawOptions) {
     ? parsed.distinctCellsOnly.map((c) => String(c ?? "").trim()).filter(Boolean)
     : [];
 
-  return { columns, choiceBank, sourceTableImage, rows, groups, distinctCells, distinctAliases, distinctCellsOnly };
+  return { columns, choiceBank, sourceTableImage, rows, groups, distinctCells, distinctAliases, distinctCellsOnly };
+
 }
 
 export function getEditableCells(rawOptions) {
@@ -237,6 +265,18 @@ export function isCellAnswerCorrect(cell, rawInput) {
   });
   if (exact) return true;
 
+  // The same answer with a hyphen written as a space, or with an article added or left out.
+  const loose = looseText(rawInput);
+  if (loose) {
+    const looseTargets = cell.accepted.map((accRaw) => looseText(accRaw)).filter(Boolean);
+    if (looseTargets.includes(loose)) return true;
+
+    // One word that is the whole start of a word the scheme accepts (thermostat / thermostatically).
+    const acceptedWords = [...new Set(looseTargets.flatMap((t) => t.split(" ")).filter(Boolean))];
+    const inputWords = loose.split(" ").filter(Boolean);
+    if (inputWords.some((word) => acceptedWords.some((target) => stemMatches(word, target)))) return true;
+  }
+
   // تسامح في غلطة إملائية واحدة للكلمات من 5 حروف فأكتر (زي mitochondria / glucose)
   return cell.accepted.some((accRaw) => {
     const target = cleanText(accRaw);
@@ -258,7 +298,8 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
   const editableIds = new Set(editable.map((c) => c.id));
   const cellResults = {};
   const groupResults = {};
-  const groupErrors = [];
+  const groupErrors = [];
+
   let earnedRaw = 0;
   let totalRaw = 0;
   let correctCells = 0;
@@ -270,11 +311,16 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
       expected: cell.displayAnswer,
       userValue: String(answers[cell.id] ?? "").trim(),
     };
-    correctCells += ok ? 1 : 0;
-    // A cell inside a group earns nothing on its own: its marks belong to the group.
-    if (groupedIds.has(cell.id)) return;
-    totalRaw += cell.marks;
-    if (ok) earnedRaw += cell.marks;
+    correctCells += ok ? 1 : 0;
+
+    // A cell inside a group earns nothing on its own: its marks belong to the group.
+
+    if (groupedIds.has(cell.id)) return;
+
+    totalRaw += cell.marks;
+
+    if (ok) earnedRaw += cell.marks;
+
   });
 
   for (const group of groups) {
@@ -430,7 +476,8 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
       markedCells.length + groups.length > 0 &&
       correctMarkedCells === markedCells.length &&
       groups.every((g) => groupResults[g.id]?.isCorrect) &&
-      duplicateCells.length === 0,
+      duplicateCells.length === 0,
+
     correctCells,
     totalCells: editable.length,
     correctMarkedCells,
@@ -438,7 +485,8 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
     groups: groupResults,
     groupErrors,
     duplicateCells,
-    distinctProblems,
+    distinctProblems,
+
     cellResults,
   };
 }
