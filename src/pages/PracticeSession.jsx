@@ -30,6 +30,8 @@ import { gradeNumericAnswer, hasAnyNumericEntry } from "../lib/numericAnswer";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
+import { usePilot } from "../lib/maintenance";
+import PilotCard from "../components/PilotCard";
 import {
   applyPaperFilter,
   applyYearRangeFilter,
@@ -70,6 +72,7 @@ export default function PracticeSession() {
   const yearScope = useYear9Scope(profile);
   const vertical = profile?.practice_layout === "vertical";
   const freeTopics = useFreeTopics(board);
+  const pilot = usePilot();
   const resume = params.get("resume") === "1";
 
   const mode = params.get("mode") || "classified";
@@ -573,15 +576,21 @@ export default function PracticeSession() {
             {mode === "past" ? "Past papers are part of Pasty Pro" : "These chapters are part of Pasty Pro"}
           </h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {freeNote(freeTopics, "free to try")} Upgrade to unlock everything for your exam board.
+            {pilot
+              ? `${freeNote(freeTopics, "free to try")} Message us on WhatsApp and we will set up your account.`.trim()
+              : `${freeNote(freeTopics, "free to try")} Upgrade to unlock everything for your exam board.`.trim()}
           </p>
-          <button
-            type="button"
-            onClick={() => setUpgradeOpen(true)}
-            className="mt-6 inline-flex h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-          >
-            Upgrade to Pasty Pro
-          </button>
+          {pilot ? (
+            <PilotCard className="mt-6 border-0 bg-transparent p-0" note="We will activate it for you." />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setUpgradeOpen(true)}
+              className="mt-6 inline-flex h-11 items-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+            >
+              Upgrade to Pasty Pro
+            </button>
+          )}
         </div>
         <UpgradeModal
           open={upgradeOpen}

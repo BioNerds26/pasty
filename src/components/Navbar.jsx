@@ -3,6 +3,7 @@ import { BookOpenCheck, CalendarCheck, CalendarClock, LayoutDashboard, LogIn, Sh
 
 import { useAuth } from "../lib/auth";
 import { pageWidth } from "../lib/layout";
+import { usePilot } from "../lib/maintenance";
 import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
 import BrandLogo from "./BrandLogo";
@@ -51,6 +52,7 @@ function AvatarLink({ user, profile }) {
 export default function Navbar() {
   const { user, profile, loading, isPro, isExpired, isAdmin } = useAuth();
   const { openUpgrade } = useUpgrade();
+  const pilot = usePilot();
   const { pathname } = useLocation();
 
   return (
@@ -95,7 +97,7 @@ export default function Navbar() {
               className="hidden h-9 items-center gap-1.5 rounded-full border border-border/60 bg-transparent px-3.5 text-sm font-medium transition hover:bg-muted md:inline-flex"
             >
               <Sparkles className="size-4 text-primary" />
-              {isExpired ? "Renew Pro" : "Upgrade to Pro"}
+              {pilot ? "Get access" : isExpired ? "Renew Pro" : "Upgrade to Pro"}
             </button>
           )}
 

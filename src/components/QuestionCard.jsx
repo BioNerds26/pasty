@@ -180,6 +180,15 @@ export default function QuestionCard({
   const ownMedia = normalizeMediaList(ownUrls);
   const clickableMedia = [...ownMedia, ...sharedMedia];
 
+  // Some MCQ rows have their four choices printed inside the figure, so every option text is empty.
+  // Rendering "Option A" next to a picture of the choices reads like a broken button: the letter
+  // stands on its own and one line says where the choices are.
+  const optionsAreInTheFigure =
+    isMcq &&
+    options.length > 0 &&
+    options.every(({ text }) => !String(text ?? "").trim()) &&
+    clickableMedia.length > 0;
+
   function toggleOwnUrl(url) {
     setOpenOwnUrls((prev) =>
       prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
@@ -562,7 +571,12 @@ export default function QuestionCard({
 
           {isMcq ? (
             <>
-              <div className="mt-8 space-y-3" role="radiogroup" aria-label="Answer options">
+              {optionsAreInTheFigure && (
+                <p className="mt-8 text-sm text-muted-foreground">
+                  The choices are in the figure above. Pick the letter that matches it.
+                </p>
+              )}
+              <div className={cx("space-y-3", optionsAreInTheFigure ? "mt-3" : "mt-8")} role="radiogroup" aria-label="Answer options">
                 {options.map(({ key, text }) => {
                   const state = optionState(key);
                   return (
@@ -586,7 +600,7 @@ export default function QuestionCard({
                       >
                         {key}
                       </span>
-                      <span className="flex-1">{text || `Option ${key}`}</span>
+                      <span className="flex-1">{text || (optionsAreInTheFigure ? null : `Option ${key}`)}</span>
                       {state === "correct" && <CircleCheck className="size-5 shrink-0" />}
                       {state === "wrong" && <CircleX className="size-5 shrink-0" />}
                     </button>

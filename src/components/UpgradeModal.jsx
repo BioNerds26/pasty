@@ -13,11 +13,13 @@ import {
   useSubscriptionPlans,
   useWallet,
 } from "../lib/orders";
+import { usePilot } from "../lib/maintenance";
 import { useParentInvite } from "../lib/parentInvite";
 import { PLAN_FEATURES, INSTAPAY_NUMBER, VODAFONE_CASH_NUMBER, formatDate, formatEgp } from "../lib/plan";
 import { normalizeRef } from "../lib/referral";
 import { cx } from "../lib/utils";
 import Modal from "./Modal";
+import PilotCard from "./PilotCard";
 
 const defaultPlanId = (plans) => (plans.find((p) => p.best) ?? plans[0])?.id;
 
@@ -123,6 +125,7 @@ export default function UpgradeModal({ open, onClose, reason }) {
   const { plans, loaded } = useSubscriptionPlans(open);
   const wallet = useWallet(open);
   const { openInvite } = useParentInvite();
+  const pilot = usePilot();
 
   const [planId, setPlanId] = useState(null);
   const [code, setCode] = useState("");
@@ -198,6 +201,22 @@ export default function UpgradeModal({ open, onClose, reason }) {
   }
 
   const url = pending ? orderWhatsAppUrl(profile, pending) : null;
+
+  // The pilot: no price and no subscribe call to action anywhere. An order the student already
+  // placed keeps its payment step, because that price is a commitment they have already agreed to.
+  if (pilot && !pending) {
+    return (
+      <Modal open={open} onClose={onClose} title={renewing ? "Renew Pasty Pro" : "Pasty Pro"} maxWidth="max-w-xl">
+        <PilotCard
+          note={
+            reason
+              ? `${reason} Message us on WhatsApp and we will set it up for you.`
+              : undefined
+          }
+        />
+      </Modal>
+    );
+  }
 
   return (
     <Modal open={open} onClose={onClose} title={renewing ? "Renew Pasty Pro" : "Upgrade to Pasty Pro"} maxWidth="max-w-3xl">
