@@ -104,15 +104,15 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden">
       <Navbar />
       <OfflineBanner />
       <PlanBanner />
       <main
         className={cx(
           pageWidth(pathname),
-          "flex-1 overflow-x-clip pt-8 print:max-w-none print:p-0",
-          user ? "pb-24 md:pb-10" : "pb-10"
+          "flex-1 overflow-x-hidden pt-8 print:max-w-none print:p-0",
+          user ? "pb-[calc(var(--bottom-nav-h)+1.5rem+env(safe-area-inset-bottom))] md:pb-10" : "pb-10"
         )}
       >
         <Routes>

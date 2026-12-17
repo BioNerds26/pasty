@@ -18,9 +18,6 @@ export default function Footer() {
           <span className="text-lg font-semibold tracking-tight">Pasty</span>
         </Link>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
-          <a href="#features" className={linkClass}>
-            Features
-          </a>
           <a href="#pricing" className={linkClass}>
             Pricing
           </a>

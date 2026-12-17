@@ -32,7 +32,7 @@ export function SimulatedChip({ className }) {
 // row scrolls sideways rather than growing a second line over the bench.
 export function LabHeader({ title, constants = CONSTANTS }) {
   return (
-    <div className="sticky top-16 z-30 -mx-4 border-b border-border/60 bg-background px-4 pb-1.5 pt-2">
+    <div className="sticky top-[var(--header-h)] z-30 -mx-4 border-b border-border/60 bg-background px-4 pb-1.5 pt-2">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">

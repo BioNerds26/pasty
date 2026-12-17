@@ -5,6 +5,11 @@
 /* ---------- Light mode (default) ---------- */
 :root {
   --radius: 0.75rem;
+  /* The real height of the sticky header, written by Navbar on mount and on every resize. Every
+     sticky offset and every scroll jump reads it, so nothing is guessed at 64px any more. */
+  --header-h: 65px;
+  /* The real height of the bottom tab bar, written by MobileBottomNav. 0 when it is not shown. */
+  --bottom-nav-h: 65px;
 
   --brand-navy: #0a1633;
   --brand-blue: #2563eb;

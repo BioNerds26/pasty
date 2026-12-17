@@ -367,10 +367,24 @@ export default function PracticeSession() {
     window.scrollTo({ top: 0 });
   }, [finished, submitted]);
 
-  const scrollToQuestion = useCallback((i) => {
-    setIndex(i);
-    document.getElementById(`question-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // Scroll a question to just below the sticky header. block:"start" put its top edge at the top of the
+  // window, which is under the header, so the first thing a student saw after a jump was a clipped card.
+  const scrollQuestionUnderHeader = useCallback((i, behavior = "smooth") => {
+    const el = document.getElementById(`question-${i}`);
+    if (!el) return;
+    const header = document.querySelector("header");
+    const headerH = header ? header.getBoundingClientRect().height : 65;
+    const top = el.getBoundingClientRect().top + window.scrollY - headerH - 12;
+    window.scrollTo({ top: Math.max(0, top), behavior });
   }, []);
+
+  const scrollToQuestion = useCallback(
+    (i) => {
+      setIndex(i);
+      scrollQuestionUnderHeader(i);
+    },
+    [scrollQuestionUnderHeader]
+  );
 
   const resumedAt = useRef(null);
   useEffect(() => {
@@ -378,7 +392,7 @@ export default function PracticeSession() {
     if (resumedAt.current && questions?.length) {
       const target = resumedAt.current;
       resumedAt.current = null;
-      requestAnimationFrame(() => document.getElementById(`question-${target}`)?.scrollIntoView({ block: "start" }));
+      requestAnimationFrame(() => scrollQuestionUnderHeader(target, "auto"));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeTitle, questions]);
@@ -1001,7 +1015,7 @@ export default function PracticeSession() {
       <div className={vertical ? narrow : column}>{header}</div>
 
       {exam && !submitted && (
-        <div className="sticky top-16 z-30 -mx-4 mb-5 border-b border-border/60 bg-background/90 px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="sticky top-[var(--header-h)] z-30 -mx-4 mb-5 border-b border-border/60 bg-background/90 px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
@@ -1138,7 +1152,7 @@ export default function PracticeSession() {
                   startIndex={block.startIndex}
                   examRunning={examRunning}
                   renderPart={(q, idx, groupProps) => (
-                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-36">
+                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-[calc(var(--header-h)+3.5rem)]">
                       <QuestionCard
                         question={q}
                         userId={userId}
@@ -1164,7 +1178,7 @@ export default function PracticeSession() {
                 block.items.map((q, offset) => {
                   const idx = block.startIndex + offset;
                   return (
-                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-24">
+                    <div key={q.id} id={`question-${idx}`} className="scroll-mt-[calc(var(--header-h)+1rem)]">
                       <p className="mx-auto mb-3 max-w-3xl text-sm font-medium text-muted-foreground">
                         Question {idx + 1} of {questions.length}
                       </p>
