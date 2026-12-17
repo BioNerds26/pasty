@@ -1,3 +1,4 @@
+import { WHATSAPP_NUMBER, waDigits } from "./plan";
 import { supabase } from "./supabase";
 
 // Calls the delete-account Edge Function (see supabase/functions/delete-account/index.ts).
@@ -10,30 +11,35 @@ import { supabase } from "./supabase";
 //                           the gateway then answers the CORS preflight with a 404 and no CORS headers)
 //   FunctionsHttpError   -> the function answered with an error status; its JSON body says why
 //   FunctionsRelayError  -> Supabase could not run the function
+//
+// `error` is the sentence the person reads. Someone deleting their account is deciding whether it
+// happened, so that sentence says what the state is and what to do next. The function name, the error
+// name and the HTTP status go to the console instead (logForOwner), where the site owner can read them.
 export async function deleteAccount(body) {
   let result;
   try {
     result = await supabase.functions.invoke("delete-account", { body });
   } catch (err) {
-    return failure("network", detailOf(err));
+    logForOwner("the request threw", detailOf(err));
+    return failure("network");
   }
 
   const { data, error } = result;
   if (!error) {
     if (data && data.ok === true) return { ok: true };
-    return failure(data?.code || "server_error", data?.error || "The server sent an unexpected reply.");
+    logForOwner("the reply was not ok", data);
+    return failure(data?.code || "server_error");
   }
 
   if (error.name === "FunctionsFetchError") {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) return failure("network", "");
-    return failure(
-      "unreachable",
-      `The delete-account function did not answer. It is probably not deployed yet, or the request was blocked. (${detailOf(error)})`
-    );
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return failure("network");
+    logForOwner("no reply (usually not deployed, or the request was blocked before it answered)", detailOf(error));
+    return failure("unreachable");
   }
 
   if (error.name === "FunctionsRelayError") {
-    return failure("server_error", `Supabase could not run the function. (${detailOf(error)})`);
+    logForOwner("Supabase could not run the function", detailOf(error));
+    return failure("server_error");
   }
 
   // FunctionsHttpError (or anything else with a response): read the status and the JSON body
@@ -41,7 +47,14 @@ export async function deleteAccount(body) {
   const payload = await readBody(error.context);
   const code = typeof payload?.code === "string" ? payload.code : codeFromStatus(status);
   const serverText = payload?.error || payload?.message || "";
+  logForOwner("the server refused", { status, code, serverText });
   return failure(code, serverText, status);
+}
+
+// For the site owner only: the console keeps the technical detail that must never reach the person.
+function logForOwner(what, detail) {
+  if (typeof console === "undefined" || typeof console.error !== "function") return;
+  console.error(`delete-account: ${what}`, detail ?? "");
 }
 
 // Reads the reply body once: JSON when it is JSON, otherwise the first part of the text.
@@ -84,31 +97,33 @@ function detailOf(err) {
 
 // Builds the failure object shown in the UI. `serverText` is what the server said, when it said anything.
 function failure(code, serverText = "", status) {
-  return { ok: false, code, status, error: messageFor(code, serverText, status) };
+  return { ok: false, code, status, error: messageFor(code, serverText) };
 }
 
 // Short, clear text for each failure. Bilingual where the student sees it.
-function messageFor(code, serverText, status) {
-  const httpNote = status ? ` (HTTP ${status})` : "";
+// No function names, no error names, no status codes: none of those tell the person what they need to know.
+function messageFor(code, serverText) {
   switch (code) {
     case "unauthorized":
-      return `Your session has expired. Please log in again. · انتهت الجلسة، سجّل الدخول من جديد.${httpNote}${serverText ? ` ${serverText}` : ""}`;
+      return "Your session has expired. Please log in again. If you cannot log in, the account may already be deleted. · انتهت الجلسة، سجّل الدخول من جديد. ولو مش قادر تدخل، ممكن الحساب يكون اتحذف خلاص.";
     case "forbidden":
-      return `${serverText || "Only admins can delete other accounts."}${httpNote}`;
+      return serverText || "Only admins can delete other accounts.";
     case "admin_protected":
       return "Cannot delete an admin account. · لا يمكن حذف حساب أدمن.";
     case "bad_request":
-      return `${serverText || "The request was not valid."}${httpNote}`;
+      return serverText || "The request was not valid.";
     case "not_found":
       return "Account not found. It may already be deleted.";
     case "network":
-      return serverText
-        ? `No internet connection. Check your connection and try again. · مفيش اتصال بالإنترنت، جرّب تاني. (${serverText})`
-        : "No internet connection. Check your connection and try again. · مفيش اتصال بالإنترنت، جرّب تاني.";
-    case "unreachable":
-      return serverText;
+      return "The request did not go through. Check your connection and try again. · الطلب مالمحش، اتأكد من النت وجرّب تاني.";
+    case "unreachable": {
+      const wa = waDigits(WHATSAPP_NUMBER);
+      const en = `Your account was not deleted. The request did not get through, and deletion is all or nothing, so nothing is half-deleted. Check your connection and press Delete My Account again.${wa ? ` If it still does not work, message us on WhatsApp: ${wa}.` : ""}`;
+      const ar = `حسابك مااتحذفش. الطلب مالمحش للسيرفر، والحذف يا كله يا مفيش، فمفيش نص حذف. اتأكد من النت وادوس «حذف حسابي نهائياً» تاني.${wa ? ` ولو لسه مش شغال، ابعتلنا على واتساب: ${wa}.` : ""}`;
+      return `${en} · ${ar}`;
+    }
     case "server_error":
     default:
-      return `${serverText || "Could not delete the account. Please try again. · حصلت مشكلة، جرّب تاني."}${httpNote}`;
+      return "Could not delete the account. Please try again. · حصلت مشكلة، جرّب تاني.";
   }
 }

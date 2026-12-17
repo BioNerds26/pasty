@@ -131,9 +131,18 @@ export default function ParentReport() {
       </div>
 
       <p className="text-xs text-muted-foreground print:hidden">
-        WhatsApp opens with the summary already typed. It goes to the parent number you gave at signup
-        ({profile.parent_phone || "none saved"}). Include the country code, for example +20, or WhatsApp
-        may not find the chat.
+        {profile.parent_phone ? (
+          <>
+            WhatsApp opens with the summary already typed. It goes to the parent number you gave at signup (
+            <span dir="ltr">{profile.parent_phone}</span>). Include the country code, for example +20, or
+            WhatsApp may not find the chat.
+          </>
+        ) : (
+          <>
+            There is no parent number saved yet, so there is no chat to open. Add one in{" "}
+            <Link to="/profile">your profile</Link> and the button works from then on.
+          </>
+        )}
       </p>
 
       {/* ---------- The report ---------- */}

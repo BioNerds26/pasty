@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import Footer from "./components/Footer";
 import MobileBottomNav from "./components/MobileBottomNav";
@@ -36,11 +36,25 @@ import { captureRefFromUrl } from "./lib/referral";
 import { pageWidth } from "./lib/layout";
 import { cx } from "./lib/utils";
 
-function Placeholder({ title }) {
+// Anything that is not a route. Most people who land here followed a link someone shared, and a shared
+// report link stops working after 30 days (or the moment the student turns sharing off), so say that.
+function NotFound() {
   return (
     <div className="rounded-xl border border-border bg-card p-10 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Coming in a later phase.</p>
+      <h1 className="text-2xl font-semibold tracking-tight">This page does not exist</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        If someone sent you a link to a student report, those links stop working after 30 days, and the
+        student can turn sharing off before that. Ask them to send a new one.
+      </p>
+      <p className="mt-2 text-sm text-muted-foreground" dir="rtl">
+        لو حد بعتلك لينك تقرير، اللينكات دي بتقف بعد 30 يوم، والطالب ممكن يقفل المشاركة قبل كده. اطلب منه يبعتلك واحد جديد.
+      </p>
+      <Link
+        to="/"
+        className="mt-5 inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+      >
+        Go to the home page
+      </Link>
     </div>
   );
 }
@@ -123,7 +137,7 @@ export default function App() {
             </Route>
           </Route>
 
-          <Route path="*" element={<Placeholder title="Page not found" />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       {(pathname === "/" || pathname === "/privacy" || pathname === "/terms") && <Footer />}
