@@ -32,7 +32,7 @@ async function writeFlag(column, on) {
     .eq("id", 1)
     .select(column);
   if (error) throw error;
-  if (!data?.length) throw new Error("Not allowed, or the site_settings table is missing (run the SQL migration).");
+  if (!data?.length) throw new Error("Not allowed, or the site settings table is missing.");
   return Boolean(data[0][column]);
 }
 

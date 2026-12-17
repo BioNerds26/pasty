@@ -93,6 +93,32 @@ test("no line of the app promises a video on every question", () => {
   assert.deepEqual(offences, []);
 });
 
+test("no shipped string carries an instruction meant for whoever runs the site", () => {
+  // Found by sweeping every quoted string for owner notes: a student was being told to "ask the site
+  // owner to run supabase/profile-settings.sql", and the Arabic Pro list carried "(remove this line
+  // if the videos are not ready yet)". Both are notes to a developer rendered to a person.
+  const banned = [/site owner/i, /supabase\/[\w.-]+\.sql/i, /run the (sql|migration)/i, /\(remove this line/i];
+  const offences = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(jsx?)$/.test(entry.name) && !full.includes(`${path.sep}admin${path.sep}`)) {
+        // Admin screens may tell whoever runs the site what to run. Students and parents must not.
+        const text = fs.readFileSync(full, "utf8");
+        for (const line of text.split("\n")) {
+          if (line.trim().startsWith("//")) continue;
+          for (const re of banned) {
+            if (re.test(line)) offences.push(`${path.relative(ROOT, full)} :: ${line.trim().slice(0, 120)}`);
+          }
+        }
+      }
+    }
+  };
+  walk(path.join(ROOT, "src"));
+  assert.deepEqual(offences, []);
+});
+
 test("the four sentences the audit found are gone", () => {
   const gone = [
     "with a video walkthrough for every one",
