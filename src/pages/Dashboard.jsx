@@ -16,7 +16,7 @@ import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { greetingText, useGreetingIndex } from "../lib/greeting";
 import { cleanMeta } from "../lib/report";
-import MascotOwl, { useMascotState } from "../components/MascotOwl";
+import MascotOwl from "../components/MascotOwl";
 import { useUpgrade } from "../lib/upgrade";
 import { useStudentStats } from "../lib/useStudentStats";
 import { useTodayPlan } from "../lib/useTodayPlan";
@@ -56,10 +56,6 @@ export default function Dashboard() {
   const { stats, topics, bookmarkCount } = data;
   const empty = stats.attempts === 0;
   const firstName = profile.full_name.split(" ")[0];
-  // The bubble only has a tail when there is someone to point at: with her switch off she draws
-  // nothing, and a speech bubble whose tail points at empty space reads as broken, which is worst
-  // for the student on their first day, before anything has been switched on for them.
-  const mascotShown = useMascotState().show;
   // "Other" is an option on the signup form, and old rows hold dashes and junk: cleanMeta drops
   // those, so the line shows a year only when it is a real one, and the school on its own when it
   // is not. Nothing invented to fill the gap.
@@ -87,14 +83,7 @@ export default function Dashboard() {
               typed, staged or faded in, because a greeting a student waits for is a greeting he
               has already scrolled past. RTL, so the bubble sits to her right and the text starts
               at the right edge; the tail is on the left, at her beak. */}
-          <div
-            className={
-              "relative rounded-2xl border border-border/60 bg-card px-3.5 py-2.5" +
-              (mascotShown
-                ? " rounded-bl-sm before:absolute before:-left-[5px] before:top-3 before:size-2 before:rotate-45 before:border-b before:border-l before:border-border/60 before:bg-card"
-                : "")
-            }
-          >
+          <div className="relative rounded-2xl rounded-bl-sm border border-border/60 bg-card px-3.5 py-2.5 before:absolute before:-left-[5px] before:top-3 before:size-2 before:rotate-45 before:border-b before:border-l before:border-border/60 before:bg-card">
             <h1 dir="rtl" lang="ar" className="text-balance break-words text-xl font-semibold leading-snug tracking-tight">
               {greetingText(greetingIndex, firstName) + "\u200F"} {/* RLM keeps trailing ! or ؟ on the left end after an English word */}
             </h1>
