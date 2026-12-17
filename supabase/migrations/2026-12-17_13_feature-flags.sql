@@ -42,7 +42,7 @@ insert into public.feature_flags (key, name, description, state) values
   (
     'enzyme_lab',
     'Virtual lab: enzyme and temperature',
-    'The Paper 6 experiment: the student changes the temperature, reads the iodine tube and answers a question on his own readings.',
+    'The Paper 6 experiment on one screen: the student sets the temperature, taps the instruments to read them, meets a reading that does not fit and builds the table and the graph from his own numbers.',
     'admins'
   )
 on conflict (key) do nothing;
