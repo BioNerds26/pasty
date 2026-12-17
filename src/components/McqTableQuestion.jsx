@@ -69,21 +69,21 @@ export default function McqTableQuestion({
       <div
         role="radiogroup"
         aria-label="Answer options table"
-        className="overflow-x-auto rounded-xl border border-border/60 bg-card"
+        className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-card"
       >
-        <table className="w-full border-collapse text-center text-sm sm:text-base">
+        <table className="w-full border-collapse text-center text-xs sm:text-base">
           <thead>
             <tr className="border-b border-border/60 bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <th className="w-16 px-4 py-3 text-left">Option</th>
+              <th className="w-10 px-2 py-3 text-left sm:w-16 sm:px-4">Option</th>
               {headers.map((header, idx) => (
                 <th
                   key={idx}
-                  className="border-l border-border/60 px-4 py-3 text-center"
+                  className="border-l border-border/60 px-2 py-3 text-center sm:px-4"
                 >
                   {header}
                 </th>
               ))}
-              <th className="w-12 border-l border-border/60 px-2 py-3 text-center">
+              <th className="w-8 border-l border-border/60 px-1 py-3 text-center sm:w-12 sm:px-2">
                 <span className="sr-only">Status</span>
               </th>
             </tr>
@@ -124,7 +124,7 @@ export default function McqTableQuestion({
                   }}
                   className={cx("transition-colors outline-none", rowClass)}
                 >
-                  <td className="px-4 py-3.5 text-left">
+                  <td className="px-2 py-3.5 text-left sm:px-4">
                     <span
                       className={cx(
                         "inline-flex size-8 items-center justify-center rounded-lg text-sm font-semibold transition",
@@ -138,13 +138,13 @@ export default function McqTableQuestion({
                   {cells.map((val, cIdx) => (
                     <td
                       key={cIdx}
-                      className="border-l border-border/60 px-4 py-3.5 leading-snug"
+                      className="border-l border-border/60 px-2 py-3.5 leading-snug sm:px-4"
                     >
                       {val}
                     </td>
                   ))}
 
-                  <td className="border-l border-border/60 px-2 py-3.5 text-center">
+                  <td className="border-l border-border/60 px-1 py-3.5 text-center sm:px-2">
                     {state === "correct" && (
                       <CircleCheck className="mx-auto size-5 text-emerald-600 dark:text-emerald-400" />
                     )}

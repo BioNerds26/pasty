@@ -158,7 +158,7 @@ export default function RevisionQuestionItem({
 
       {/* Table MCQ Options (always shown neutrally first; highlighted when revealed) */}
       {isMcqTable && tableData.rows.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-border/60 bg-background/60">
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-background/60">
           <table className="w-full border-collapse text-center text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-border/60 bg-muted/60 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
