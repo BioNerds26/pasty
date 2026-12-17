@@ -1,4 +1,5 @@
 // src/lib/completeTable.js
+import { normalizeThresholds, thresholdMarks } from "./scoreThresholds.js";
 
 function cleanText(val) {
   return String(val ?? "")
@@ -406,11 +407,17 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
   const markedCells = editable.filter((cell) => cell.marks > 0 && !groupedIds.has(cell.id));
   const correctMarkedCells = markedCells.filter((cell) => cellResults[cell.id]?.isCorrect).length;
 
+  // A band table the row declares ("6 correct = 5, 4 or 5 = 4, 3 = 3") replaces the proportional
+  // rule completely: the printed bands are a fact about the paper's mark scheme, and linear scaling
+  // pays one mark less on every rung below the top. A row that declares no bands scores exactly as
+  // it did before.
+  const thresholds = normalizeThresholds(question?.options?.thresholds);
   // Floor, never round: partial credit must not hand out a mark that has not been earned, and the
   // floor is applied last, after groups and duplicates have taken their marks off earnedRaw.
   // Three of four cells with two marks used to round 1.5 up to 2, full marks with one blank.
-  const score =
-    totalRaw > 0
+  const score = thresholds.length
+    ? Math.min(maxMarks, thresholdMarks(thresholds, correctMarkedCells))
+    : totalRaw > 0
       ? Math.min(maxMarks, Math.floor((earnedRaw / totalRaw) * maxMarks))
       : 0;
 
