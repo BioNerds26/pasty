@@ -93,6 +93,13 @@ export function normalizeMatchingOptions(rawOptions) {
     correct[String(lIdx)] = rIdx;
   }
 
+  const thresholds = Array.isArray(parsed?.thresholds)
+    ? parsed.thresholds
+        .map((t) => ({ min: Number(t?.min), marks: Number(t?.marks) }))
+        .filter((t) => Number.isInteger(t.min) && t.min >= 0 && Number.isFinite(t.marks) && t.marks >= 0)
+        .sort((a, b) => b.min - a.min)
+    : [];
+
   const maxLinks =
     typeof parsed?.maxLinks === "number" && parsed.maxLinks > 0
       ? parsed.maxLinks
@@ -179,43 +186,64 @@ export const hasAnyMatch = hasAnyLink;
 export function gradeMatching(question, rawSelection = []) {
   const { left, right, correctPairs } = normalizeMatchingOptions(question?.options);
   const maxMarks = Number(question?.max_marks) || 1;
-  const totalExpected = correctPairs.length;
 
+  // A printed ladder ("5 or 4 correct = 4; 3 = 3") is a fact about the paper, not a preference.
+  const rawThresholds = question?.options?.thresholds;
+  const thresholds = Array.isArray(rawThresholds)
+    ? rawThresholds
+        .map((t) => ({ min: Number(t?.min), marks: Number(t?.marks) }))
+        .filter((t) => Number.isInteger(t.min) && t.min >= 0 && Number.isFinite(t.marks) && t.marks >= 0)
+        .sort((a, b) => b.min - a.min)
+    : [];
+
+  // Marks are paid per correct LINE, which is what the papers say ("five lines, one mark each";
+  // "10 correct lines = 5, 8 or 9 = 4"). The unit is not the box: a three-column question encoded
+  // as two draws two lines from every box, and one box right is two marks there, not one.
+  const correctPerBox = new Map();
   const targetSet = new Set(correctPairs.map(([l, r]) => `${l}:${r}`));
-  const pickedPairs = normalizePairs(rawSelection, left.length, right.length);
+  for (const [l] of correctPairs) correctPerBox.set(l, (correctPerBox.get(l) ?? 0) + 1);
 
+  const pickedPairs = normalizePairs(rawSelection, left.length, right.length);
+  const pickedPerBox = new Map();
+  for (const [l] of pickedPairs) pickedPerBox.set(l, (pickedPerBox.get(l) ?? 0) + 1);
+
+  // "R if more than one line comes from a box" is the paper's own rule on the rows that print it,
+  // and it is also what closes the all-lines exploit: a submission joining every box to every
+  // option over-draws every box, and a box drawn beyond what the scheme draws earns nothing. A box
+  // drawn within its allowance is scored line by line exactly as before.
   let truePositives = 0;
   let falsePositives = 0;
-
-  for (const [lIdx, rIdx] of pickedPairs) {
-    if (targetSet.has(`${lIdx}:${rIdx}`)) {
-      truePositives += 1;
-    } else {
-      falsePositives += 1;
-    }
+  for (const [l, r] of pickedPairs) {
+    const allowed = Math.max(1, correctPerBox.get(l) ?? 1);
+    const drawn = pickedPerBox.get(l) ?? 0;
+    const overDrawn = drawn > allowed;
+    if (targetSet.has(`${l}:${r}`) && !overDrawn) truePositives += 1;
+    else if (!targetSet.has(`${l}:${r}`)) falsePositives += 1;
   }
 
-  // A correct link earns its own mark and a wrong link earns nothing: "R each additional line" in a
-  // CIE scheme rejects the extra line, it does not cancel a correct one elsewhere. So the credited
-  // count is the number of correct links, never reduced by the wrong ones.
   const credited = truePositives;
-  // Floor, never round: three of four pairs with two marks used to round 1.5 up to 2.
-  const score =
-    totalExpected > 0
-      ? Math.min(maxMarks, Math.floor((credited / totalExpected) * maxMarks))
-      : 0;
+  const totalExpected = correctPairs.length;
+
+  let score;
+  if (thresholds.length > 0) {
+    const rung = thresholds.find((t) => credited >= t.min);
+    score = Math.min(maxMarks, rung ? rung.marks : 0);
+  } else {
+    score =
+      totalExpected > 0
+        ? Math.min(maxMarks, Math.floor((credited / totalExpected) * maxMarks))
+        : 0;
+  }
 
   return {
     score,
     maxMarks,
-    isCorrect:
-      totalExpected > 0 &&
-      truePositives === totalExpected &&
-      falsePositives === 0,
+    isCorrect: totalExpected > 0 && credited === totalExpected && falsePositives === 0,
     credited,
     truePositives,
     falsePositives,
-    missedCount: Math.max(0, totalExpected - truePositives),
+    missedCount: Math.max(0, totalExpected - credited),
+    ladder: thresholds.length > 0,
   };
 }
 
