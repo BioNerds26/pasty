@@ -1,7 +1,7 @@
 // src/lib/photosynthesis.js
 //
 // The second virtual lab: photosynthesis and light, Paper 6 style. Pure on purpose (no React, no
-// Supabase), so the flow can be tested without a browser, the same way experiments.js is.
+// Supabase), so the flow can be tested without a browser.
 //
 // EVERY NUMBER THIS FILE PRODUCES IS SIMULATED. The page says so wherever a reading appears.
 //
@@ -9,10 +9,13 @@
 // water, a lamp at different distances, the bubbles of oxygen counted in three minutes, and the
 // rate given per minute. A student who later meets that paper finds his own table in it.
 //
+// The shape is the one the owner asked for after using the first lab: the experiment teaches, it
+// does not quiz. There is one screen, the bench is on it, the student moves the lamp and runs it,
+// reads the counter by tapping the number he read, and the table and graph fill themselves. There
+// is one question at the end, and it is the real paper's.
+//
 // This experiment is not switched on here. It is a row in public.feature_flags (key
-// "photosynthesis_lab"), managed from Admin -> Test features, and it starts at Admins only. The
-// accepted answers below have not been read by a biology teacher yet, and nothing goes live to
-// students before they have been.
+// "photosynthesis_lab"), managed from Admin -> Test features, and it starts at Admins only.
 
 export const PHOTO_EXPERIMENT = {
   id: "photosynthesis",
@@ -24,8 +27,8 @@ export const PHOTO_EXPERIMENT = {
   bankQuestionCode: "0610/62 Oct/Nov 2020 Q2(b)(i)",
 };
 
-// What the bench holds fixed. The constants bar shows these for the whole experiment, and they are
-// the variables the papers name as "should have been kept constant" for this investigation.
+// What the bench holds fixed. The bar shows these the whole time: they are the "everything else
+// stays the same" that makes it a fair test, said as information rather than asked as a question.
 export const PHOTO_CONSTANTS = [
   { id: "temperature", label: "Temp", value: "25 °C" },
   { id: "co2", label: "CO₂", value: "1%" },
@@ -34,235 +37,103 @@ export const PHOTO_CONSTANTS = [
   { id: "lamp", label: "Lamp", value: "60 W" },
 ];
 
-// The four things a plan can name. Only the lamp can be changed on this bench. Temperature and
-// carbon dioxide concentration are the other two independent variables the papers really use
-// (0610/61 Oct/Nov 2021 Q2, 0610/63 May/June 2021 Q2), which is why they are offered here: a
-// student who picks one has not made a silly choice, he has picked a fair test this bench cannot do.
-export const PHOTO_VARIABLES = [
-  { id: "light", label: "Light intensity", note: "how far the lamp is from the plant" },
-  { id: "temperature", label: "Temperature", note: "the water the plant stands in" },
-  { id: "co2", label: "Carbon dioxide concentration", note: "the sodium hydrogencarbonate in the water" },
-  { id: "plant", label: "The plant", note: "which sprig of Elodea you use" },
-  { id: "time", label: "Time you count for", note: "three minutes, or longer" },
-  { id: "lamp", label: "The lamp", note: "a 60 W bulb, or a different one" },
-];
-
-// What a plan could measure. Only one of these is what this bench reads.
-export const PHOTO_DEPENDENT_CHOICES = [
-  {
-    id: "bubbles",
-    label: "Number of bubbles of oxygen in three minutes",
-    note: "the bubble counter, counting every bubble that leaves the plant",
-  },
-  {
-    id: "volume",
-    label: "Volume of gas collected",
-    note: "a gas syringe, in cm³",
-  },
-  {
-    id: "indicator",
-    label: "Colour of hydrogencarbonate indicator",
-    note: "purple, red or yellow",
-  },
-  {
-    id: "temperature",
-    label: "Temperature of the water",
-    note: "the thermometer in the beaker",
-  },
-];
-
 // The distances the lamp can stand at, in cm. These are the paper's own set: 80 to 200 cm.
 export const DISTANCES = [80, 100, 120, 140, 160, 180, 200];
 export const COUNT_SECONDS = 180;
-export const MIN_PLANNED_DISTANCES = 4;
-// The rate has to stop rising somewhere, or there is no plateau to meet. It stops at the near end,
-// so a plan has to bring the lamp close enough to find it.
+// The rate has to stop rising somewhere, or there is no plateau to see. It stops at the near end.
 export const NEAR_DISTANCE = 100;
 
-export function planDistancesProblem(distances = []) {
-  const chosen = [...new Set(distances)].filter((d) => DISTANCES.includes(d));
-  if (chosen.length < MIN_PLANNED_DISTANCES) return "Choose at least four distances.";
-  if (!chosen.some((d) => d <= NEAR_DISTANCE)) {
-    return `Add ${DISTANCES[0]} cm or ${NEAR_DISTANCE} cm: the lamp has to come close enough for the rate to stop rising.`;
-  }
-  return null;
-}
-
-// The one fair plan for this bench: change the light, count the bubbles, hold the rest.
-export const PHOTO_FAIR_PLAN = {
-  independent: "light",
-  dependent: "bubbles",
-  constant: ["temperature", "co2", "plant", "time", "lamp"],
-};
-
-export const photoLabelOf = (id) =>
-  PHOTO_VARIABLES.find((v) => v.id === id)?.label ??
-  PHOTO_DEPENDENT_CHOICES.find((v) => v.id === id)?.label ??
-  id;
-
-// A label that starts a sentence keeps its capital; the same label inside a sentence does not.
-const midSentence = (text) => (/^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text);
-
-const listWords = (items, { mid = false } = {}) => {
-  const names = items.map((id) => (mid ? midSentence(photoLabelOf(id)) : photoLabelOf(id)));
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-};
-
-// The variables a plan leaves free to change: everything that is not the one thing he chose to
-// change and is not held constant.
-export function photoStillChanging(plan = {}) {
-  const { independent, constant = [] } = plan;
-  return PHOTO_VARIABLES.map((v) => v.id).filter((id) => id !== independent && !constant.includes(id));
-}
-
-// The plan with everything held that can be held.
-export function photoHoldEverythingElse(plan = {}) {
-  return { ...plan, constant: PHOTO_VARIABLES.map((v) => v.id).filter((id) => id !== plan.independent) };
-}
-
-// Why this plan is not a fair test, and what to change.
-export function photoPlanProblems(plan = {}) {
-  const { independent, dependent, constant = [] } = plan;
-  const problems = [];
-
-  if (!independent) {
-    problems.push({ code: "no-independent", message: "Choose the one thing you will change." });
-  }
-  if (!dependent) {
-    problems.push({ code: "no-dependent", message: "Choose the one thing you will measure." });
-  }
-
-  const changing = new Set();
-  if (independent) changing.add(independent);
-  for (const id of photoStillChanging({ independent, constant })) changing.add(id);
-
-  if (changing.size > 1) {
-    problems.push({
-      code: "two-changes",
-      changing: [...changing],
-      message: `You changed ${listWords([...changing], { mid: true })} at the same time. If two things change at once you cannot tell which one caused your result, so this was not a fair test.`,
-    });
-  }
-
-  if (independent && independent !== "light") {
-    problems.push({
-      code: "wrong-independent",
-      message: `This bench can only move the lamp. It cannot change the ${midSentence(photoLabelOf(independent))}, so the trial would change the light while you watch something else.`,
-    });
-  }
-
-  if (dependent && dependent !== "bubbles") {
-    problems.push({
-      code: "wrong-dependent",
-      message: `You said you would measure ${photoLabelOf(dependent)}. This bench counts one thing: the bubbles of oxygen leaving the plant in three minutes.`,
-    });
-  }
-
-  if (dependent && constant.includes(dependent)) {
-    problems.push({
-      code: "dependent-constant",
-      message: `You said you would measure ${photoLabelOf(dependent)} and also keep it the same. It can only be one or the other.`,
-    });
-  }
-
-  return problems;
-}
-
-export const isPhotoFairPlan = (plan) => photoPlanProblems(plan).length === 0;
-
-// The plan the retry button puts in place.
-export const photoFixedPlan = () => ({
-  ...PHOTO_FAIR_PLAN,
-  constant: [...PHOTO_FAIR_PLAN.constant],
-});
-
-// One short sentence for a result that cannot be recorded.
-export function photoShortReason(problems = [], plan = {}) {
-  const first = problems[0];
-  if (!first) return "";
-  if (first.code === "two-changes") {
-    const names = first.changing ?? [];
-    if (names.length === 2) return `You changed ${listWords(names, { mid: true })} at the same time.`;
-    return `You changed ${names.length} things at the same time.`;
-  }
-  if (first.code === "wrong-dependent") {
-    return `This bench counts bubbles, not the ${midSentence(photoLabelOf(plan.dependent))}.`;
-  }
-  if (first.code === "wrong-independent") {
-    return `This bench can only move the lamp, not change the ${midSentence(photoLabelOf(plan.independent))}.`;
-  }
-  if (first.code === "dependent-constant") {
-    return `You cannot measure ${midSentence(photoLabelOf(plan.dependent))} and hold it the same.`;
-  }
-  if (first.code === "no-independent" || first.code === "no-dependent") {
-    return "The plan is missing something, so this result has nothing to compare.";
-  }
-  return "This was not a fair test.";
-}
-
-// What the retry button promises, in the student's own plan's words.
-export function photoFixLabel(problems = []) {
-  const first = problems[0];
-  if (!first) return "Fix it and retry";
-  if (first.code === "two-changes") {
-    const extra = (first.changing ?? []).filter((id) => id !== "light");
-    return extra.length
-      ? `Keep ${listWords(extra, { mid: true })} the same and retry`
-      : "Change the light only and retry";
-  }
-  if (first.code === "wrong-dependent" || first.code === "dependent-constant") {
-    return "Count the bubbles instead and retry";
-  }
-  if (first.code === "wrong-independent") {
-    return "Change the light instead and retry";
-  }
-  return "Fix it and retry";
-}
+// The two sentences under the bench. Information, not a question.
+export const WHAT_YOU_DO =
+  "You are changing the light: how far the lamp stands from the plant. You are measuring the oxygen bubbles the plant gives off in three minutes.";
+export const WHY_IT_IS_FAIR =
+  "Everything else stays the same in every trial, the temperature, the carbon dioxide, the plant, the time and the lamp itself, and that is what makes it a fair test.";
 
 // The bubbles counted in three minutes. Cambridge's numbers, from 0610/62 Oct/Nov 2020 Q2(b)(ii):
 // the rate stays level while the lamp is close and then falls away as it is moved back.
 const SIMULATED_BUBBLES = { 80: 312, 100: 312, 120: 309, 140: 264, 160: 162, 180: 96, 200: 57 };
 
 // One reading per (distance, attempt). Deterministic, so the same trial always gives the same
-// number: attempt 1 is the honest reading, attempt 2 a close repeat, and the third attempt at a
-// distance the student repeats is the anomalous one he has to notice and deal with. It follows
-// whichever distance he chooses to repeat, so a plan of four distances can always be finished.
+// number: a second run at the same distance is a close repeat, which is what a repeat is for.
 export function photoReadingFor(distanceCm, attempt) {
   const base = SIMULATED_BUBBLES[distanceCm];
   if (!Number.isFinite(base)) return { bubbles: null, error: true };
-  if (attempt >= 3) return { bubbles: Math.round(base * 0.55), error: false };
   if (attempt === 2) return { bubbles: base + 3, error: false };
+  if (attempt >= 3) return { bubbles: base + 4, error: false };
   return { bubbles: base, error: false };
 }
 
-// Which instrument the student has to read himself. A new distance means moving the lamp, so he
-// reads the metre rule; a repeat means reading the counter he just watched.
-export const photoInstrumentFor = (attempt) => (attempt <= 1 ? "rule" : "counter");
+// Reading the counter is a tap, not typing: the truth and three numbers a student could plausibly
+// read off the same display. Always the same four for the same count, in ascending order so the
+// right answer is not always in the same place.
+export function photoCounterChoices(bubbles) {
+  if (!Number.isFinite(bubbles)) return [];
+  const digits = String(bubbles).split("");
+  const seen = new Set([bubbles]);
+  const distractors = [];
 
-// Both instruments have exactly one right answer.
-export function photoReadingIsRight(instrument, typed, truth) {
-  const value = Number(String(typed ?? "").trim());
-  if (!Number.isFinite(value)) return false;
-  return value === truth;
-}
+  // A number a student could read off the same display: same number of digits, so no leading zero
+  // and nothing that is not on the screen.
+  const offer = (next) => {
+    const number = Number(next.join(""));
+    if (!Number.isFinite(number) || seen.has(number)) return;
+    if (String(number).length !== digits.length) return;
+    seen.add(number);
+    distractors.push(number);
+  };
 
-// What to say when the reading does not match the instrument, without handing over the answer.
-export function photoReadingHint(instrument, truth) {
-  if (instrument === "counter") {
-    return `The counter shows ${truth}. That is how many bubbles left the plant in three minutes: type the whole number.`;
+  // the digits swapped, then each digit read one too high and one too low, in order
+  if (digits[0] !== digits[1]) {
+    const swapped = [...digits];
+    [swapped[0], swapped[1]] = [swapped[1], swapped[0]];
+    offer(swapped);
   }
-  return "Look again: read the number on the rule where the lamp is standing.";
+  for (const delta of [1, -1]) {
+    for (let i = digits.length - 1; i >= 0; i -= 1) {
+      const next = [...digits];
+      next[i] = String((Number(next[i]) + delta + 10) % 10);
+      offer(next);
+    }
+  }
+
+  // three misreadings beside the count he read, then the four in ascending order
+  return [bubbles, ...distractors.slice(0, 3)].sort((a, b) => a - b);
 }
 
-// The rate the paper asks for: bubbles in three minutes, given per minute. One decimal, because a
-// repeat does not always divide exactly.
+const ORDINALS = ["first", "second", "third", "fourth"];
+
+// Why the number he tapped is not the one on the display, without simply saying "wrong".
+export function photoCounterHint(truth, tapped) {
+  const a = String(truth);
+  const b = String(tapped);
+  if (a === b) return "";
+  if (a.length !== b.length) {
+    return `The counter reads ${truth}. You tapped ${tapped}: count the digits on the display.`;
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) {
+      return `The counter reads ${truth}. You tapped ${tapped}: the ${ORDINALS[i] ?? "next"} digit is ${a[i]}, not ${b[i]}.`;
+    }
+  }
+  return `The counter reads ${truth}, not ${tapped}.`;
+}
+
+// The rate the paper asks for: bubbles in three minutes, given per minute.
 export function rateOf(bubbles) {
   if (!Number.isFinite(bubbles)) return null;
   return Math.round((bubbles / (COUNT_SECONDS / 60)) * 10) / 10;
 }
 
-// A row per distance, in distance order, with the readings the student kept.
+// The mean of the readings the student kept.
+export function photoMeanOf(readings = []) {
+  const kept = readings.filter((r) => Number.isFinite(r.bubbles));
+  if (!kept.length) return null;
+  const total = kept.reduce((sum, r) => sum + r.bubbles, 0);
+  return Math.round((total / kept.length) * 10) / 10;
+}
+
+// A row per distance, in distance order, with the rate worked out. The table builds itself from
+// this, which is what "the table fills itself" means.
 export function photoTableRows(trials = []) {
   const byDistance = new Map();
   for (const t of trials) {
@@ -282,14 +153,6 @@ export function photoTableRows(trials = []) {
     });
 }
 
-// The mean of the readings the student kept.
-export function photoMeanOf(readings = []) {
-  const kept = readings.filter((r) => !r.excluded && Number.isFinite(r.bubbles));
-  if (!kept.length) return null;
-  const total = kept.reduce((sum, r) => sum + r.bubbles, 0);
-  return Math.round((total / kept.length) * 10) / 10;
-}
-
 // The plateau: the two nearest distances whose rates are within 5% of each other. That is where
 // light has stopped being the factor that limits the rate, which is the thing this experiment is
 // for. Returns null until the student has run two close distances.
@@ -305,96 +168,39 @@ export function plateauOf(trials = []) {
   return null;
 }
 
-// The two readings that disagree with the anomaly, used to offer the exclusion in the student's
-// own words.
-export function photoAnomalyAt(trials = []) {
-  const byDistance = new Map();
-  for (const t of trials) {
-    if (t.excluded || !Number.isFinite(t.bubbles)) continue;
-    if (!byDistance.has(t.distanceCm)) byDistance.set(t.distanceCm, []);
-    byDistance.get(t.distanceCm).push(t);
-  }
-  for (const [distanceCm, readings] of byDistance) {
-    if (readings.length < 3) continue;
-    const sorted = [...readings].sort((a, b) => a.bubbles - b.bubbles);
-    const lowest = sorted[0];
-    const rest = sorted.slice(1);
-    const restMean = rest.reduce((s, r) => s + r.bubbles, 0) / rest.length;
-    // A fifth below the others is a reading that does not fit, whatever the distance: the counter
-    // missed a stretch of bubbles. Scaled, so a far distance with a small count still shows it.
-    if (restMean - lowest.bubbles > restMean * 0.2) return { distanceCm, reading: lowest, others: rest };
-  }
-  return null;
+// The one line the graph says when the plateau appears, so the student does not have to work out
+// what a level stretch means. This replaces the old exit question about the plateau.
+export function photoPlateauLine(plateau) {
+  if (!plateau?.near || !plateau?.far) return "";
+  const rate = plateau.near.rate;
+  return `Your rate stopped rising: ${rate} bubbles per minute at ${plateau.near.distanceCm} cm and again at ${plateau.far.distanceCm} cm. Close in, light is no longer what limits the plant; the carbon dioxide concentration or the temperature is.`;
 }
 
-// What the student has left to do.
-export function photoNextTask(trials = []) {
-  const distances = new Set(trials.map((t) => t.distanceCm));
-  if (!trials.length) return "Set a distance and run your first trial.";
-  if (![...distances].some((d) => d <= NEAR_DISTANCE)) {
-    return `Run a trial at ${DISTANCES[0]} cm. Something different happens when the lamp is close.`;
-  }
-  if (distances.size < MIN_PLANNED_DISTANCES) {
-    return "Run a trial at another distance. You need at least four to see the pattern.";
-  }
-  // The plateau is the point of the experiment and the exit question is asked on it, so it has to
-  // be in his own readings before he finishes: two near distances at the same rate.
-  if (!plateauOf(trials)) {
-    return `Move the lamp closer: run ${DISTANCES[0]} cm as well. Your rate has to stop rising before you can say what limits it.`;
-  }
-  if (!hasRepeatedDistance(trials)) {
-    return "Repeat one of your distances. A repeat tells you whether your reading is reliable.";
-  }
-  return "You have enough readings. Answer the two questions to finish.";
-}
-
-// One distance read three times, so the student has met a repeat and the mean of a repeat.
-export const hasRepeatedDistance = (trials = []) => {
-  const counts = new Map();
-  for (const t of trials) counts.set(t.distanceCm, (counts.get(t.distanceCm) ?? 0) + 1);
-  return [...counts.values()].some((c) => c >= 3);
-};
-
-export const photoCanFinish = (trials = []) => {
-  const distances = new Set(trials.map((t) => t.distanceCm));
-  return (
-    distances.size >= MIN_PLANNED_DISTANCES &&
-    [...distances].some((d) => d <= NEAR_DISTANCE) &&
-    Boolean(plateauOf(trials)) &&
-    hasRepeatedDistance(trials)
-  );
-};
+// What the bench has to have shown before the paper's question is worth asking: three trials, at
+// two different distances.
+export const enoughForQuestion = (trials = []) =>
+  trials.length >= 3 && new Set(trials.map((t) => t.distanceCm)).size >= 2;
 
 // The accepted answers this experiment writes itself, marked for the teacher's review. The bank
 // question's own accepted answers come from the question row and are not written here.
 export const PHOTO_ANSWER_REVIEW = [
   {
-    id: "independent",
-    where: "Step 1, what will you change",
-    accepted: ["light intensity (the distance of the lamp)"],
+    id: "opening",
+    where: "The two sentences under the bench",
+    accepted: [
+      "changing the light (the distance of the lamp), measuring the bubbles of oxygen in three minutes, everything else held",
+    ],
     markedForReview: true,
   },
   {
-    id: "dependent",
-    where: "Step 2, what will you measure",
-    accepted: ["the number of bubbles of oxygen in three minutes"],
-    markedForReview: true,
-  },
-  {
-    id: "constants",
-    where: "Step 3, what will you keep the same",
-    accepted: ["temperature", "carbon dioxide concentration", "the plant", "the time", "the lamp"],
-    markedForReview: true,
-  },
-  {
-    id: "distances",
-    where: "Step 1, which distances to test",
-    accepted: ["at least four of 80, 100, 120, 140, 160, 180 and 200 cm, including 80 or 100 cm"],
+    id: "counter",
+    where: "The four numbers offered when the counter stops",
+    accepted: ["the count the display shows, with three plausible misreadings beside it"],
     markedForReview: true,
   },
   {
     id: "plateau",
-    where: "Exit question 1, what the plateau means",
+    where: "The line on the graph when the rate stops rising",
     accepted: ["another factor, such as carbon dioxide concentration or temperature, is now limiting"],
     markedForReview: true,
   },
