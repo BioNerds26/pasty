@@ -18,6 +18,7 @@ import { greetingText, useGreetingIndex } from "../lib/greeting";
 import { cleanMeta } from "../lib/report";
 import MascotOwl from "../components/MascotOwl";
 import { useUpgrade } from "../lib/upgrade";
+import { useMascotState } from "../lib/useMascotState";
 import { useStudentStats } from "../lib/useStudentStats";
 import { useTodayPlan } from "../lib/useTodayPlan";
 
@@ -38,6 +39,10 @@ export default function Dashboard() {
   const notice = location.state?.notice; // e.g. the challenge had no questions yet
   const nextStep = useNextStep(); // ONE promo card at a time
   const greetingIndex = useGreetingIndex(); // stable for the whole visit (sessionStorage)
+  // With the other hooks, above the returns below: Dodo's tail is only drawn when she is standing
+  // beside the greeting. Read after an early return this hook changes the hook count between the
+  // skeleton and the page, which is React #310.
+  const mascot = useMascotState();
 
   if (profileLoading || loading) {
     return <DashboardSkeleton />;
@@ -83,7 +88,14 @@ export default function Dashboard() {
               typed, staged or faded in, because a greeting a student waits for is a greeting he
               has already scrolled past. RTL, so the bubble sits to her right and the text starts
               at the right edge; the tail is on the left, at her beak. */}
-          <div className="relative rounded-2xl rounded-bl-sm border border-border/60 bg-card px-3.5 py-2.5 before:absolute before:-left-[5px] before:top-3 before:size-2 before:rotate-45 before:border-b before:border-l before:border-border/60 before:bg-card">
+          <div
+            className={
+              "relative rounded-2xl border border-border/60 bg-card px-3.5 py-2.5" +
+              (mascot.show
+                ? " rounded-bl-sm before:absolute before:-left-[5px] before:top-3 before:size-2 before:rotate-45 before:border-b before:border-l before:border-border/60 before:bg-card"
+                : "")
+            }
+          >
             <h1 dir="rtl" lang="ar" className="text-balance break-words text-xl font-semibold leading-snug tracking-tight">
               {greetingText(greetingIndex, firstName) + "\u200F"} {/* RLM keeps trailing ! or ؟ on the left end after an English word */}
             </h1>
