@@ -63,3 +63,17 @@ export const WEEKLY_VIDEO_NOTE = "Step-by-step video explanations are there for 
 // The revision planner, which told the student to watch a video for every wrong answer
 export const PLANNER_REVIEW_STEP =
   "Review every wrong answer against its mark scheme, where there is one, and watch the video explanation where one has been recorded.";
+
+// The card at the foot of the free practice results screen: the one a signed-out student reads after the five
+// questions, right under the answers they just got. It may only promise what that screen has already shown
+// them, so it says the right answer behind each miss (drawn there for every format), the mark scheme on
+// written questions (scoped the way this file scopes it everywhere else), the free topics, and a study plan.
+//
+// It used to say "الشرح" for the middle clause. No rule catches that word: it is not a video claim in its own
+// letters, but the old headline sold a walkthrough across the whole bank, so a student reads it as video, and
+// a video exists on a small share of the questions. It is here, not inline in the page, so the next sweep
+// sees it.
+export const GUEST_RESULTS_SIGNUP_EN =
+  "Register to unlock the other free topics, the right answer behind each miss, the mark scheme on written questions, and a study plan built around you.";
+export const GUEST_RESULTS_SIGNUP_AR =
+  "سجّل عشان تفتح باقي التوبيكس المجانية، والإجابة الصح ورا كل غلطة، ومارك سكيم الأسئلة المكتوبة، وخطة دراسة مناسبة ليك";
