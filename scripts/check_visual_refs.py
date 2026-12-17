@@ -110,6 +110,67 @@ def _stem_key(text):
     return " ".join((text or "").split()).lower()
 
 
+# A fragment is the other half of the same failure: the row keeps a piece of its own stem with the
+# front cut off, so the sentence it opens with has no subject. "That identifies a structure that
+# contains a haploid nucleus." is the shape: it reads as the second half of a sentence a student
+# never sees. The two examples below are the only ones recovered verbatim; the rest of the six
+# rows are logged by code only.
+CONTINUATION_OPENERS = ("that", "which", "who", "whose")
+
+
+def fragment_shared_stem(row, paper_rows=None):
+    """Return a list of (severity, code, message) when a shared stem is cut short.
+
+    A shared stem is the opening of a question, so it starts with a capital, names the thing the
+    question is about, and finishes its thought. Four signals, weakest last:
+      - the first character is lower case, which no stem does on purpose (block);
+      - it opens with a word that needs a sentence before it: that, which, who, whose (flag);
+      - it runs past twenty characters and stops with no full stop, question mark or colon (flag);
+      - it is less than half the length of this paper's median shared stem, when the paper has at
+        least four of them and that median is at least 80 characters (flag).
+
+    Everything except the lower-case start is a flag rather than a block, because "That enzyme
+    works best at 37 C" and "Photosynthesis is limited by light intensity" are both legitimate
+    openings, and a short stem in a paper of long ones is a read, not a refusal. Six rows in
+    0610_s20_42 (q6_ai to q6_bii) shipped cut short in the same 12 December pass that misassigned
+    22 shared stems, so both failure modes belong to this guard.
+    """
+    shared = (row.get("shared_stem") or "").strip()
+    if not shared:
+        return []
+    first = shared.split()[0]
+    if first[:1].islower():
+        return [(
+            "block", "fragment_shared_stem",
+            "the shared stem starts mid-sentence: %r" % shared[:70],
+        )]
+    if re.sub(r"[^a-z]", "", first.lower()) in CONTINUATION_OPENERS:
+        return [(
+            "flag", "fragment_shared_stem",
+            "the shared stem opens with %r, which continues a sentence that is not there: %r"
+            % (first, shared[:70]),
+        )]
+    if len(shared) > 20 and not re.search(r"[.?!:]\s*$", shared):
+        return [(
+            "flag", "fragment_shared_stem",
+            "the shared stem stops mid-thought with no full stop: %r" % shared[-70:],
+        )]
+    lengths = sorted(
+        len((o.get("shared_stem") or "").strip())
+        for o in (paper_rows or [])
+        if (o.get("shared_stem") or "").strip()
+    )
+    if len(lengths) >= 4:
+        median = lengths[len(lengths) // 2]
+        if median >= 80 and len(shared) * 2 < median:
+            return [(
+                "flag", "fragment_shared_stem",
+                "the shared stem is %d characters where this paper's median is %d: %r"
+                % (len(shared), median, shared),
+            )]
+    return []
+
+
 def wrong_shared_stem(row, paper_rows=None):
     """Return a list of (severity, code, message) when a row's shared_stem is another question's.
 
@@ -126,18 +187,22 @@ def wrong_shared_stem(row, paper_rows=None):
       - the same shared stem is carried by rows of two different question numbers
         in the same paper, which is what a stem smeared across question groups
         looks like.
-    One row shape is out of reach here and needs the printed paper instead: a
-    single row whose stem is another question's text and which names no number.
-    Row 0610_s24_43_q4_bii was exactly that, and check_row's printed_refs is the
-    mechanism that catches it.
+    Three row shapes are out of reach here and need the printed paper instead,
+    which is check_row's printed_refs path:
+      - a single row whose stem is another question's text and which names no
+        number: 0610_s24_43_q4_bii was exactly that;
+      - a group where every contaminated row carries the same question number, so
+        there is no second number to compare against;
+      - a stem with no number in it smeared onto one question only, which looks
+        from the data exactly like a question that has its own stem.
     """
     shared = row.get("shared_stem") or ""
     if not shared.strip():
         return []
+    out = list(fragment_shared_stem(row, paper_rows))
     own = question_number(row)
     if own is None:
-        return []
-    out = []
+        return out
     for kind, number, label in numbered_visuals(shared):
         if number != own:
             out.append((

@@ -14,6 +14,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from check_visual_refs import question_number, paper_code, wrong_shared_stem  # noqa: E402
 
+# The six fragment rows from the same pass. Only two of the six survive verbatim in the change log;
+# the rest are logged by code only, so the shape is tested on the two and the codes are kept here so
+# the list stays complete.
+FRAGMENTS = ["0610_s20_42_q6_ai", "0610_s20_42_q6_aii", "0610_s20_42_q6_aiii",
+             "0610_s20_42_q6_aiv", "0610_s20_42_q6_bi", "0610_s20_42_q6_bii"]
+FRAGMENT_TEXTS = [
+    "That identifies a structure that contains a haploid nucleus.",
+    "that is a structure that is an example of a source for sucrose",
+]
+
 # paper: (the stem that contaminated it, the rows that carried it)
 CONTAMINATED = {
     "0610_s26_43": (
@@ -109,6 +119,48 @@ class SharedStemOwnership(unittest.TestCase):
     def test_a_row_with_no_question_number_is_not_judged(self):
         row = {"code": "0610_s26_43_unknown", "shared_stem": "Fig. 9.9 shows a fermenter."}
         self.assertEqual(wrong_shared_stem(row, [row]), [])
+
+    def test_a_cut_short_stem_is_refused(self):
+        for text in FRAGMENT_TEXTS:
+            for code in FRAGMENTS:
+                findings = wrong_shared_stem({"code": code, "shared_stem": text}, [])
+                self.assertTrue(
+                    any(c == "fragment_shared_stem" for _, c, _ in findings),
+                    "%s carried %r and was not refused" % (code, text),
+                )
+
+    def test_a_stem_that_stops_mid_thought_is_flagged(self):
+        row = {"code": "0610_s20_42_q6_ai",
+               "shared_stem": "A student investigated the effect of light intensity on photosynthesis in pondweed"}
+        findings = wrong_shared_stem(row, [row])
+        self.assertEqual([c for _, c, _ in findings], ["fragment_shared_stem"])
+
+    def test_a_short_stem_that_ends_its_sentence_is_not_flagged(self):
+        for code, text in (
+            ("0610_s20_42_q6_ai", "Photosynthesis."),
+            ("0610_s20_42_q2_ai", "Table 2.1 shows the effect of pH on enzyme activity."),
+            ("0610_s20_42_q6_ai", "Fig. 6.1 is a drawing of some epithelial cells."),
+        ):
+            row = {"code": code, "shared_stem": text}
+            self.assertEqual(wrong_shared_stem(row, [row]), [], "flagged %r" % text)
+
+    def test_a_stem_far_shorter_than_its_paper_is_flagged(self):
+        long_stem = ("A student investigated the effect of light intensity on the rate of "
+                     "photosynthesis in pondweed and counted the bubbles released each minute.")
+        rows = [{"code": "0610_s20_42_q%d_ai" % n, "shared_stem": long_stem} for n in (1, 2, 3, 4)]
+        rows.append({"code": "0610_s20_42_q6_ai", "shared_stem": "The pondweed was green."})
+        findings = wrong_shared_stem(rows[-1], rows)
+        self.assertEqual([c for _, c, _ in findings], ["fragment_shared_stem"])
+
+    def test_no_clean_row_in_any_of_the_28_papers_is_flagged(self):
+        # The negative side: the same rows, each carrying the stem its own question printed. Nothing
+        # in either signal may fire on these.
+        codes = [c for _, cs in CONTAMINATED.values() for c in cs] + FRAGMENTS
+        self.assertEqual(len(codes), 28)
+        rows = [{"code": c, "shared_stem": "Table %s.1 shows the results of the experiment." % question_number({"code": c})}
+                for c in codes]
+        for row in rows:
+            self.assertEqual(wrong_shared_stem(row, rows), [], "flagged a correct row: %s" % row["code"])
 
     def test_the_question_number_comes_from_the_code(self):
         self.assertEqual(question_number({"code": "0610_s26_43_q1_ai"}), "1")
