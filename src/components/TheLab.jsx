@@ -68,7 +68,7 @@ export default function TheLab({ className }) {
       )}
 
       <section
-        aria-label="المعمل"
+        aria-label="لاب"
         className="min-w-0 rounded-2xl border border-border/60 bg-card p-4 sm:p-5"
       >
         <div className="flex items-start gap-3">
@@ -79,7 +79,7 @@ export default function TheLab({ className }) {
             {/* RTL for correct punctuation, left-aligned to line up with the line under it, the
                 same way the dashboard's greeting is set. */}
             <h2 dir="rtl" lang="ar" className="text-left text-lg font-semibold tracking-tight">
-              المعمل
+              لاب
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
               Paper 6, on your screen: you take the readings yourself.
