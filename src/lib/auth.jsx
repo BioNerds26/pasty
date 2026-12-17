@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Toast, { useToast } from "../components/Toast";
 import { migrateGuestAnswers } from "./guest";
 import { planOf } from "./plan";
+import { PROFILE_STATE, classifyProfileResult } from "./profileState";
 import { clearStoredRef, readStoredRef } from "./referral";
 import { supabase } from "./supabase";
 
@@ -17,6 +18,23 @@ async function fetchProfile(userId) {
     res = await supabase.from("profiles").select(BASE_COLUMNS).eq("id", userId).single();
   }
   return res;
+}
+
+// Put the profile row back when the session is real but the row is not.
+// Only the database may create it: the client has no insert right on profiles, and the function
+// refuses when the auth user behind the token no longer exists (a deleted account keeps a working
+// token until it expires). If the function has not been deployed yet, the call fails cleanly and
+// the page says what happened instead of waiting.
+async function ensureProfile() {
+  try {
+    const { data, error } = await supabase.rpc("ensure_my_profile");
+    if (error) return { data: null, error };
+    const row = Array.isArray(data) ? data[0] : data;
+    if (row && row.id) return { data: row, error: null };
+    return { data: null, error: { message: "The account behind this sign-in no longer exists." } };
+  } catch (err) {
+    return { data: null, error: err };
+  }
 }
 
 // ---- Log in with "username or email" ----------------------------------------------------------------------------
@@ -66,7 +84,9 @@ const AuthContext = createContext({
   isExpired: false, // was Pro, the end date has passed: treated as free, asked to renew
   board: null, // "cambridge_0610" or "edexcel_4bi1": the student's locked exam board
   loading: true, // true until we know whether someone is logged in
+  profileState: "ready", // "loading" | "ready" | "missing" | "error": see lib/profileState.js
   profileLoading: false,
+  retryProfile: () => {}, // ask for the profile again, for the "try again" button
   guestSettled: false, // true once guest answers and the invite code were handled for this login
   answersVersion: 0, // goes up when answers are added to the account behind the scenes (guest answers saved at signup)
   signOut: async () => {},
@@ -77,7 +97,8 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
-  const [profileError, setProfileError] = useState(false);
+  const [profileState, setProfileState] = useState(PROFILE_STATE.loading);
+  const [profileNonce, setProfileNonce] = useState(0); // bumped by retryProfile()
   const [, tick] = useState(0); // bumped to re-check the plan when it runs out, or when the tab comes back
   const [answersVersion, setAnswersVersion] = useState(0);
   const { toast, show, dismiss } = useToast();
@@ -108,20 +129,34 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!userId) {
       setProfile(null);
-      setProfileError(false);
+      setProfileState(PROFILE_STATE.ready); // nobody signed in: the logged-out view is the right one
       return;
     }
     let cancelled = false;
-    setProfileError(false);
-    fetchProfile(userId).then(({ data, error }) => {
+    setProfileState(PROFILE_STATE.loading);
+    (async () => {
+      let result = await fetchProfile(userId);
+      let state = classifyProfileResult(result);
+      // No row is a state, not a failure. Try to put it back from the session we already hold and
+      // look again. If the account itself is gone, this is where we find that out.
+      if (state === PROFILE_STATE.missing) {
+        const healed = await ensureProfile();
+        if (healed.data) {
+          result = { data: healed.data, error: null };
+          state = PROFILE_STATE.ready;
+        } else {
+          result = { data: null, error: healed.error };
+          state = PROFILE_STATE.missing;
+        }
+      }
       if (cancelled) return;
-      if (error) setProfileError(true);
-      else setProfile(data);
-    });
+      setProfile(state === PROFILE_STATE.ready ? result.data : null);
+      setProfileState(state);
+    })();
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, profileNonce]);
 
   // 2b. Answers solved as a guest (/try) are saved to the account once the profile has loaded.
   //     This also covers a first login after signup when email confirmation delayed the session.
@@ -168,7 +203,15 @@ export function AuthProvider({ children }) {
     const onVisible = () => {
       if (document.visibilityState !== "visible" || Date.now() - last < 30000) return;
       last = Date.now();
-      fetchProfile(userId).then(({ data }) => data && setProfile(data));
+      fetchProfile(userId).then((result) => {
+        const state = classifyProfileResult(result);
+        if (state === PROFILE_STATE.ready) setProfile(result.data);
+        else {
+          // The row went away while the tab was open (an admin deleted the account, say).
+          setProfile(null);
+          setProfileState(state);
+        }
+      });
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
@@ -196,7 +239,9 @@ export function AuthProvider({ children }) {
     plan,
     isExpired: !profile?.is_admin && plan.state === "expired",
     loading,
-    profileLoading: Boolean(userId) && !profile && !profileError,
+    profileState,
+    profileLoading: Boolean(userId) && profileState === PROFILE_STATE.loading,
+    retryProfile: () => setProfileNonce((n) => n + 1),
     guestSettled: settledFor === userId && Boolean(userId),
     answersVersion,
     signOut: () => supabase.auth.signOut(),

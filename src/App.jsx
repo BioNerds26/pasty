@@ -5,6 +5,7 @@ import Footer from "./components/Footer";
 import MobileBottomNav from "./components/MobileBottomNav";
 import Navbar from "./components/Navbar";
 import MaintenancePage from "./components/MaintenancePage";
+import ProfileProblem from "./components/ProfileProblem";
 import OfflineBanner from "./components/OfflineBanner";
 import PlanBanner from "./components/PlanBanner";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
@@ -46,7 +47,7 @@ function Placeholder({ title }) {
 
 export default function App() {
   const { pathname, search } = useLocation();
-  const { user, profile, profileLoading, isAdmin } = useAuth();
+  const { user, profile, profileLoading, profileState, isAdmin } = useAuth();
   const { maintenance } = useSiteFlags();
 
   useEffect(() => {
@@ -59,6 +60,13 @@ export default function App() {
         <Route path="/p/:token" element={<ParentPublicReport />} />
       </Routes>
     );
+  }
+
+  // Signed in, but no profile behind the session: say it on every page. Without this the pages that
+  // need a board (practice, dashboard, plan) wait for a profile that is never coming and the student
+  // stares at a skeleton or a white screen with no message, no retry and no way to tell anyone.
+  if (user && (profileState === "missing" || profileState === "error")) {
+    return <ProfileProblem state={profileState} />;
   }
 
   // Maintenance mode: everyone except admins sees the maintenance page. Logged-out visitors can still open the
