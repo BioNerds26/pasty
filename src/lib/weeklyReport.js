@@ -1,5 +1,6 @@
 import { configFor, paperShort, studentPapersFor } from "./practice";
 import { supabase } from "./supabase";
+import { MIN_CHAPTER_EVIDENCE } from "./nextStudy";
 
 // Manual weekly parent reports (admin). The numbers come from the admin_weekly_stats() SQL function
 // (last 7 days, Cairo time), the "sent" marks from the weekly_reports_log table.
@@ -103,7 +104,10 @@ export function buildWeeklyReport(student, stat, topicById) {
 
   const strongest = ranked[0] ?? null;
   const last = ranked.length > 1 ? ranked[ranked.length - 1] : null;
-  const weakest = last && last.accuracy < 80 ? last : null; // nothing to revise when every chapter is 80%+
+  // Same evidence bar as the student's own screens: five answers on the chapter, this week, before
+  // a parent is told it needs work. Fewer than that is noise.
+  const enoughEvidence = ranked.some((t) => t.solved >= MIN_CHAPTER_EVIDENCE);
+  const weakest = last && enoughEvidence && last.solved >= MIN_CHAPTER_EVIDENCE && last.accuracy < 80 ? last : null; // nothing to revise when every chapter is 80%+
 
   return {
     solved,
@@ -116,6 +120,7 @@ export function buildWeeklyReport(student, stat, topicById) {
     papers,
     strongest,
     weakest,
+    enoughEvidence,
   };
 }
 

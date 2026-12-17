@@ -1,6 +1,7 @@
 import { computeStats, fetchAnswers, fetchTopics } from "./analytics";
 import { normalizeWhatsApp } from "./weeklyReport";
-import { MIN_ATTEMPTS, buildPlan, pickFocus, rankChapters } from "./planner";
+import { MIN_ATTEMPTS, buildPlan } from "./planner";
+import { MIN_CHAPTER_EVIDENCE, studyFocus } from "./nextStudy";
 import { waDigits } from "./plan";
 import { paperShort } from "./practice";
 import { supabase } from "./supabase";
@@ -12,7 +13,7 @@ import { supabase } from "./supabase";
 export const SNAPSHOT_VERSION = 1;
 export const MAX_TOPICS = 25;
 const MAX_WORDS = 3; // strengths and weaknesses shown
-const MIN_FOR_RANKING = 2; // a chapter needs this many answers before it is called a strength or a weakness
+const MIN_FOR_RANKING = MIN_CHAPTER_EVIDENCE; // the student's own bar: five answers before a chapter is judged
 const MAX_TEXT = 80; // longest text kept for one title
 
 const clip = (value, max = MAX_TEXT) => String(value ?? "").trim().slice(0, max);
@@ -58,8 +59,7 @@ export function buildSnapshot(stats, plan, challenge = null, answers = []) {
 
   // Strengths and weaknesses are only named for chapters with a little evidence (as the printed parent report does)
   const eligible = stats.byTopic.filter((c) => c.attempts >= MIN_FOR_RANKING);
-  const pool = eligible.length ? eligible : stats.byTopic;
-  const best = [...pool].sort((a, b) => b.adjusted - a.adjusted);
+  const best = [...eligible].sort((a, b) => b.adjusted - a.adjusted);
   const strengths = best.filter((c) => c.accuracy >= 65).slice(0, MAX_WORDS);
   const strongIds = new Set(strengths.map((c) => c.topic.id));
   const weaknesses = [...best]
@@ -115,7 +115,7 @@ export async function loadSnapshot(board, challenge = null, scope = null) {
   const stats = computeStats(answers, topics);
   let plan = null;
   if (stats.attempts >= MIN_ATTEMPTS) {
-    plan = buildPlan(pickFocus(rankChapters(stats, topics, board), 4), board, new Date(), scope);
+    plan = buildPlan(studyFocus(stats, topics, board, 4), board, new Date(), scope);
   }
   return { snapshot: buildSnapshot(stats, plan, challenge, answers), stats };
 }

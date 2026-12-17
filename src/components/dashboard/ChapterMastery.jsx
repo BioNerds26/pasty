@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { chapterLabel, toneFor } from "../../lib/analytics";
+import { MIN_CHAPTER_EVIDENCE, byWeakness } from "../../lib/nextStudy";
 import Card from "../Card";
 
 const LEGEND = [
@@ -10,13 +11,17 @@ const LEGEND = [
   ["bg-red-500", "under 50% weak"],
 ];
 
-// Accuracy per chapter, weakest first
+// Accuracy per chapter, weakest first. "Weakest" is the same order the plan and the mascot use
+// (byWeakness in src/lib/nextStudy.js): smoothed accuracy, and chapters with too few answers to
+// judge after the ones we can, so a chapter with one wrong answer cannot outrank a week of them.
 export default function ChapterMastery({ chapters, limit = 8 }) {
-  const sorted = [...chapters].sort(
-    (a, b) => a.accuracy - b.accuracy || b.attempts - a.attempts
-  );
-  const shown = sorted.slice(0, limit);
-  const rest = sorted.length - shown.length;
+  const sorted = [...chapters].sort(byWeakness);
+  // Chapters with too few answers to judge are not ranked with the rest: they get their own line,
+  // worded so a 0% from two answers reads as "no verdict yet" rather than as the weakest chapter.
+  const judged = sorted.filter((c) => c.attempts >= MIN_CHAPTER_EVIDENCE);
+  const thin = sorted.filter((c) => c.attempts < MIN_CHAPTER_EVIDENCE);
+  const shown = judged.slice(0, limit);
+  const rest = judged.length - shown.length;
 
   return (
     <Card className="flex min-w-0 flex-col p-4 sm:p-6">
@@ -63,6 +68,13 @@ export default function ChapterMastery({ chapters, limit = 8 }) {
       {rest > 0 && (
         <p className="mt-4 text-xs text-muted-foreground">
           +{rest} more {rest === 1 ? "chapter" : "chapters"} in your revision plan
+        </p>
+      )}
+
+      {thin.length > 0 && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Not enough answers yet to judge:{" "}
+          {thin.map((c) => `${chapterLabel(c.topic)} (${c.attempts} ${c.attempts === 1 ? "answer" : "answers"})`).join(" · ")}
         </p>
       )}
 
