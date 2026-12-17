@@ -29,7 +29,6 @@ import {
 import { gradeNumericAnswer, hasAnyNumericEntry } from "../lib/numericAnswer";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
-import WidthDiag from "../components/WidthDiag";
 import { SESSION_REVIEW_VIDEO_NOTE } from "../lib/copyClaims";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import {
@@ -781,7 +780,6 @@ export default function PracticeSession() {
 
   return (
     <>
-      {params.get("diag") === "1" && <WidthDiag />}
       <div data-session-column className={vertical ? narrow : column}>{header}</div>
 
       {exam && !submitted && (
