@@ -5,6 +5,7 @@ import {
   resolveImportFormat,
 } from "./writtenFormats";
 import { BOARD_CONFIG, configFor, sessionLabel } from "./practice";
+import { markOpenSetLines } from "./markScheme";
 
 // Bulk question import: read a JSON or CSV file, check every row, and turn the good rows
 // into payloads for ONE insert into the questions table.
@@ -378,7 +379,10 @@ export function rowToForm(raw, topics) {
     }
   }
 
-  const points = format === "mcq" ? [] : toList(raw.mark_scheme_points);
+  // A printed placeholder ("AVP", "AVP e.g. obesity", "any one of: A / B / C") is not something a
+  // student writes. It is marked as an open-set point here, at the import, with the same classifier
+  // the admin box uses, so an imported row and a hand-typed one land the same way and cannot drift.
+  const points = format === "mcq" ? [] : markOpenSetLines(toList(raw.mark_scheme_points));
   const structured = STRUCTURED_WRITTEN_FORMATS.includes(format);
   let maxMarks = "1";
   if (format === "written" || structured) {
