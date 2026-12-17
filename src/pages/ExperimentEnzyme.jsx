@@ -1,0 +1,691 @@
+// src/pages/ExperimentEnzyme.jsx
+//
+// The first live experiment: enzymes and temperature, Paper 6 style, one page, phone first.
+//
+// The flow is the one in the concept video: choose what changes, what is measured and what is
+// held constant; run trials on a bench that can only change temperature; read an instrument
+// yourself; repeat, meet a reading that does not fit, exclude it and take the mean again; the
+// table and the graph build from your own readings; then two questions, one on your own data and
+// one real Paper 6 question from the bank.
+//
+// Every number on this page is simulated, and says so.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+
+import QuestionCard from "../components/QuestionCard";
+import PointsGraph from "../components/experiment/PointsGraph";
+import ResultsTable from "../components/experiment/ResultsTable";
+import {
+  ConstantsBar,
+  IodineTube,
+  SimulatedChip,
+  Stopwatch,
+  Thermometer,
+  VariableCard,
+} from "../components/experiment/LabKit";
+import { useAuth } from "../lib/auth";
+import { supabase } from "../lib/supabase";
+import { cx } from "../lib/utils";
+import {
+  DEPENDENT_CHOICES,
+  EXPERIMENT,
+  EXPERIMENTS_ENABLED,
+  TEMPERATURES,
+  VARIABLES,
+  anomalyAt,
+  canFinish,
+  fixLabel,
+  fixedPlan,
+  instrumentFor,
+  meanOf,
+  nextTask,
+  optimumOf,
+  planProblems,
+  readingFor,
+  readingHint,
+  readingIsRight,
+  tableRows,
+} from "../lib/experiments";
+
+const RUN_MS = 3200;
+const NO_CHANGE_MS = 4600;
+
+const primaryButton =
+  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50";
+const quietButton =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-foreground transition hover:bg-muted";
+
+const noop = () => {};
+
+function Step({ label, children }) {
+  return (
+    <section className="rounded-2xl border border-border/60 bg-card p-4">
+      <h2 className="text-sm font-semibold">{label}</h2>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+export default function ExperimentEnzyme() {
+  const { user, isAdmin } = useAuth();
+  const [stage, setStage] = useState("design");
+  const [designStep, setDesignStep] = useState(0);
+  const [plan, setPlan] = useState({ independent: "", dependent: "", constant: [] });
+  const [temp, setTemp] = useState(40);
+  const [trials, setTrials] = useState([]);
+  const [run, setRun] = useState(null);
+  const [typed, setTyped] = useState("");
+  const [notice, setNotice] = useState("");
+  const [exitStep, setExitStep] = useState(0);
+  const [ownAnswer, setOwnAnswer] = useState(null);
+  const [bank, setBank] = useState(null);
+  const [bankError, setBankError] = useState("");
+  const [bankResult, setBankResult] = useState(null);
+  const [draft, setDraft] = useState({});
+  const trialId = useRef(0);
+
+  const rows = useMemo(() => tableRows(trials), [trials]);
+  const anomaly = useMemo(() => anomalyAt(trials), [trials]);
+  const problems = useMemo(() => planProblems(plan), [plan]);
+  const optimum = useMemo(() => optimumOf(trials), [trials]);
+  const recordedTemps = useMemo(() => [...new Set(trials.map((t) => t.tempC))].sort((a, b) => a - b), [trials]);
+
+  // The trial runs on screen in a few seconds; the reading is the time it really took.
+  useEffect(() => {
+    if (run?.stage !== "running") return;
+    const ms = run.noChange ? NO_CHANGE_MS : RUN_MS;
+    const timer = setTimeout(() => {
+      setRun((r) => {
+        if (!r || r.stage !== "running") return r;
+        if (r.problems.length) return { ...r, stage: "unfair" };
+        if (r.instrument === "stopwatch") return { ...r, stage: "stopwatch" };
+        return { ...r, stage: "reading" };
+      });
+    }, ms);
+    return () => clearTimeout(timer);
+  }, [run?.stage, run?.noChange]);
+
+  const startRun = useCallback(() => {
+    const found = planProblems(plan);
+    const attempt = trials.filter((t) => t.tempC === temp).length + 1;
+    const reading = readingFor(temp, attempt);
+    const instrument = instrumentFor(attempt);
+    setNotice("");
+    setTyped("");
+    setRun({
+      tempC: temp,
+      attempt,
+      seconds: reading.seconds,
+      noChange: reading.noChange,
+      problems: found,
+      instrument,
+      stage: found.length ? "running" : instrument === "thermometer" ? "thermometer" : "running",
+      error: "",
+    });
+  }, [plan, temp, trials]);
+
+  const submitInstrument = useCallback(() => {
+    setRun((r) => {
+      if (!r) return r;
+      const truth = r.instrument === "thermometer" ? r.tempC : r.seconds;
+      if (!readingIsRight(r.instrument, typed, truth)) {
+        return { ...r, error: readingHint(r.instrument, truth) };
+      }
+      return { ...r, error: "", stage: "reading" };
+    });
+    setTyped("");
+  }, [typed]);
+
+  const record = useCallback(() => {
+    if (!run) return;
+    trialId.current += 1;
+    setTrials((list) => [
+      ...list,
+      {
+        id: `t${trialId.current}`,
+        tempC: run.tempC,
+        attempt: run.attempt,
+        seconds: run.seconds,
+        noChange: run.noChange,
+        excluded: false,
+      },
+    ]);
+    setRun({ ...run, stage: "recorded" });
+  }, [run]);
+
+  const applyFix = useCallback(() => {
+    setPlan(fixedPlan());
+    setRun(null);
+    setNotice(`Fixed: temperature is now the only thing you change, and ${"pH, starch, enzyme concentration and volume"} stay the same. Run the trial again.`);
+  }, []);
+
+  const toggleConstant = (id) =>
+    setPlan((p) => ({
+      ...p,
+      constant: p.constant.includes(id) ? p.constant.filter((x) => x !== id) : [...p.constant, id],
+    }));
+
+  // The bank question is read from the same table the practice pages use, so the wording and the
+  // accepted answers are Cambridge's, not ours.
+  useEffect(() => {
+    if (stage !== "exit" || exitStep !== 1 || bank || bankError) return;
+    let alive = true;
+    supabase
+      .from("questions")
+      .select("*")
+      .eq("id", EXPERIMENT.bankQuestionId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) setBankError(error.message);
+        else if (!data) setBankError("The question bank did not return that question.");
+        else setBank(data);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [stage, exitStep, bank, bankError]);
+
+  const tubeCleared = Boolean(run && !run.noChange && ["running", "stopwatch", "reading", "recorded"].includes(run.stage));
+
+  return (
+    <div className="mx-auto w-full max-w-xl">
+      <ConstantsBar />
+
+      <header className="mt-4 flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Virtual lab · Paper 6 skill
+          </p>
+          <h1 className="mt-0.5 text-xl font-semibold tracking-tight">Enzyme and temperature</h1>
+        </div>
+        <SimulatedChip className="mt-1 shrink-0" />
+      </header>
+
+      {stage === "design" && (
+        <div className="mt-4 space-y-4">
+          <p className="text-sm text-muted-foreground">
+            The tube holds starch and iodine, which is blue-black. Amylase breaks the starch down, and
+            the blue colour fades. Set up the investigation before you start.
+          </p>
+
+          {designStep === 0 && (
+            <Step label="1. What will you change?">
+              <div className="space-y-2">
+                {VARIABLES.map((v) => (
+                  <VariableCard
+                    key={v.id}
+                    label={v.label}
+                    note={v.note}
+                    selected={plan.independent === v.id}
+                    onSelect={() => setPlan((p) => ({ ...p, independent: v.id }))}
+                  />
+                ))}
+              </div>
+              <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-[11px] leading-snug text-muted-foreground">
+                You are allowed to be wrong here. Running a plan that is not a fair test is how you
+                find out why a fair test matters.
+              </p>
+            </Step>
+          )}
+
+          {designStep === 1 && (
+            <Step label="2. What will you measure?">
+              <div className="space-y-2">
+                {DEPENDENT_CHOICES.map((v) => (
+                  <VariableCard
+                    key={v.id}
+                    label={v.label}
+                    note={v.note}
+                    selected={plan.dependent === v.id}
+                    onSelect={() => setPlan((p) => ({ ...p, dependent: v.id }))}
+                  />
+                ))}
+              </div>
+            </Step>
+          )}
+
+          {designStep === 2 && (
+            <Step label="3. What will you keep the same?">
+              <p className="mb-2 text-[12px] text-muted-foreground">
+                Tap everything that must not change between trials.
+              </p>
+              <div className="space-y-2">
+                {VARIABLES.filter((v) => v.id !== plan.independent).map((v) => (
+                  <VariableCard
+                    key={v.id}
+                    label={v.label}
+                    note={v.note}
+                    selected={plan.constant.includes(v.id)}
+                    onSelect={() => toggleConstant(v.id)}
+                  />
+                ))}
+              </div>
+            </Step>
+          )}
+
+          <div className="flex items-center gap-2">
+            {designStep > 0 && (
+              <button type="button" className={quietButton} onClick={() => setDesignStep((s) => s - 1)}>
+                Back
+              </button>
+            )}
+            {designStep < 2 ? (
+              <button
+                type="button"
+                className={primaryButton}
+                disabled={designStep === 0 ? !plan.independent : !plan.dependent}
+                onClick={() => setDesignStep((s) => s + 1)}
+              >
+                Next
+              </button>
+            ) : (
+              <button type="button" className={primaryButton} onClick={() => setStage("bench")}>
+                Go to the bench
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {stage === "bench" && (
+        <div className="mt-4 space-y-4">
+          {notice && (
+            <p className="rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-[12px] leading-snug text-emerald-900">
+              {notice}
+            </p>
+          )}
+
+          <div className="rounded-2xl border border-border/60 bg-card p-4">
+            <div className="flex items-end justify-between">
+              <label htmlFor="temp" className="text-sm font-semibold">
+                Water bath temperature
+              </label>
+              <span className="text-2xl font-semibold tabular-nums">{temp} °C</span>
+            </div>
+            <input
+              id="temp"
+              type="range"
+              min={TEMPERATURES[0]}
+              max={TEMPERATURES[TEMPERATURES.length - 1]}
+              step={10}
+              value={temp}
+              onChange={(e) => {
+                setTemp(Number(e.target.value));
+                setRun(null);
+              }}
+              className="mt-3 h-9 w-full accent-primary"
+            />
+            <div className="flex justify-between text-[10px] text-muted-foreground">
+              {TEMPERATURES.map((t) => (
+                <span key={t} className={cx(t === temp && "font-semibold text-foreground")}>
+                  {t}
+                </span>
+              ))}
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Only the temperature changes. Everything else in the bar above stays the same.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border/60 bg-card p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">The tube</h2>
+              <SimulatedChip />
+            </div>
+
+            <div className="mt-3 flex items-start gap-4">
+              <IodineTube runKey={`${run?.tempC ?? 0}:${run?.attempt ?? 0}`} cleared={tubeCleared} ms={run?.noChange ? NO_CHANGE_MS : RUN_MS} />
+              <div className="min-w-0 flex-1">
+                {!run && (
+                  <p className="text-[12px] leading-snug text-muted-foreground">
+                    Run a trial to see what the iodine does at {temp} °C. The tube clears in a few
+                    seconds on screen; the reading is the time it took in the lab.
+                  </p>
+                )}
+                {run?.stage === "thermometer" && (
+                  <div>
+                    <p className="text-[12px] font-medium">Read the thermometer before you start.</p>
+                    <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+                      The water bath has to be at {temp} °C. What does the thermometer read?
+                    </p>
+                  </div>
+                )}
+                {run?.stage === "running" && (
+                  <p className="text-[12px] leading-snug text-muted-foreground">
+                    The enzyme is working on the starch. Watch the colour.
+                  </p>
+                )}
+                {run?.stage === "stopwatch" && (
+                  <p className="text-[12px] leading-snug text-muted-foreground">
+                    You stopped the stopwatch yourself. Read it and type the time in seconds.
+                  </p>
+                )}
+                {run?.stage === "reading" && !run.noChange && (
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                      Time for the starch to disappear
+                    </p>
+                    <p className="mt-1 text-3xl font-semibold tabular-nums">
+                      {run.seconds} <span className="text-base font-medium text-muted-foreground">s</span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Simulated reading.</p>
+                  </div>
+                )}
+                {run?.stage === "reading" && run.noChange && (
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                      Time for the starch to disappear
+                    </p>
+                    <p className="mt-1 text-2xl font-semibold">no change</p>
+                    <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                      The iodine stayed blue for the whole time you waited. Simulated reading.
+                    </p>
+                  </div>
+                )}
+                {run?.stage === "recorded" && (
+                  <p className="text-[12px] font-medium text-emerald-700">
+                    Recorded. The table and the graph have it.
+                  </p>
+                )}
+                {run?.stage === "unfair" && (
+                  <p className="text-[12px] font-medium text-red-700">Not recorded.</p>
+                )}
+              </div>
+            </div>
+
+            {run?.stage === "thermometer" && (
+              <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
+                <div className="flex items-center gap-3">
+                  <Thermometer valueC={run.tempC} />
+                  <div className="min-w-0 flex-1">
+                    <label htmlFor="thermo" className="text-[12px] font-medium">
+                      Thermometer reading / °C
+                    </label>
+                    <input
+                      id="thermo"
+                      inputMode="numeric"
+                      value={typed}
+                      onChange={(e) => setTyped(e.target.value)}
+                      className="mt-1 h-11 w-full rounded-xl border border-border bg-card px-3 text-sm tabular-nums"
+                      placeholder="type the number"
+                    />
+                    {run.error && <p className="mt-1 text-[11px] text-red-600">{run.error}</p>}
+                    <button type="button" className={cx(primaryButton, "mt-2")} onClick={submitInstrument}>
+                      Set the water bath
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {run?.stage === "stopwatch" && (
+              <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
+                <Stopwatch seconds={run.seconds} />
+                <label htmlFor="stop" className="mt-2 block text-[12px] font-medium">
+                  Stopwatch reading / s
+                </label>
+                <input
+                  id="stop"
+                  inputMode="numeric"
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  className="mt-1 h-11 w-full rounded-xl border border-border bg-card px-3 text-sm tabular-nums"
+                  placeholder="type the number"
+                />
+                {run.error && <p className="mt-1 text-[11px] text-red-600">{run.error}</p>}
+                <button type="button" className={cx(primaryButton, "mt-2")} onClick={submitInstrument}>
+                  Use this reading
+                </button>
+              </div>
+            )}
+
+            {run?.stage === "unfair" && (
+              <div className="mt-3 rounded-xl border border-red-300 bg-red-50 p-3">
+                <p className="text-[12px] font-semibold text-red-800">
+                  This result was not recorded: it was not a fair test.
+                </p>
+                <ul className="mt-1.5 space-y-1">
+                  {run.problems.map((p) => (
+                    <li key={p.code} className="text-[12px] leading-snug text-red-900">
+                      {p.message}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className={cx(primaryButton, "mt-2 bg-red-600 hover:bg-red-700")}
+                  onClick={applyFix}
+                >
+                  {fixLabel(run.problems)}
+                </button>
+              </div>
+            )}
+
+            {(!run || run.stage === "recorded") && (
+              <button type="button" className={cx(primaryButton, "mt-3")} onClick={startRun}>
+                Run a trial at {temp} °C
+              </button>
+            )}
+
+            {run?.stage === "reading" && (
+              <button type="button" className={cx(primaryButton, "mt-3")} onClick={record}>
+                Record this reading
+              </button>
+            )}
+          </div>
+
+          {anomaly && (
+            <div className="rounded-xl border border-amber-300/70 bg-amber-50 p-3">
+              <p className="text-[12px] leading-snug text-amber-900">
+                Your three readings at {anomaly.tempC} °C are {anomaly.others.map((r) => r.seconds).join(" s, ")} s
+                and <strong>{anomaly.reading.seconds} s</strong>. The {anomaly.reading.seconds} s reading does
+                not fit the others. You can exclude it and take the mean again, but only if you say why.
+              </p>
+            </div>
+          )}
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Your results</h2>
+              <SimulatedChip />
+            </div>
+            <ResultsTable
+              rows={rows}
+              pending={
+                run && ["running", "stopwatch", "reading"].includes(run.stage)
+                  ? { tempC: run.tempC, text: run.stage === "reading" ? "waiting for you to record it" : "recording…" }
+                  : null
+              }
+              excludeId={anomaly?.reading.id}
+              onExclude={(id) => setTrials((list) => list.map((t) => (t.id === id ? { ...t, excluded: true } : t)))}
+              onRestore={(id) => setTrials((list) => list.map((t) => (t.id === id ? { ...t, excluded: false } : t)))}
+            />
+          </div>
+
+          <div>
+            <h2 className="mb-2 text-sm font-semibold">Your graph</h2>
+            <div className="rounded-xl border border-border bg-card p-2">
+              <PointsGraph rows={rows} />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
+            <p className="text-[12px] leading-snug">
+              <span className="font-semibold">Next: </span>
+              {nextTask(trials)}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className={primaryButton}
+            disabled={!canFinish(trials)}
+            onClick={() => setStage("exit")}
+          >
+            Finish the experiment
+          </button>
+        </div>
+      )}
+
+      {stage === "exit" && (
+        <div className="mt-4 space-y-4">
+          {exitStep === 0 && (
+            <Step label="One question on your own data">
+              <p className="text-[13px] leading-snug">
+                Look at your graph. At which temperature did the enzyme work fastest?
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {recordedTemps.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setOwnAnswer(t)}
+                    className={cx(
+                      "h-11 rounded-xl border text-sm font-medium tabular-nums transition",
+                      ownAnswer === t
+                        ? "border-primary bg-accent text-accent-foreground"
+                        : "border-border bg-card hover:border-primary/50"
+                    )}
+                  >
+                    {t} °C
+                  </button>
+                ))}
+              </div>
+              {ownAnswer !== null && (
+                <p
+                  className={cx(
+                    "mt-3 rounded-lg px-3 py-2 text-[12px] leading-snug",
+                    ownAnswer === optimum ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-900"
+                  )}
+                >
+                  {ownAnswer === optimum
+                    ? `Yes. ${optimum} °C is the shortest time on your graph, so the enzyme works fastest there.`
+                    : `Not quite. Look for the lowest point on your graph: your fastest reading is at ${optimum} °C.`}
+                </p>
+              )}
+              <button
+                type="button"
+                className={cx(primaryButton, "mt-3")}
+                disabled={ownAnswer === null}
+                onClick={() => setExitStep(1)}
+              >
+                Next: a real Paper 6 question
+              </button>
+            </Step>
+          )}
+
+          {exitStep === 1 && (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
+                <p className="text-[12px] leading-snug">
+                  Now the same skill in Cambridge&apos;s words. This is a real Paper 6 question from the
+                  bank, {EXPERIMENT.bankQuestionCode}.
+                </p>
+              </div>
+              {bankError && (
+                <p className="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-[12px] text-red-800">
+                  The question did not load: {bankError}
+                </p>
+              )}
+              {!bank && !bankError && <p className="text-[12px] text-muted-foreground">Loading the question…</p>}
+              {bank && (
+                <QuestionCard
+                  key={bank.id}
+                  question={bank}
+                  userId={user?.id ?? null}
+                  mode="tutor"
+                  draft={draft}
+                  onDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+                  bookmarked={false}
+                  onToggleBookmark={noop}
+                  onAnswered={(id, result) => setBankResult(result)}
+                  isLast
+                  onNext={noop}
+                />
+              )}
+              <button
+                type="button"
+                className={primaryButton}
+                disabled={!bankResult}
+                onClick={() => setExitStep(2)}
+              >
+                Finish
+              </button>
+            </div>
+          )}
+
+          {exitStep === 2 && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-border/60 bg-card p-4">
+                <h2 className="text-base font-semibold">You found it yourself</h2>
+                <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
+                  Your fastest reading was at {optimum} °C, and at 60 °C the iodine never cleared. Heat
+                  above the optimum changes the shape of the enzyme until it stops working: it is
+                  denatured. That is why there was no time to record at 60 °C.
+                </p>
+                <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[13px] leading-snug">
+                  <li>One variable changed, one measured, the rest held constant.</li>
+                  <li>Change two things at once and you cannot say which one caused the result.</li>
+                  <li>A repeat that does not fit the others is excluded, with a reason, and the mean is taken again.</li>
+                  <li>The unit belongs in the column heading, not in the cell.</li>
+                </ul>
+                <p className="mt-3 text-[11px] text-muted-foreground">
+                  Every reading in this experiment was simulated, not measured in a lab.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/dashboard" className={quietButton}>
+                  Back to the dashboard
+                </Link>
+                <button
+                  type="button"
+                  className={quietButton}
+                  onClick={() => {
+                    setStage("design");
+                    setDesignStep(0);
+                    setPlan({ independent: "", dependent: "", constant: [] });
+                    setTrials([]);
+                    setRun(null);
+                    setExitStep(0);
+                    setOwnAnswer(null);
+                    setBankResult(null);
+                  }}
+                >
+                  Run the experiment again
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// The page a student gets while the experiment is closed. It says nothing about the lab itself,
+// so nothing is promised before it is ready.
+export function ExperimentClosed() {
+  return (
+    <div className="mx-auto w-full max-w-xl py-10">
+      <div className="rounded-2xl border border-border/60 bg-card p-6 text-center">
+        <h1 className="text-lg font-semibold">The virtual lab is not open yet</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          The experiments are being checked by a teacher. Your practice pages are all still here.
+        </p>
+        <Link to="/dashboard" className={cx(quietButton, "mt-4")}>
+          Back to the dashboard
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+// The route's guard: a student sees the closed page until the switch is on; an admin can always
+// open it to review.
+export function ExperimentEnzymeRoute() {
+  const { isAdmin, profileLoading } = useAuth();
+  if (profileLoading) return null;
+  if (!EXPERIMENTS_ENABLED && !isAdmin) return <ExperimentClosed />;
+  return <ExperimentEnzyme />;
+}
