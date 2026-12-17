@@ -21,6 +21,21 @@ export const GUEST_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; // entries older than 
 const MAX_ENTRIES = 400; // safety limit on how many answers are kept / migrated
 const CHUNK = 50; // rows per insert when saving to the account
 
+// The five questions a first-time visitor meets, in the order they meet them: easiest first, one
+// per format. Pinned for the FIRST set only - "Try 5 new questions" goes back to the random
+// shuffle, so a visitor who wants more still gets more instead of meeting the same five again.
+// A board with no entry here keeps the random behaviour.
+// Chosen for: published, free-topic, chapter 1, no stem images, one per format.
+export const GUEST_FIRST_SET = {
+  cambridge_0610: [
+    "117a86c1-1f57-4c49-a565-7c605ecfb1fd", // mcq           - how many pairs of jointed legs an insect has
+    "c0f94b02-8ad2-4382-bd77-dc02b82c050a", // matching      - three links, sexual reproduction
+    "171e240c-e3ba-4979-8818-1b4898544ca1", // tick_table    - three rows of arthropod groups
+    "b45d1b5c-5ec7-48f4-9f82-fa750a19d516", // complete_table - two vertebrate groups
+    "8669a020-bae7-4f66-91a3-0f538be8571e", // mcq_table     - which animal is a mammal
+  ],
+};
+
 const isBoard = (value) => typeof value === "string" && Object.prototype.hasOwnProperty.call(BOARD_CONFIG, value);
 const isId = (value) => typeof value === "string" && value.length > 0 && value.length <= 64;
 
