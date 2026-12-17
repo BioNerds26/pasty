@@ -15,6 +15,7 @@ import { toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { greetingText, useGreetingIndex } from "../lib/greeting";
+import MascotOwl from "../components/MascotOwl";
 import { useUpgrade } from "../lib/upgrade";
 import { useStudentStats } from "../lib/useStudentStats";
 import { useTodayPlan } from "../lib/useTodayPlan";
@@ -64,15 +65,20 @@ export default function Dashboard() {
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-6 sm:space-y-8">
-      <div className="min-w-0">
-        {/* Arabic phrase: RTL for correct punctuation, but kept left-aligned to line up with the cards below */}
-        <h1 dir="rtl" lang="ar" className="break-words text-left text-2xl font-semibold leading-snug tracking-tight">
-          {greetingText(greetingIndex, firstName) + "\u200F"} {/* RLM keeps trailing ! or ؟ on the left end after an English word */}
-        </h1>
-        <p className="mt-1 break-words text-sm text-muted-foreground">
-          {[profile.school_year, profile.school].filter(Boolean).join(" · ") ||
-            "Here's how your Biology revision is going."}
-        </p>
+      {/* Dodo stands here, under the header, and the sentence beside her is what she says. With her
+          switch off she renders nothing and this row is just the greeting, exactly as before. */}
+      <div className="flex min-w-0 items-start gap-3">
+        <MascotOwl />
+        <div className="min-w-0 flex-1">
+          {/* Arabic phrase: RTL for correct punctuation, but kept left-aligned to line up with the cards below */}
+          <h1 dir="rtl" lang="ar" className="break-words text-left text-2xl font-semibold leading-snug tracking-tight">
+            {greetingText(greetingIndex, firstName) + "\u200F"} {/* RLM keeps trailing ! or ؟ on the left end after an English word */}
+          </h1>
+          <p className="mt-1 break-words text-sm text-muted-foreground">
+            {[profile.school_year, profile.school].filter(Boolean).join(" · ") ||
+              "Here's how your Biology revision is going."}
+          </p>
+        </div>
       </div>
 
       <WelcomeModal />

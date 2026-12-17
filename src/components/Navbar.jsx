@@ -7,7 +7,6 @@ import { usePilot } from "../lib/maintenance";
 import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
 import BrandLogo from "./BrandLogo";
-import MascotOwl from "./MascotOwl";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "./ThemeToggle";
 
@@ -65,7 +64,6 @@ export default function Navbar() {
             <BrandLogo />
             <span className="text-lg font-semibold tracking-tight">Pasty</span>
           </Link>
-          <MascotOwl />
         </div>
 
         {/* Center: primary links (desktop) */}
