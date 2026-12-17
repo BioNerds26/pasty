@@ -246,49 +246,116 @@ function listAnswersMatch(inputItems, targetItems) {
   return true;
 }
 
-export function isCellAnswerCorrect(cell, rawInput) {
+// Words that deny or reverse the point a student has just written. A cell that only looked for
+// the term anywhere in the sentence used to accept "it does not increase" as "increases"; these
+// are checked in the four words before the term that matched.
+const NEGATORS = new Set([
+  "not", "no", "never", "without", "cannot", "cant", "nor", "none", "nothing",
+  "doesnt", "dont", "isnt", "arent", "wasnt", "wont", "fails", "failed", "lack", "lacks",
+]);
+const OPPOSITES = [
+  ["increase", "decrease"], ["increases", "decreases"], ["increased", "decreased"],
+  ["rising", "falling"], ["rises", "falls"], ["rise", "fall"],
+  ["higher", "lower"], ["high", "low"], ["more", "less"], ["faster", "slower"],
+  ["positive", "negative"], ["absorbs", "releases"], ["absorb", "release"],
+  ["gains", "loses"], ["greater", "smaller"], ["larger", "smaller"], ["up", "down"],
+];
+
+function wordsOf(val) {
+  return cleanText(val).split(" ").filter(Boolean);
+}
+
+// True when the student's words deny the accepted point, or state its opposite, close to the term
+// that matched. An accepted answer that carries the negator itself ("no nucleus", "no change") is
+// never blocked by it.
+export function negationBlocks(acceptedAnswer, rawInput) {
+  const accepted = wordsOf(acceptedAnswer);
+  if (!accepted.length || accepted.some((w) => NEGATORS.has(w))) return false;
+  const words = wordsOf(rawInput);
+  if (!words.length) return false;
+
+  // The word to look around is the most distinctive one the scheme accepts, never "the" or "a".
+  const distinctive = accepted
+    .filter((w) => !IGNORED_WORDS.has(w) && w.length >= 3)
+    .sort((a, b) => b.length - a.length)[0] ?? accepted[0];
+  const sameWord = (w, target) =>
+    w === target || (target.length >= 8 && w.startsWith(target)) || (w.length >= 8 && target.startsWith(w));
+
+  let at = words.findIndex((w) => sameWord(w, distinctive));
+  if (at < 0) at = words.findIndex((w) => accepted.some((a) => sameWord(w, a)));
+  if (at < 0) at = 0;
+
+  // Four words either side of the matched word: "no thermostat", "thermostat was not used".
+  const window = words.slice(Math.max(0, at - 4), at + 5);
+  if (window.some((w) => NEGATORS.has(w))) return true;
+
+  for (const [a, b] of OPPOSITES) {
+    if (!accepted.includes(a) && !accepted.includes(b)) continue;
+    const opposite = accepted.includes(a) ? b : a;
+    if (window.includes(opposite)) return true;
+  }
+  return false;
+}
+
+// Which accepted answer, if any, the student's words match, and whether a denial got in the way.
+export function matchCellAnswer(cell, rawInput) {
+  if (!cell.accepted?.length) return { ok: false, blocked: false };
+  for (const accepted of cell.accepted) {
+    if (acceptedMatches(cell, accepted, rawInput)) {
+      if (negationBlocks(accepted, rawInput)) return { ok: false, blocked: true, accepted };
+      return { ok: true, accepted };
+    }
+  }
+  return { ok: false, blocked: false };
+}
+
+function acceptedMatches(cell, accRaw, rawInput) {
   const input = cleanText(rawInput);
-  if (!input || !cell.accepted?.length) return false;
+  if (!input || !accRaw) return false;
 
   // A choice cell or a cell the author marked strict takes an exact answer and nothing else.
   if (cell.kind === "choice" || cell.kind === "symbol" || cell.strictExact) {
-    return cell.accepted.some((accRaw) => cleanText(accRaw) === input);
+    return cleanText(accRaw) === input;
   }
 
   const inputList = listItems(rawInput);
-  const exact = cell.accepted.some((accRaw) => {
-    const target = cleanText(accRaw);
-    if (!target) return false;
-    if (input === target) return true;
-    const targetList = listItems(accRaw);
-    return Boolean(inputList && targetList && listAnswersMatch(inputList, targetList));
-  });
-  if (exact) return true;
+  const target = cleanText(accRaw);
+  if (!target) return false;
+  if (input === target) return true;
+  const targetList = listItems(accRaw);
+  if (inputList && targetList && listAnswersMatch(inputList, targetList)) return true;
 
   // The same answer with a hyphen written as a space, or with an article added or left out.
   const loose = looseText(rawInput);
   if (loose) {
-    const looseTargets = cell.accepted.map((accRaw) => looseText(accRaw)).filter(Boolean);
-    if (looseTargets.includes(loose)) return true;
+    const looseTarget = looseText(accRaw);
+    if (looseTarget && looseTarget === loose) return true;
 
     // One word that is the whole start of a word the scheme accepts (thermostat / thermostatically).
-    const acceptedWords = [...new Set(looseTargets.flatMap((t) => t.split(" ")).filter(Boolean))];
+    const acceptedWords = (looseTarget || "").split(" ").filter(Boolean);
     const inputWords = loose.split(" ").filter(Boolean);
-    if (inputWords.some((word) => acceptedWords.some((target) => stemMatches(word, target)))) return true;
+    if (inputWords.some((word) => acceptedWords.some((word2) => stemMatches(word, word2)))) return true;
   }
 
   // تسامح في غلطة إملائية واحدة للكلمات من 5 حروف فأكتر (زي mitochondria / glucose)
-  return cell.accepted.some((accRaw) => {
-    const target = cleanText(accRaw);
-    if (!target) return false;
-    const isShortOrNumeric = target.length < 5 || /^\d+(\.\d+)?$/.test(target);
-    if (isShortOrNumeric) return false;
-    const maxDist = target.length >= 9 ? 2 : 1;
-    return levenshtein(input, target) <= maxDist;
-  });
+  const isShortOrNumeric = target.length < 5 || /^\d+(\.\d+)?$/.test(target);
+  if (isShortOrNumeric) return false;
+  const maxDist = target.length >= 9 ? 2 : 1;
+  return levenshtein(input, target) <= maxDist;
 }
 
-export function gradeCompleteTable(question, rawAnswers = {}) {
+export function isCellAnswerCorrect(cell, rawInput) {
+  if (!cleanText(rawInput) || !cell.accepted?.length) return false;
+  return matchCellAnswer(cell, rawInput).ok;
+}
+
+export function gradeCompleteTable(question, rawAnswers = {}, options = {}) {
+  // Cell ids the second opinion accepted: a free-text cell the matcher rejected may still be
+  // right in a student's own words. This only ever turns a wrong into a right.
+  const secondOpinionAccepted =
+    options.secondOpinionAccepted instanceof Set
+      ? options.secondOpinionAccepted
+      : new Set(options.secondOpinionAccepted ?? []);
   const editable = getEditableCells(question?.options);
   const { rows, groups, distinctCells, distinctAliases, distinctCellsOnly } = normalizeCompleteTableOptions(question?.options);
   const answers = rawAnswers && typeof rawAnswers === "object" ? rawAnswers : {};
@@ -299,13 +366,28 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
   const cellResults = {};
   const groupResults = {};
   const groupErrors = [];
+  const secondOpinion = [];
 
   let earnedRaw = 0;
   let totalRaw = 0;
   let correctCells = 0;
 
   editable.forEach((cell) => {
-    const ok = isCellAnswerCorrect(cell, answers[cell.id]);
+    const ok = secondOpinionAccepted.has(cell.id) || isCellAnswerCorrect(cell, answers[cell.id]);
+    const typed = String(answers[cell.id] ?? "").trim();
+    if (
+      !ok &&
+      typed.length >= 2 &&
+      cell.marks > 0 &&
+      Array.isArray(cell.accepted) &&
+      cell.accepted.length > 0 &&
+      cell.kind !== "choice" &&
+      cell.kind !== "symbol" &&
+      !cell.strictExact
+    ) {
+      // One entry per rejected free-text cell; the caller asks for all of them at once.
+      secondOpinion.push({ cellId: cell.id, answer: typed, marks: cell.marks, expected: cell.displayAnswer });
+    }
     cellResults[cell.id] = {
       isCorrect: ok,
       expected: cell.displayAnswer,
@@ -488,6 +570,8 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
     distinctProblems,
 
     cellResults,
+    // Rejected free-text cells worth a second look. Empty when there is nothing to ask about.
+    secondOpinion,
   };
 }
 // ---------------------------------------------------------------------------------------------
