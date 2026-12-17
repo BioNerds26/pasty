@@ -143,9 +143,10 @@ export function mascotBreakText(minutes) {
 
 // ---------- what she is allowed to say ----------
 // One sentence, and only if it is true for this student right now. Her job is the hardest question
-// a student has - "what should I revise now?" - so the sentence names his weakest chapter from
-// public.topic_mastery (see src/lib/mascotFacts.js for what is read and why revision_plans is not)
-// and says how many questions in it are still not put right. One button, no list and no choice.
+// a student has - "what should I revise now?" - so the sentence names the chapter weakestChapter()
+// in src/lib/nextStudy.js names, the same one the dashboard's chapter card and the Plan page name
+// (see src/lib/mascotFacts.js for what is read and why revision_plans is not), and says how many
+// questions in it are still not put right. One button, no list and no choice.
 //
 // If nothing in the data is weak, she falls back to the questions whose last answer was missed.
 // If there is nothing true at all - no answers yet - she returns null, says nothing, and only
