@@ -71,7 +71,7 @@ export default function Dashboard() {
         <MascotOwl />
         <div className="min-w-0 flex-1">
           {/* Arabic phrase: RTL for correct punctuation, but kept left-aligned to line up with the cards below */}
-          <h1 dir="rtl" lang="ar" className="break-words text-left text-2xl font-semibold leading-snug tracking-tight">
+          <h1 dir="rtl" lang="ar" className="text-balance break-words text-left text-2xl font-semibold leading-snug tracking-tight">
             {greetingText(greetingIndex, firstName) + "\u200F"} {/* RLM keeps trailing ! or ؟ on the left end after an English word */}
           </h1>
           <p className="mt-1 break-words text-sm text-muted-foreground">
