@@ -33,7 +33,7 @@ export const WRITTEN_PAPER_FORMATS = [
 
 // Formats a bulk import row may claim and actually get. The importer can only fill the
 // option shapes it understands, so the older structured formats are not honoured here.
-export const IMPORT_HONOURED_FORMATS = ["written", ...STRUCTURED_WRITTEN_FORMATS];
+export const IMPORT_HONOURED_FORMATS = ["written", ...STRUCTURED_WRITTEN_FORMATS, "complete_table"];
 
 const MCQ_PAPERS = ["paper_1", "paper_2"];
 const WRITTEN_PAPERS = ["paper_3", "paper_4", "paper_6"];
@@ -81,7 +81,11 @@ export function resolveImportFormat(paper, rowFormat) {
 // Formats a row may name that the importer cannot build. Importing one of these used to
 // fall back to written, which saved a question with no table and no lines and looked like a
 // written question on the site. Refusing is the honest outcome: the admin adds it in the form.
-export const IMPORT_UNSUPPORTED_FORMATS = ["mcq", "mcq_table", "tick_table", "matching", "complete_table"];
+//
+// complete_table is no longer on this list: a row can carry its table as format_options JSON, the
+// same object the admin form edits, and buildPayload checks it with validateCompleteTableOptions
+// before anything is saved, so a row whose table is unusable is refused with the reason.
+export const IMPORT_UNSUPPORTED_FORMATS = ["mcq", "mcq_table", "tick_table", "matching"];
 
 // The error text for a row that names a format the importer cannot fill, or "" when there is
 // nothing wrong. A missing or unrecognised format is not an error: it is "no opinion", and

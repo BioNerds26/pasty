@@ -45,6 +45,7 @@ import {
   visiblePapers,
 } from "../lib/practice";
 import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
+import { missingPrerequisites, prerequisiteRowsFor } from "../lib/prerequisites";
 import { parseTypeKeys, typesFilter, typesSubtitle, typesTitle } from "../lib/questionTypes";
 import { supabase } from "../lib/supabase";
 import { MASCOT_BREAK_EVERY, MASCOT_BREAK_MINUTES, mascotSignal } from "../lib/mascot";
@@ -311,6 +312,34 @@ export default function PracticeSession() {
       cancelled = true;
     };
   }, [mode, topicIds, board]);
+
+  // A Paper 6 question can lean on another row of the same paper ("the data in your graph"). When
+  // that row is not in this session, it is fetched once so the question can show it rather than
+  // leave the stem pointing at something the student cannot see. A whole past paper needs nothing:
+  // every row of the paper is already in the set, so nothing is missing.
+  const missingCodes = useMemo(() => missingPrerequisites(questions ?? []), [questions]);
+  const missingKey = missingCodes.join(",");
+  const [prerequisites, setPrerequisites] = useState({});
+
+  useEffect(() => {
+    if (!board || !missingKey) {
+      setPrerequisites({});
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from("questions")
+      .select("id, source_code, question_number, sub_label, stem, shared_stem, stem_image_urls, paper, format")
+      .eq("board", board)
+      .in("source_code", missingKey.split(","))
+      .then(({ data }) => {
+        // Keyed by the question that leans on it, because that is what the card is rendered against.
+        if (!cancelled) setPrerequisites(prerequisiteRowsFor(questions ?? [], data ?? []));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [board, missingKey]);
 
   const topicTitle =
     !chapters || chapters.length === 0
@@ -1116,6 +1145,7 @@ export default function PracticeSession() {
                         draft={drafts[q.id] ?? {}}
                         onDraft={(patch) => patchDraft(q.id, patch)}
                         bookmarked={bookmarks.has(q.id)}
+                        prerequisite={prerequisites[q.source_code] ?? null}
                         onToggleBookmark={toggleBookmark}
                         onAnswered={handleAnswered}
                         isLast={idx === questions.length - 1}
@@ -1144,6 +1174,7 @@ export default function PracticeSession() {
                         draft={drafts[q.id] ?? {}}
                         onDraft={(patch) => patchDraft(q.id, patch)}
                         bookmarked={bookmarks.has(q.id)}
+                        prerequisite={prerequisites[q.source_code] ?? null}
                         onToggleBookmark={toggleBookmark}
                         onAnswered={handleAnswered}
                         isLast={idx === questions.length - 1}
@@ -1170,6 +1201,7 @@ export default function PracticeSession() {
               draft={drafts[question.id] ?? {}}
               onDraft={(patch) => patchDraft(question.id, patch)}
               bookmarked={bookmarks.has(question.id)}
+              prerequisite={prerequisites[question.source_code] ?? null}
               onToggleBookmark={toggleBookmark}
               onAnswered={handleAnswered}
               isLast={isLast}
