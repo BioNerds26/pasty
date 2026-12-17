@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import Footer from "./components/Footer";
@@ -36,6 +36,10 @@ import { captureRefFromUrl } from "./lib/referral";
 import { pageWidth } from "./lib/layout";
 import { cx } from "./lib/utils";
 
+// Capture-only route for the landing-page stills. `import.meta.env.MODE` is "capture" only for
+// `vite build --mode capture`, so a production build folds this to false and drops the import.
+const CaptureRoute = import.meta.env.MODE === "capture" ? lazy(() => import("./pages/__capture/CapturePage")) : null;
+
 // Anything that is not a route. Most people who land here followed a link someone shared, and a shared
 // report link stops working after 30 days (or the moment the student turns sharing off), so say that.
 function NotFound() {
@@ -67,6 +71,14 @@ export default function App() {
   useEffect(() => {
     captureRefFromUrl(search);
   }, [search]);
+
+  if (CaptureRoute && pathname.startsWith("/__capture/")) {
+    return (
+      <Suspense fallback={null}>
+        <CaptureRoute name={pathname.slice("/__capture/".length)} />
+      </Suspense>
+    );
+  }
 
   if (pathname.startsWith("/p/")) {
     return (
