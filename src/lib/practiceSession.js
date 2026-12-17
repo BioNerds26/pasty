@@ -87,7 +87,7 @@ export function newerOf(a, b) {
 
 // A draft the student actually put something in. Opening a question and revealing its scheme also
 // leaves a draft behind, and that is not an unfinished answer.
-const META_KEYS = new Set(["revealed", "selfMarks", "answerId"]);
+const META_KEYS = new Set(["revealed", "selfMarks", "answerId", "startedAt", "hints", "videoWatched"]);
 
 export function draftHasContent(draft) {
   if (!draft || typeof draft !== "object") return false;
