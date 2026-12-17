@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarCheck2, CalendarClock, ChevronDown, ChevronRight, ChevronUp, Clock, GraduationCap, Plus, Settings2, Sparkles, Trash2 } from "lucide-react";
+import { CalendarCheck2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, Clock, GraduationCap, Plus, Settings2, Sparkles, Trash2 } from "lucide-react";
 
 import Card from "./Card";
 import Modal from "./Modal";
@@ -343,7 +343,7 @@ function QuickOnboardingCard({ units, onQuickStart, saving }) {
         </button>
         {/* Two dated choices, shaped like buttons so nobody has to guess they can be pressed */}
         <div className="space-y-1.5">
-          <span className="block text-xs text-muted-foreground">Or pick a session</span>
+          <span className="block text-xs text-muted-foreground">Or use a session date</span>
           <div className="flex flex-wrap gap-2">
           {sessions.map((s) => (
             <button
@@ -352,12 +352,13 @@ function QuickOnboardingCard({ units, onQuickStart, saving }) {
               onClick={() => setExamDate(s.iso)}
               aria-pressed={examDate === s.iso}
               className={cx(
-                "inline-flex h-8 items-center rounded-lg border px-3 text-xs font-medium transition",
+                "inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-xs font-medium transition",
                 examDate === s.iso
-                  ? "border-primary/50 bg-primary/10 text-primary"
+                  ? "border-primary bg-primary/15 font-semibold text-primary ring-1 ring-primary/30"
                   : "border-border/60 bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
+              {examDate === s.iso && <Check className="size-3.5" aria-hidden="true" />}
               {s.label}
             </button>
           ))}
