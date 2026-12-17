@@ -278,7 +278,8 @@ export default function QuestionCard({
     if (review || selected) return;
     onDraft({ selected: key });
     const isCorrect = key === question.correct_option;
-    onAnswered(question.id, isCorrect ? "correct" : "wrong", key);
+    const maxMarks = Number(question.max_marks) > 0 ? Number(question.max_marks) : 1;
+    onAnswered(question.id, isCorrect ? "correct" : "wrong", key, { marks: isCorrect ? maxMarks : 0, max: maxMarks });
     if (guest) return;
     await saveAnswer({
       selected_option: key,
@@ -293,7 +294,7 @@ export default function QuestionCard({
     const graded = gradeTickTable(question, finalSelection);
     onDraft({ tickTableSelected: finalSelection, tickTableSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
-    onAnswered(question.id, resultStatus, graded);
+    onAnswered(question.id, resultStatus, graded, { marks: graded.score, max: graded.maxMarks });
     if (guest) return;
     await saveAnswer({
       answer_text: JSON.stringify(finalSelection),
@@ -308,7 +309,7 @@ export default function QuestionCard({
     const graded = gradeMatching(question, finalPairs);
     onDraft({ matchingPairs: finalPairs, matchingSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
-    onAnswered(question.id, resultStatus, graded);
+    onAnswered(question.id, resultStatus, graded, { marks: graded.score, max: graded.maxMarks });
     if (guest) return;
     await saveAnswer({
       answer_text: JSON.stringify(finalPairs),
@@ -323,7 +324,7 @@ export default function QuestionCard({
     const graded = gradeCompleteTable(question, finalAnswers);
     onDraft({ completeTableAnswers: finalAnswers, completeTableSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
-    onAnswered(question.id, resultStatus, graded);
+    onAnswered(question.id, resultStatus, graded, { marks: graded.score, max: graded.maxMarks });
     if (guest) return;
     await saveAnswer({
       answer_text: JSON.stringify(finalAnswers),
@@ -338,7 +339,7 @@ export default function QuestionCard({
     const graded = gradeDistinctAnswers(question, finalAnswers);
     onDraft({ distinctAnswers: finalAnswers, distinctSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
-    onAnswered(question.id, resultStatus, graded);
+    onAnswered(question.id, resultStatus, graded, { marks: graded.score, max: graded.maxMarks });
     if (guest) return;
     await saveAnswer({
       answer_text: JSON.stringify(finalAnswers),
@@ -353,7 +354,7 @@ export default function QuestionCard({
     const graded = gradeNumericAnswer(question, finalAnswer);
     onDraft({ numericAnswer: finalAnswer, numericSubmitted: true });
     const resultStatus = graded.answerComplete ? "correct" : graded.score > 0 ? "partial" : "wrong";
-    onAnswered(question.id, resultStatus, graded);
+    onAnswered(question.id, resultStatus, graded, { marks: graded.score, max: graded.maxMarks });
     if (guest) return;
     await saveAnswer({
       answer_text: JSON.stringify(finalAnswer),
@@ -368,7 +369,7 @@ export default function QuestionCard({
     const graded = gradeComparison(question, finalAnswers);
     onDraft({ comparisonAnswers: finalAnswers, comparisonSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
-    onAnswered(question.id, resultStatus, graded);
+    onAnswered(question.id, resultStatus, graded, { marks: graded.score, max: graded.maxMarks });
     if (guest) return;
     await saveAnswer({
       answer_text: JSON.stringify(finalAnswers),
@@ -383,7 +384,8 @@ export default function QuestionCard({
     onDraft({ selfMarks: marks });
     const full = marks >= question.max_marks;
     const result = full ? "correct" : marks > 0 ? "partial" : "wrong";
-    onAnswered(question.id, result, result);
+    const maxMarks = Number(question.max_marks) > 0 ? Number(question.max_marks) : 1;
+    onAnswered(question.id, result, result, { marks, max: maxMarks });
     if (guest) return;
     await saveAnswer({
       answer_text: answerText.trim() || null,
@@ -412,7 +414,7 @@ export default function QuestionCard({
     if (!saved) return;
     onDraft({ selfMarks: marks });
     const result = marks >= cap ? "correct" : marks > 0 ? "partial" : "wrong";
-    onAnswered(question.id, result, result);
+    onAnswered(question.id, result, result, { marks, max: Number(cap) > 0 ? Number(cap) : marks });
     onNext?.();
   }
 
