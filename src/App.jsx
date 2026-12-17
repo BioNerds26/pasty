@@ -16,6 +16,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import GuestPractice from "./pages/GuestPractice";
 import Home from "./pages/Home";
 import { ExperimentEnzymeRoute } from "./pages/ExperimentEnzyme";
+import { ExperimentPhotosynthesisRoute } from "./pages/ExperimentPhotosynthesis";
 import Login from "./pages/Login";
 import ParentPublicReport from "./pages/ParentPublicReport";
 import Plan from "./pages/Plan";
@@ -96,6 +97,7 @@ export default function App() {
             <Route path="/welcome-challenge" element={<WelcomeChallenge />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/experiments/enzyme-temperature" element={<ExperimentEnzymeRoute />} />
+            <Route path="/experiments/photosynthesis" element={<ExperimentPhotosynthesisRoute />} />
             <Route path="/practice" element={<PracticeSetup />} />
             <Route path="/practice/session" element={<PracticeSession />} />
             <Route path="/revision" element={<Revision />} />

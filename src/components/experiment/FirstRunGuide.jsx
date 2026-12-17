@@ -92,7 +92,7 @@ const STEPS = [
   },
 ];
 
-export default function FirstRunGuide({ onClose, firstRun = false }) {
+export default function FirstRunGuide({ onClose, firstRun = false, steps = STEPS }) {
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-foreground/40 p-0 sm:items-center sm:p-6">
       <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-border bg-card p-4 shadow-xl sm:rounded-3xl">
@@ -114,9 +114,10 @@ export default function FirstRunGuide({ onClose, firstRun = false }) {
         </div>
 
         <ol className="mt-3 space-y-2">
-          {STEPS.map(({ n, title, line, Picture }) => (
+          {steps.map(({ n, title, line, Picture }) => (
             <li key={n} className="flex items-start gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3">
-              <Picture />
+              {/* a later experiment may pass words only, and then the row is just the words */}
+              {Picture ? <Picture /> : null}
               <div className="min-w-0">
                 <p className="text-sm font-semibold">
                   <span className="mr-1.5 text-muted-foreground">{n}.</span>

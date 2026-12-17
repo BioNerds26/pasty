@@ -67,6 +67,13 @@ export const FEATURE_DEFAULTS = {
       "The Paper 6 experiment: the student changes the temperature, reads the iodine tube and answers a question on his own readings.",
     state: "admins",
   },
+  photosynthesis_lab: {
+    key: "photosynthesis_lab",
+    name: "Virtual lab: photosynthesis and light",
+    description:
+      "The Paper 6 experiment: the student moves the lamp, counts the bubbles of oxygen and finds the plateau on his own graph.",
+    state: "admins",
+  },
 };
 
 export const isFeatureState = (value) => FEATURE_STATES.includes(value);
