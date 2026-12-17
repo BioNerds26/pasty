@@ -18,7 +18,6 @@ import ComparisonPairsQuestion from "./ComparisonPairsQuestion";
 import DistinctAnswersQuestion from "./DistinctAnswersQuestion";
 import NumericAnswerQuestion from "./NumericAnswerQuestion";
 import { gradeCompleteTable, normalizeCompleteTableOptions } from "../lib/completeTable";
-import { checkRejectedCells } from "../lib/secondOpinion";
 import LabelDiagramQuestion from "./LabelDiagramQuestion";
 import { gradeLabelDiagram } from "../lib/labelDiagram";
 import { gradeComparison } from "../lib/comparisonPairs";
@@ -341,22 +340,7 @@ export default function QuestionCard({
   async function submitCompleteTable(finalAnswers) {
     if (exam || review || completeTableSubmitted || tableChecking) return;
     setTableSecondOpinion(null);
-    let graded = gradeCompleteTable(question, finalAnswers);
-
-    // A rejected free-text cell may still be right in the student's own words. Ask about all of
-    // them at once, behind one wait. Guests have no session, so they keep the matcher's verdict.
-    if (!guest && !review && graded.secondOpinion.length) {
-      setTableChecking(true);
-      const accepted = await checkRejectedCells({
-        questionId: question.id,
-        cells: graded.secondOpinion,
-      });
-      setTableChecking(false);
-      if (accepted.size) {
-        setTableSecondOpinion(accepted);
-        graded = gradeCompleteTable(question, finalAnswers, { secondOpinionAccepted: accepted });
-      }
-    }
+    const graded = gradeCompleteTable(question, finalAnswers);
 
     onDraft({ completeTableAnswers: finalAnswers, completeTableSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
