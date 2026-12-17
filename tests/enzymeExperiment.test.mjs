@@ -11,6 +11,7 @@ import {
   FAIR_PLAN,
   holdEverythingElse,
   shortReason,
+  planTempsProblem,
   stillChanging,
   anomalyAt,
   canFinish,
@@ -172,6 +173,26 @@ test("the next step walks the student to four temperatures, 60 °C and the repea
   const done = [...fourTemps, trial("e", 40, 1, 41), trial("f", 40, 2, 43), trial("g", 40, 3, 79)];
   assert.match(nextTask(done), /two questions/);
   assert.equal(canFinish(done), true);
+});
+
+test("a plan has to cover the range: four temperatures, and 60 °C among them", () => {
+  assert.equal(planTempsProblem([]), "Choose at least four temperatures.");
+  assert.equal(planTempsProblem([20, 30, 40]), "Choose at least four temperatures.");
+  assert.equal(planTempsProblem([20, 30, 40, 50]), "Add 60 °C: the top of the bath has to be in your plan.");
+  assert.equal(planTempsProblem([20, 30, 40, 60]), null);
+  assert.equal(planTempsProblem([10, 20, 30, 40, 50, 60]), null);
+});
+
+test("this bench can only change the temperature, so changing anything else is not fair either", () => {
+  const plan = { independent: "ph", dependent: "time", constant: ["starch", "enzyme", "volume", "temperature"] };
+  const problems = planProblems(plan);
+  assert.equal(problems[0].code, "wrong-independent");
+  assert.match(shortReason(problems, plan), /only change the temperature/);
+  assert.equal(fixLabel(problems), "Change the temperature instead and retry");
+});
+
+test("the fair plan still has no problems now that the temperatures are part of it", () => {
+  assert.deepEqual(planProblems({ ...FAIR_PLAN, temps: [20, 30, 40, 60] }), []);
 });
 
 test("what is still changing is everything the plan does not hold", () => {

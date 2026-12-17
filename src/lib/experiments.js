@@ -46,6 +46,20 @@ export const DEPENDENT_CHOICES = [
 export const TEMPERATURES = [10, 20, 30, 40, 50, 60];
 export const NO_CHANGE_SECONDS = 120;
 
+// The temperatures a plan has to cover. Four is the fewest that can show a curve, and the top of
+// the bath's range has to be one of them: that is where the enzyme stops working, and the student
+// should meet it in his own readings rather than be told about it.
+export const MIN_PLANNED_TEMPS = 4;
+
+export function planTempsProblem(temps = []) {
+  const chosen = [...new Set(temps)].filter((t) => TEMPERATURES.includes(t));
+  if (chosen.length < MIN_PLANNED_TEMPS) return "Choose at least four temperatures.";
+  if (!chosen.includes(TEMPERATURES[TEMPERATURES.length - 1])) {
+    return `Add ${TEMPERATURES[TEMPERATURES.length - 1]} °C: the top of the bath has to be in your plan.`;
+  }
+  return null;
+}
+
 // The one fair plan for this bench: change temperature, measure the time, hold the rest.
 export const FAIR_PLAN = {
   independent: "temperature",
@@ -107,6 +121,13 @@ export function planProblems(plan = {}) {
     });
   }
 
+  if (independent && independent !== "temperature") {
+    problems.push({
+      code: "wrong-independent",
+      message: `This bench can only change the temperature. It cannot change the ${midSentence(labelOf(independent))}, so the trial would change temperature while you watch something else.`,
+    });
+  }
+
   if (dependent && dependent !== "time") {
     problems.push({
       code: "wrong-dependent",
@@ -142,6 +163,9 @@ export function shortReason(problems = [], plan = {}) {
   if (first.code === "wrong-dependent") {
     return `This bench measures the time, not the ${midSentence(labelOf(plan.dependent))}.`;
   }
+  if (first.code === "wrong-independent") {
+    return `This bench can only change the temperature, not the ${midSentence(labelOf(plan.independent))}.`;
+  }
   if (first.code === "dependent-constant") {
     return `You cannot measure ${midSentence(labelOf(plan.dependent))} and hold it the same.`;
   }
@@ -163,6 +187,9 @@ export function fixLabel(problems = []) {
   }
   if (first.code === "wrong-dependent" || first.code === "dependent-constant") {
     return "Measure the time instead and retry";
+  }
+  if (first.code === "wrong-independent") {
+    return "Change the temperature instead and retry";
   }
   return "Fix it and retry";
 }
@@ -293,6 +320,12 @@ export const ANSWER_REVIEW = [
     id: "constants",
     where: "Step 3, what will you keep the same",
     accepted: ["starch", "enzyme", "ph", "volume"],
+    markedForReview: true,
+  },
+  {
+    id: "temperatures",
+    where: "Step 1, which temperatures to test",
+    accepted: ["at least four of 10, 20, 30, 40, 50 and 60 °C, including 60 °C"],
     markedForReview: true,
   },
   {
