@@ -104,7 +104,9 @@ export default function QuestionGroupContainer({
       }`
     : null;
 
-  const stickyTopClass = examRunning ? "top-32" : "top-16";
+  const stickyTopClass = examRunning
+    ? "top-[calc(var(--header-h)+4.25rem)]"
+    : "top-[var(--header-h)]";
   const activeStickyItem = sharedMedia.find((m) => m.url === stickyImageUrl) || null;
 
   function toggleHeaderUrl(url) {

@@ -975,7 +975,7 @@ export default function QuestionCard({
       </div>
 
       {wide && (
-        <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
+        <aside className="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start">
           <VideoPanel videoUrl={question.video_url} onClose={closeVideo} />
         </aside>
       )}

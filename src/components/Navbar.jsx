@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { BookOpenCheck, CalendarCheck, CalendarClock, LayoutDashboard, LogIn, ShieldCheck, Sparkles, User } from "lucide-react";
 
@@ -54,9 +55,30 @@ export default function Navbar() {
   const { openUpgrade } = useUpgrade();
   const pilot = usePilot();
   const { pathname } = useLocation();
+  const headerRef = useRef(null);
+
+  // The header's real height, not the 64px it looks like. In an installed app on a phone with a notch
+  // the status bar adds to it, and the old hard-coded top-16 left whatever stuck under it hidden.
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const publish = () =>
+      document.documentElement.style.setProperty("--header-h", `${Math.round(el.getBoundingClientRect().height)}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(el);
+    window.addEventListener("orientationchange", publish);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("orientationchange", publish);
+    };
+  }, []);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background print:hidden">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-50 w-full border-b border-border/60 bg-background pt-[env(safe-area-inset-top)] print:hidden"
+    >
       <div className={cx(pageWidth(pathname), "relative grid h-16 grid-cols-2 items-center md:grid-cols-[1fr_auto_1fr]")}>
         {/* Left: the wordmark. No mascot in the header: she was asked off it on every page. */}
         <div className="flex items-center justify-self-start">

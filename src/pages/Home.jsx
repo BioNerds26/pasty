@@ -157,7 +157,7 @@ export default function Home() {
       <ThreeSteps />
 
       {/* ---------- Pricing (or the pilot card while the price is being settled) ---------- */}
-      <section id="pricing" className="scroll-mt-24">
+      <section id="pricing" className="scroll-mt-[calc(var(--header-h)+1rem)]">
         {pilot ? (
           <>
             <div className="mx-auto max-w-2xl text-center">

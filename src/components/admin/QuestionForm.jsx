@@ -301,7 +301,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
 
   return (
     <Card className="p-5 sm:p-6">
-      <div ref={top} className="scroll-mt-24" />
+      <div ref={top} className="scroll-mt-[calc(var(--header-h)+1rem)]" />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight">
           {editing ? "Edit question" : "Add a question"}
