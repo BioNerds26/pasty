@@ -139,3 +139,20 @@ test("the four sentences the audit found are gone", () => {
   const all = files.map((f) => fs.readFileSync(f, "utf8")).join("\n");
   for (const phrase of gone) assert.equal(all.includes(phrase), false, `still there: ${phrase}`);
 });
+
+test("the guest results card promises only what that screen has shown", () => {
+  // The card sits under the answers the visitor has just been given, so every clause in it is a claim about
+  // what they can see on the same page. It lives in copyClaims so the sweeps above reach it: an inline string
+  // here is how the word الشرح survived nine other fixes while reading as a video promise.
+  const page = fs.readFileSync(path.join(ROOT, "src/pages/GuestPractice.jsx"), "utf8");
+  assert.match(page, /GUEST_RESULTS_SIGNUP_AR/, "the Arabic card must use the shared string");
+  assert.match(page, /GUEST_RESULTS_SIGNUP_EN/, "the English card must use the shared string");
+  assert.equal(page.includes("الشرح"), false, "the results card still says الشرح");
+
+  assert.match(CLAIMS.GUEST_RESULTS_SIGNUP_EN, /right answer behind each miss/);
+  assert.match(CLAIMS.GUEST_RESULTS_SIGNUP_AR, /الإجابة الصح ورا كل غلطة/);
+  assert.match(CLAIMS.GUEST_RESULTS_SIGNUP_EN, /mark scheme on written questions/);
+  assert.match(CLAIMS.GUEST_RESULTS_SIGNUP_AR, /مارك سكيم الأسئلة المكتوبة/);
+  assert.doesNotMatch(CLAIMS.GUEST_RESULTS_SIGNUP_EN, /video|فيديو/i);
+  assert.doesNotMatch(CLAIMS.GUEST_RESULTS_SIGNUP_AR, /video|فيديو/i);
+});

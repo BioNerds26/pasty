@@ -7,6 +7,7 @@ import QuestionCard from "../components/QuestionCard";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import { useAuth } from "../lib/auth";
 import { GUEST_FIRST_SET, GUEST_SET_SIZE, readGuest, writeGuest } from "../lib/guest";
+import { GUEST_RESULTS_SIGNUP_AR, GUEST_RESULTS_SIGNUP_EN } from "../lib/copyClaims";
 import { isAutoMarked, missesByChapter, statusFromMarks, summariseGuestSet } from "../lib/guestResult";
 import { markSchemePlan } from "../lib/markScheme";
 import { BOARD_CONFIG, BOARDS, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
@@ -478,11 +479,10 @@ function GuestSession({ board }) {
 
           <div className="mt-8 rounded-xl bg-muted/50 p-4">
             <p dir="rtl" lang="ar" className="text-base font-medium leading-relaxed">
-              سجّل عشان تفتح باقي التوبيكس المجانية، والإجابة الصح ورا كل غلطة، ومارك سكيم الأسئلة المكتوبة، وخطة دراسة مناسبة ليك
+              {GUEST_RESULTS_SIGNUP_AR}
             </p>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Register to unlock the other free topics, the right answer behind each miss, the mark scheme on
-              written questions, and a study plan built around you.
+              {GUEST_RESULTS_SIGNUP_EN}
             </p>
           </div>
 
