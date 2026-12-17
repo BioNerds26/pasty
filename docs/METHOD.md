@@ -463,3 +463,13 @@ Uploading to a name that already exists does not reliably change what a browser 
 The rule that follows is mechanical: a replacement gets a filename that has never been served. That also makes the write auditable, because the acceptance test becomes readable from the row alone: the array holds exactly one URL, that URL has never been referenced before, and it returns the byte size of the new object.
 
 The other half is what an overwrite destroys. Six of tonight's writes went to a name that already existed. Each one now returns its new byte size, but the object's metadata keeps only the current size, so the old byte count is gone: for five of the six the honest record is "rewritten in place at 11:51 to 11:56, serving the new bytes now, old size unrecorded". A write that creates a new object leaves a before and an after that anyone can check later. A write that overwrites leaves only an after, and a claim about what a student saw during the window that cannot be settled.
+
+## The condition lives in the state that feeds the render, one level out from the component that draws it
+
+Two corrections in one afternoon, both of them mine, both from reading the wrong place.
+
+The first: a hook was described as sitting below the dashboard's early returns. The gate was one line above the component that was read, and the description reached the owner, who ruled on it, before anyone looked at the call site.
+
+The second: a video panel was described as rendering on every question at desktop width. It does not. The panel hangs off `wide`; `wide` is the desktop flag **and** the toggle state; the toggle starts false and the only thing that turns it on is a button that exists only when the row has a video. Reading the render site showed a component that looked unconditional. The condition was in the state feeding it, one level further out.
+
+Rule: before saying what a component does, read the call site and the state that feeds it, and prefer a measurement on a running build over a reading of the source. A report is acted on by someone who will not re-check it, and a wrong claim is more expensive than a slow one. When the measurement and the description disagree, the measurement wins and the correction goes out before anything is built on it.
