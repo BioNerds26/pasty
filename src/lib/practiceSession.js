@@ -85,10 +85,27 @@ export function newerOf(a, b) {
   return b.updatedAt > a.updatedAt ? b : a;
 }
 
-// How many answers the student typed but never submitted, so the resume card can say so.
+// A draft the student actually put something in. Opening a question and revealing its scheme also
+// leaves a draft behind, and that is not an unfinished answer.
+const META_KEYS = new Set(["revealed", "selfMarks", "answerId"]);
+
+export function draftHasContent(draft) {
+  if (!draft || typeof draft !== "object") return false;
+  return Object.entries(draft).some(([key, value]) => {
+    if (META_KEYS.has(key)) return false;
+    if (typeof value === "string") return value.trim() !== "";
+    if (typeof value === "number") return true;
+    if (Array.isArray(value)) return value.some((v) => v !== null && v !== "" && v !== undefined);
+    if (value && typeof value === "object") return Object.keys(value).length > 0;
+    return Boolean(value);
+  });
+}
+
+// How many answers the student started but never submitted, so the resume card can say so.
 export function unsubmittedCount(session) {
   if (!session) return 0;
-  return Object.keys(session.drafts).filter((id) => !session.answers[id]).length;
+  return Object.keys(session.drafts).filter((id) => !session.answers[id] && draftHasContent(session.drafts[id]))
+    .length;
 }
 
 // "saved just now", "saved 12 minutes ago" - plain wording, no library.
