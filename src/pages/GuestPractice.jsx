@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Hourglass, RotateCcw, WifiOff } from "lucide-rea
 import QuestionCard from "../components/QuestionCard";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import { useAuth } from "../lib/auth";
-import { GUEST_SET_SIZE, readGuest, writeGuest } from "../lib/guest";
+import { GUEST_FIRST_SET, GUEST_SET_SIZE, readGuest, writeGuest } from "../lib/guest";
 import { BOARD_CONFIG, BOARDS, normalizeOptions } from "../lib/practice";
 import { withOneRetry } from "../lib/retry";
 import { MAX_FETCH, shuffled } from "../lib/questionSet";
@@ -48,6 +48,26 @@ function pickSet(pool, seen = new Set()) {
   const fresh = shuffled(pool.filter((q) => !seen.has(q.id)));
   const old = shuffled(pool.filter((q) => seen.has(q.id)));
   return [...fresh, ...old].slice(0, GUEST_SET_SIZE).map((q) => q.id);
+}
+
+// The first set a visitor ever sees: the pinned five for that board, in the order they are listed,
+// then topped up from the shuffle so a visitor is never shown four because one id went missing,
+// was unpublished, or is not playable. A board with no pinned list falls through to pickSet.
+function pickFirstSet(board, pool) {
+  const pinned = GUEST_FIRST_SET?.[board];
+  if (!Array.isArray(pinned) || pinned.length === 0) return pickSet(pool);
+  const byId = new Map(pool.map((q) => [q.id, q]));
+  const chosen = pinned.filter((id) => byId.has(id)).slice(0, GUEST_SET_SIZE);
+  if (chosen.length < GUEST_SET_SIZE) {
+    const taken = new Set(chosen);
+    for (const q of shuffled(pool)) {
+      if (chosen.length >= GUEST_SET_SIZE) break;
+      if (taken.has(q.id)) continue;
+      taken.add(q.id);
+      chosen.push(q.id);
+    }
+  }
+  return chosen;
 }
 
 const signupLink = (board) => `/signup?board=${board}&from=guest`;
@@ -173,7 +193,7 @@ function GuestSession({ board }) {
             };
           }
         }
-        if (!next) next = { startedAt: Date.now(), questionIds: pickSet(playable), answers: [], earlier: [] };
+        if (!next) next = { startedAt: Date.now(), questionIds: pickFirstSet(board, playable), answers: [], earlier: [] };
 
         const answered = new Set(next.answers.map((a) => a.questionId));
         const firstOpen = next.questionIds.findIndex((id) => !answered.has(id));
