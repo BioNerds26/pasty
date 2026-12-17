@@ -7,7 +7,7 @@ export default function KpiCard({ icon: Icon, label, value, sub, tone = "text-pr
       <div className="flex min-w-0 items-center justify-between gap-2">
         <span className="min-w-0 truncate text-xs text-muted-foreground sm:text-sm">{label}</span>
         <span className={cx("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent", tone)}>
-          <Icon className="size-4" />
+          <Icon className="size-[18px]" />
         </span>
       </div>
       <div className="min-w-0">

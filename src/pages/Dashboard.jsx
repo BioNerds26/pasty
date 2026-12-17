@@ -133,7 +133,7 @@ export default function Dashboard() {
           label="Daily streak"
           value={`${stats.streak} ${stats.streak === 1 ? "day" : "days"}`}
           sub={streakSub}
-          tone={stats.streak > 0 ? "text-amber-500" : "text-muted-foreground"}
+          tone={stats.streak > 0 ? "text-amber-500" : "text-amber-500/70"}
         />
         <KpiCard
           icon={Bookmark}
