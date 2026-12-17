@@ -15,6 +15,7 @@ import { toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { greetingText, useGreetingIndex } from "../lib/greeting";
+import { cleanMeta } from "../lib/report";
 import MascotOwl from "../components/MascotOwl";
 import { useUpgrade } from "../lib/upgrade";
 import { useStudentStats } from "../lib/useStudentStats";
@@ -55,6 +56,13 @@ export default function Dashboard() {
   const { stats, topics, bookmarkCount } = data;
   const empty = stats.attempts === 0;
   const firstName = profile.full_name.split(" ")[0];
+  // "Other" is an option on the signup form, and old rows hold dashes and junk: cleanMeta drops
+  // those, so the line shows a year only when it is a real one, and the school on its own when it
+  // is not. Nothing invented to fill the gap.
+  const metaLine =
+    [cleanMeta(profile.school_year), cleanMeta(profile.school, { needsLetter: true })]
+      .filter(Boolean)
+      .join(" · ") || "Here's how your Biology revision is going.";
   const accuracyTone = stats.accuracy == null ? null : toneFor(stats.accuracy);
 
   const streakSub = stats.practisedToday
@@ -67,16 +75,21 @@ export default function Dashboard() {
     <div className="w-full min-w-0 max-w-full space-y-6 sm:space-y-8">
       {/* Dodo stands here, under the header, and the sentence beside her is what she says. With her
           switch off she renders nothing and this row is just the greeting, exactly as before. */}
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 items-start gap-2">
         <MascotOwl />
         <div className="min-w-0 flex-1">
-          {/* Arabic phrase: RTL for correct punctuation, but kept left-aligned to line up with the cards below */}
-          <h1 dir="rtl" lang="ar" className="text-balance break-words text-left text-2xl font-semibold leading-snug tracking-tight">
-            {greetingText(greetingIndex, firstName) + "\u200F"} {/* RLM keeps trailing ! or ؟ on the left end after an English word */}
-          </h1>
-          <p className="mt-1 break-words text-sm text-muted-foreground">
-            {[profile.school_year, profile.school].filter(Boolean).join(" · ") ||
-              "Here's how your Biology revision is going."}
+          {/* Her line, in a bubble whose tail points at her beak, so it reads as her saying it
+              rather than the page captioning her. The words are in the first paint: nothing is
+              typed, staged or faded in, because a greeting a student waits for is a greeting he
+              has already scrolled past. RTL, so the bubble sits to her right and the text starts
+              at the right edge; the tail is on the left, at her beak. */}
+          <div className="relative rounded-2xl rounded-bl-sm border border-border/60 bg-card px-3.5 py-2.5 before:absolute before:-left-[5px] before:top-3 before:size-2 before:rotate-45 before:border-b before:border-l before:border-border/60 before:bg-card">
+            <h1 dir="rtl" lang="ar" className="text-balance break-words text-xl font-semibold leading-snug tracking-tight">
+              {greetingText(greetingIndex, firstName) + "\u200F"} {/* RLM keeps trailing ! or ؟ on the left end after an English word */}
+            </h1>
+          </div>
+          <p className="mt-1.5 break-words text-sm text-muted-foreground">
+            {metaLine}
           </p>
         </div>
       </div>
