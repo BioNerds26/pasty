@@ -61,10 +61,12 @@ test("a written paper falls back to written only when the format is missing or u
 });
 
 test("formats the importer cannot fill are not silently honoured", () => {
-  // bulk.js cannot build a tick table, a matching set or a complete table from a row today.
-  for (const f of ["tick_table", "matching", "complete_table"]) {
+  // bulk.js cannot build a tick table or a matching set from a row, so those are refused rather
+  // than downgraded. A complete table can be carried as format_options JSON, so it is honoured.
+  for (const f of ["tick_table", "matching", "mcq_table"]) {
     assert.equal(resolveImportFormat("paper_4", f), "written", `${f} would have saved a row with no table or lines`);
   }
+  assert.equal(resolveImportFormat("paper_6", "complete_table"), "complete_table");
 });
 
 test("other boards keep their own rule", () => {
@@ -331,10 +333,9 @@ test("MCQ papers and other boards are not affected by the refusal", () => {
 });
 
 test("the refusal covers every format the importer cannot fill", () => {
-  assert.deepEqual(
-    [...IMPORT_UNSUPPORTED_FORMATS].sort(),
-    ["complete_table", "matching", "mcq", "mcq_table", "tick_table"]
-  );
+  // complete_table left this list when the importer learned to carry its table as format_options
+  // JSON: buildPayload now checks it with validateCompleteTableOptions before anything is saved.
+  assert.deepEqual([...IMPORT_UNSUPPORTED_FORMATS].sort(), ["matching", "mcq", "mcq_table", "tick_table"]);
 });
 
 /* ------------------------------ the save path ------------------------------ */

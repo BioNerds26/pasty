@@ -32,6 +32,7 @@ import { gradeMatching } from "../lib/matching";
 import { gradeTickTable } from "../lib/tickTable";
 import { cx } from "../lib/utils";
 import AiGraderBox from "./AiGraderBox";
+import PrerequisiteCard from "./PrerequisiteCard";
 import AssistantHelp from "./AssistantHelp";
 import Collapse from "./Collapse";
 import CompleteTableQuestion from "./CompleteTableQuestion";
@@ -117,6 +118,9 @@ export default function QuestionCard({
   onWide,
   guest = false,
   inGroup = false,
+  // The row this question leans on (options.requires_row) when that row is not in the session, so a
+  // stem that says "your graph" always has the question behind it. src/lib/prerequisites.js decides.
+  prerequisite = null,
   sharedMedia = [],
   sharedUrlSet = null,
   onOpenGroupMedia = null,
@@ -553,6 +557,8 @@ export default function QuestionCard({
               )}
             </div>
           </div>
+
+          {prerequisite && <PrerequisiteCard row={prerequisite} />}
 
           {!inGroup && question.shared_stem?.trim() && (
             <div className="mt-5 rounded-xl border border-border/60 bg-muted/40 p-4 text-sm leading-relaxed">

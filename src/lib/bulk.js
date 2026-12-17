@@ -1,6 +1,6 @@
 import { buildPayload } from "./admin";
 import {
-  STRUCTURED_WRITTEN_FORMATS,
+  JSON_OPTION_FORMATS,
   importFormatError,
   resolveImportFormat,
 } from "./writtenFormats";
@@ -383,7 +383,9 @@ export function rowToForm(raw, topics) {
   // student writes. It is marked as an open-set point here, at the import, with the same classifier
   // the admin box uses, so an imported row and a hand-typed one land the same way and cannot drift.
   const points = format === "mcq" ? [] : markOpenSetLines(toList(raw.mark_scheme_points));
-  const structured = STRUCTURED_WRITTEN_FORMATS.includes(format);
+  // Every format whose answer shape is a JSON object the admin form also edits: the three
+  // structured written formats and the complete table, which carries its columns, rows and cells.
+  const structured = JSON_OPTION_FORMATS.includes(format);
   let maxMarks = "1";
   if (format === "written" || structured) {
     if (!blank(raw.max_marks)) maxMarks = str(raw.max_marks);
