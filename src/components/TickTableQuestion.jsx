@@ -84,15 +84,15 @@ export default function TickTableQuestion({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-border/60 bg-card">
+      <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-card">
         <table className="w-full border-collapse text-left text-sm sm:text-base">
           <thead>
             <tr className="border-b border-border/60 bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <th className="px-4 py-3">{statementHeader || "Statement"}</th>
+              <th className="px-3 py-3 sm:px-4">{statementHeader || "Statement"}</th>
               {columns.map((col, cIdx) => (
                 <th
                   key={cIdx}
-                  className="min-w-24 border-l border-border/60 px-3 py-3 text-center"
+                  className="min-w-16 border-l border-border/60 px-2 py-3 text-center sm:min-w-24 sm:px-3"
                 >
                   {col}
                 </th>
@@ -112,7 +112,7 @@ export default function TickTableQuestion({
                     isSingleColumn && !locked && "cursor-pointer hover:bg-muted/40"
                   )}
                 >
-                  <td className="px-4 py-3.5 leading-snug text-foreground">{row.text}</td>
+                  <td className="px-3 py-3.5 leading-snug text-foreground sm:px-4">{row.text}</td>
 
                   {columns.map((_, cIdx) => {
                     const isChecked = pickedCols.includes(cIdx);
@@ -147,7 +147,7 @@ export default function TickTableQuestion({
                           toggleCell(row.id, cIdx);
                         }}
                         className={cx(
-                          "border-l border-border/60 px-3 py-3 text-center select-none",
+                          "border-l border-border/60 px-2 py-3 text-center select-none sm:px-3",
                           !locked && "cursor-pointer hover:bg-muted/40",
                           cellBg
                         )}
