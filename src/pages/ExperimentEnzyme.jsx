@@ -31,6 +31,7 @@ import {
   Timer,
 } from "lucide-react";
 
+import InTestingBadge from "../components/InTestingBadge";
 import QuestionCard from "../components/QuestionCard";
 import DenatureScene from "../components/experiment/DenatureScene";
 import PointsGraph from "../components/experiment/PointsGraph";
@@ -883,7 +884,8 @@ export function ExperimentClosed() {
   return (
     <div className="mx-auto w-full max-w-xl py-10">
       <div className="rounded-2xl border border-border/60 bg-card p-6 text-center">
-        <h1 className="text-lg font-semibold">The virtual lab is not open yet</h1>
+        <InTestingBadge />
+        <h1 className="mt-2 text-lg font-semibold">The virtual lab is not open yet</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           The experiments are being checked by a teacher. Your practice pages are all still here.
         </p>

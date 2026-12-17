@@ -23,6 +23,7 @@ import RateTable from "../components/experiment/RateTable";
 import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experiment/ShowMeHow";
 import { BubbleCounter, PhotoBench } from "../components/experiment/PhotoBench";
 import { LabHeader } from "../components/experiment/LabKit";
+import InTestingBadge from "../components/InTestingBadge";
 import { useAuth } from "../lib/auth";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
 import { useFeature } from "../lib/features";
@@ -394,7 +395,8 @@ export function ExperimentClosed() {
   return (
     <div className="mx-auto w-full max-w-xl py-10">
       <div className="rounded-2xl border border-border/60 bg-card p-6 text-center">
-        <h1 className="text-lg font-semibold">The virtual lab is not open yet</h1>
+        <InTestingBadge />
+        <h1 className="mt-2 text-lg font-semibold">The virtual lab is not open yet</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           The experiments are being checked by a teacher. Your practice pages are all still here.
         </p>
