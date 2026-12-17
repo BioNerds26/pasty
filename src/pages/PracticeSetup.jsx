@@ -239,10 +239,6 @@ function Classified({ board, isPro, onStart, onLocked }) {
         </div>
       </div>
 
-      {/* The moment the paper is Paper 6, the lab is in front of him. Nothing else changes: the
-          chapters, the count and the start button are exactly where they were. */}
-      {paper === "paper_6" && <TheLab />}
-
       {failed ? (
         <p className="text-sm text-destructive">Couldn't load topics. Please refresh.</p>
       ) : topics === null ? (
@@ -495,7 +491,6 @@ function PastPapers({ board, exam, onStart, scope = null }) {
         })}
       </div>
 
-      {paper === "paper_6" && <TheLab />}
 
       <div className={cx("grid gap-4", hasVariants ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
         <div className="space-y-1.5">
@@ -613,6 +608,12 @@ export default function PracticeSetup() {
           {config.label}
         </span>
       </div>
+
+      {/* The labs sit at the top of Practice, above the mode and the filters: they were behind the
+          Paper 6 pill, and a student looking for practice never taps that to find a lab. The card
+          still draws itself only when a lab's own switch says this visitor may open it, and draws
+          nothing at all when neither can. */}
+      <TheLab />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented
