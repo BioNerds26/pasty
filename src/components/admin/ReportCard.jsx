@@ -97,9 +97,9 @@ export default function ReportCard({ student, report, period, logo }) {
   const zero = report.solved === 0;
   const first = String(student.full_name || "Your child").trim().split(/\s+/)[0];
   const status = scoreStatus(report.accuracy);
-  // The weekly numbers carry no all-time streak or total; use them when the data has them, else show this week's
-  const streak = report.streak ?? report.activeDays;
-  const hasRealStreak = report.streak != null;
+  // admin_weekly_stats() returns no streak, so this card shows the week's active days. The variable keeps
+  // its old name only so this patch can land before or after the tip patch without breaking the build.
+  const streak = Number(report.activeDays) || 0;
   const total = report.total ?? report.solved;
 
   // Only meaningful details are shown: empty, "Other" and placeholder school / year are left out
@@ -112,13 +112,9 @@ export default function ReportCard({ student, report, period, logo }) {
     ["Exam board", boardLabel(student.board)],
   ].filter((row) => row && row[1]);
 
-  const tip = buildSupportTip({
-    streak,
-    weekCount: report.solved,
-    accuracy: report.accuracy,
-    answered: total,
-    board: student.board,
-  });
+  // Activity only. `streak` above is active days whenever the real streak is missing, and handing that
+  // to the tip is what used to let it talk about consistency and daily commitment.
+  const tip = buildSupportTip({ weekCount: report.solved });
 
   return (
     <div
@@ -164,14 +160,14 @@ export default function ReportCard({ student, report, period, logo }) {
           ))}
         </div>
 
-        {/* Effort first (streak, questions), then the score with a reassuring label */}
+        {/* Activity first (days, questions), then the score with a reassuring label */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
           <Kpi
             tone="gold"
-            icon="🔥"
+            icon="📅"
             value={streak}
-            title={hasRealStreak ? "Day streak" : "Day streak · active days this week"}
-            sub={streak > 0 ? (hasRealStreak ? "Practising day after day" : `${first} practised on ${streak} of the last 7 days`) : "A new streak starts with one question"}
+            title="Days practised this week"
+            sub={streak > 0 ? `${first} practised on ${streak} of the last 7 days` : `${first} has not practised yet this week`}
           />
           <Kpi
             tone="blue"
