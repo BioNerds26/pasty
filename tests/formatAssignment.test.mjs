@@ -92,10 +92,9 @@ test("paper predicates", () => {
 
 test("the type select offers the three new formats on a written paper and nothing on an MCQ paper", () => {
   const written = formatOptionsForPaper("paper_4");
-  for (const f of ["written", "tick_table", "matching", "distinct_answers", "numeric", "comparison"]) {
+  for (const f of ["written", "tick_table", "matching", "complete_table", "distinct_answers", "numeric", "comparison"]) {
     assert.ok(written.includes(f), `paper_4 offers ${f}`);
   }
-  assert.ok(!written.includes("complete_table"), "complete_table is not offered: buildPayload cannot fill it yet");
   assert.deepEqual(formatOptionsForPaper("paper_2"), []);
   assert.ok(formatOptionsForPaper("paper_1b").includes("mcq"), "Edexcel keeps its own list");
 });
@@ -402,4 +401,85 @@ test("a saved row round-trips through its own JSON", () => {
   const again = structuredFormatOptions("numeric", JSON.stringify(first.options), { maxMarks: 2 });
   assert.equal(again.error, undefined);
   assert.deepEqual(again.options, first.options);
+});
+
+/* ------------------------------ complete_table ------------------------------ */
+
+// The shape an admin pastes for a table question, and the shape that is saved.
+const COMPLETE_TABLE_JSON = JSON.stringify({
+  columns: ["test-tube", "observation"],
+  rows: [
+    {
+      id: "row_0",
+      cells: [
+        { id: "r0_c0", kind: "given", text: "P" },
+        { id: "r0_c1", kind: "short", marks: 1, accepted: ["purple"], displayAnswer: "purple" },
+      ],
+    },
+    {
+      id: "row_1",
+      cells: [
+        { id: "r1_c0", kind: "given", text: "R" },
+        { id: "r1_c1", kind: "short", marks: 1, accepted: ["blue"], displayAnswer: "blue" },
+      ],
+    },
+  ],
+});
+
+test("complete_table: the save path reads the admin's JSON into the table that is scored", () => {
+  const built = structuredFormatOptions("complete_table", COMPLETE_TABLE_JSON, { maxMarks: 2 });
+  assert.equal(built.error, undefined);
+  assert.equal(built.options.type, "complete_table");
+  assert.deepEqual(built.options.columns, ["test-tube", "observation"]);
+  assert.equal(built.options.rows.length, 2);
+  assert.equal(built.options.rows[0].cells[1].accepted[0], "purple");
+  assert.equal(built.options.rows[0].cells[0].kind, "given");
+  assert.equal(built.options.groups, undefined, "an ungrouped table saves no groups key");
+});
+
+test("complete_table: a saved table round-trips through the form's JSON box", () => {
+  const first = structuredFormatOptions("complete_table", COMPLETE_TABLE_JSON, { maxMarks: 2 });
+  assert.equal(first.error, undefined);
+  const again = structuredFormatOptions("complete_table", JSON.stringify(first.options), { maxMarks: 2 });
+  assert.equal(again.error, undefined);
+  assert.deepEqual(again.options, first.options);
+});
+
+test("complete_table: the reader refuses a table a student could not answer", () => {
+  const bad = (obj, maxMarks = 2) => structuredFormatOptions("complete_table", JSON.stringify(obj), { maxMarks }).error;
+
+  assert.match(bad({ rows: [] }), /columns/);
+  assert.match(
+    bad({ columns: ["a", "b"], rows: [{ cells: [{ id: "c1", kind: "short", accepted: ["x"] }] }] }),
+    /1 cell but the table has 2 columns/
+  );
+  assert.match(
+    bad({ columns: ["a"], rows: [{ cells: [{ id: "c1", kind: "short", accepted: [] }] }] }),
+    /no accepted answer/
+  );
+  assert.match(
+    bad({ columns: ["a"], rows: [{ cells: [{ id: "c1", kind: "shortt", accepted: ["x"] }] }] }),
+    /kind must be/
+  );
+  assert.match(
+    bad({ columns: ["a"], rows: [{ cells: [{ id: "c1", kind: "given", text: "x" }] }] }),
+    /nothing for the student to fill in/
+  );
+  assert.match(
+    bad({ columns: ["a"], rows: [{ cells: [{ id: "c1", kind: "choice", accepted: ["x"] }] }] }),
+    /nothing to choose from/
+  );
+  assert.match(
+    bad({
+      columns: ["a"],
+      rows: [{ cells: [{ id: "c1", kind: "short", accepted: ["x"] }] }],
+      groups: [{ id: "g1", cells: ["nope"], marks: 2 }],
+    }),
+    /not a fill-in cell/
+  );
+  assert.match(
+    bad({ columns: ["a"], rows: [{ cells: [{ id: "c1", kind: "short", marks: 1, accepted: ["x"] }] }] }, 3),
+    /could never reach full marks/
+  );
+  assert.match(bad({ columns: ["a", "b"], rows: [{ cells: [{ id: "c1", kind: "short", accepted: ["x"] }, { id: "c1", kind: "short", accepted: ["y"] }] }] }), /used twice/);
 });

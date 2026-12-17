@@ -433,3 +433,150 @@ export function gradeCompleteTable(question, rawAnswers = {}) {
     cellResults,
   };
 }
+// ---------------------------------------------------------------------------------------------
+// The admin form's reader for a complete table.
+//
+// A complete table is written as one JSON object in the question form, so the save path has to
+// turn that object into the table the student answers and refuse anything a student could not
+// answer: a row that does not line up with the column headings, a fill-in cell with no accepted
+// answer, a group that names a cell that is not in the table, or a table worth fewer marks than
+// the question says. -> { ok: true, value } or { ok: false, error } for the admin to read.
+
+const CELL_KINDS = ["given", "short", "choice"];
+const EPSILON = 1e-9;
+
+export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) {
+  let raw = rawOptions;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch (err) {
+      return { ok: false, error: `Format settings are not valid JSON (${err.message}).` };
+    }
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "Format settings must be a JSON object: { ... }." };
+  }
+
+  // A cell whose kind is mistyped would be saved as a given cell, which the student cannot fill
+  // in, so the kind is checked before normalisation quietly turns it into one.
+  const rawRows = Array.isArray(raw.rows) ? raw.rows : [];
+  for (let r = 0; r < rawRows.length; r += 1) {
+    const cells = Array.isArray(rawRows[r]?.cells) ? rawRows[r].cells : [];
+    for (let c = 0; c < cells.length; c += 1) {
+      const kind = cells[c]?.kind;
+      if (kind != null && !CELL_KINDS.includes(kind)) {
+        return {
+          ok: false,
+          error: `Row ${r + 1}, cell ${c + 1}: kind must be "given", "short" or "choice" (found ${JSON.stringify(kind)}).`,
+        };
+      }
+    }
+  }
+
+  const table = normalizeCompleteTableOptions(raw);
+  const cap = Number(maxMarks) || 0;
+
+  if (!table.columns.length) {
+    return {
+      ok: false,
+      error: 'Add a columns list with one heading per column, e.g. "columns": ["test-tube", "observation"].',
+    };
+  }
+  if (!table.rows.length) {
+    return { ok: false, error: "Add at least one row to rows." };
+  }
+
+  const seenIds = new Set();
+  for (let r = 0; r < table.rows.length; r += 1) {
+    const row = table.rows[r];
+    if (row.cells.length !== table.columns.length) {
+      return {
+        ok: false,
+        error: `Row ${r + 1} has ${row.cells.length} cell${row.cells.length === 1 ? "" : "s"} but the table has ${table.columns.length} columns. Every row needs one cell per column.`,
+      };
+    }
+    for (const cell of row.cells) {
+      if (seenIds.has(cell.id)) {
+        return { ok: false, error: `The cell id "${cell.id}" is used twice. Every cell needs its own id.` };
+      }
+      seenIds.add(cell.id);
+    }
+  }
+
+  const editable = getEditableCells(table);
+  if (!editable.length) {
+    return {
+      ok: false,
+      error: 'Every cell is "given", so there is nothing for the student to fill in. Mark at least one cell as "short" or "choice".',
+    };
+  }
+
+  for (const cell of editable) {
+    if (!cell.accepted.length) {
+      return { ok: false, error: `The fill-in cell "${cell.id}" has no accepted answer. Add accepted: [ ... ] to it.` };
+    }
+    if (cell.kind === "choice" && !(cell.choices?.length || table.choiceBank.length)) {
+      return {
+        ok: false,
+        error: `The choice cell "${cell.id}" has nothing to choose from. Give it its own choices: [ ... ] or add a choiceBank to the table.`,
+      };
+    }
+  }
+
+  const editableIds = new Set(editable.map((c) => c.id));
+  const groupedIds = new Set();
+  for (const group of table.groups) {
+    if (!group.cells.length) {
+      return { ok: false, error: `The group "${group.id}" names no cells.` };
+    }
+    for (const id of group.cells) {
+      if (!editableIds.has(id)) {
+        return {
+          ok: false,
+          error: `The group "${group.id}" names "${id}", which is not a fill-in cell in this table.`,
+        };
+      }
+      groupedIds.add(id);
+    }
+    if (group.marks === null) {
+      return { ok: false, error: `The group "${group.id}" needs a number of marks.` };
+    }
+  }
+
+  for (const list of [table.distinctCells, table.distinctCellsOnly]) {
+    for (const id of list) {
+      if (!editableIds.has(id)) {
+        return { ok: false, error: `"${id}" is named as a distinct cell but is not a fill-in cell in this table.` };
+      }
+    }
+  }
+
+  // A table worth fewer marks than the question can never be fully scored, so it is refused here
+  // rather than saved and discovered by a student who cannot reach full marks.
+  if (cap > 0) {
+    const cellMarks = editable.filter((c) => !groupedIds.has(c.id)).reduce((sum, c) => sum + c.marks, 0);
+    const groupMarks = table.groups.reduce((sum, g) => sum + g.marks, 0);
+    const total = cellMarks + groupMarks;
+    if (total + EPSILON < cap) {
+      return {
+        ok: false,
+        error: `The cells are worth ${Number(total.toFixed(2))} mark${total === 1 ? "" : "s"} but max marks is ${cap}, so a student could never reach full marks. Add marks to the cells or lower the max marks.`,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    value: {
+      columns: table.columns,
+      rows: table.rows,
+      ...(table.groups.length ? { groups: table.groups } : {}),
+      ...(table.distinctCells.length ? { distinctCells: table.distinctCells } : {}),
+      ...(table.distinctCellsOnly.length ? { distinctCellsOnly: table.distinctCellsOnly } : {}),
+      ...(Object.keys(table.distinctAliases).length ? { distinctAliases: table.distinctAliases } : {}),
+      ...(table.choiceBank.length ? { choiceBank: table.choiceBank } : {}),
+      ...(table.sourceTableImage ? { sourceTableImage: table.sourceTableImage } : {}),
+    },
+  };
+}
