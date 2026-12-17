@@ -7,6 +7,7 @@ import Skeleton from "../components/Skeleton";
 import ThemeToggle from "../components/ThemeToggle";
 import { AR_PARENT_VIDEO_NOTE, AR_VIDEO_PRO_ITEM } from "../lib/copyClaims";
 import { copyText } from "../lib/clipboard";
+import { usePilot } from "../lib/maintenance";
 import { MIN_ATTEMPTS } from "../lib/planner";
 import { INSTAPAY_NUMBER, PLANS, VODAFONE_CASH_NUMBER, WHATSAPP_NUMBER, formatEgp, waDigits } from "../lib/plan";
 import { boardLabel } from "../lib/practice";
@@ -24,17 +25,17 @@ import { cx } from "../lib/utils";
 // Only list things that exist in the app today (each line below was checked against the code).
 // ------------------------------------------------------------------
 const PRO_FEATURES = [
-  "كل شابترز المنهج، مش بس الشابترز المجانية",
+  "كل الشابترز بتتفتح، مش بس الشابترز المجانية",
   "كل الـ Past Papers حسب السنة والسيشن (Paper 2 و 4 و 6 لـ Cambridge، و Paper 1B و 2B لـ Edexcel)",
   AR_VIDEO_PRO_ITEM,
-  "خطة مراجعة أسبوعية بتتبني على نقط ضعف ابنك",
+  "خطة مراجعة أسبوعية بتتبني على نقط الضعف",
   "وضع الامتحان بالتوقيت، وحل الأسئلة اللي اتغلط فيها تاني",
   "تقرير تقدم لولي الأمر بيتبعت على واتساب أو بيتطبع",
 ];
 
 const FREE_NOTE = "الشابترز المجانية متاحة دايماً من غير اشتراك.";
 const PRIVATE_NOTE = "الرابط ده خاص بيك، متشاركوش مع حد";
-const INVALID_MESSAGE = "الرابط منتهي أو غير صحيح، اطلب من ابنك يبعتلك رابط جديد";
+const INVALID_MESSAGE = "الرابط منتهي أو غير صحيح، اطلب رابط جديد من صاحب الحساب";
 
 const primaryButton =
   "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700";
@@ -218,7 +219,7 @@ function SupportCard({ tip }) {
         ))}
       </div>
       <div className="mt-4 rounded-xl border border-amber-500/30 bg-background/70 p-3.5">
-        <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">جملة تقدر تقولها له:</p>
+        <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">جملة تقدر تقولها:</p>
         <p className="mt-1 text-sm font-medium leading-relaxed">«{tip.phrase}»</p>
       </div>
     </div>
@@ -263,6 +264,7 @@ function CopyNumber({ label, number }) {
 function Subscribe({ firstName, report }) {
   const [planId, setPlanId] = useState(() => (PLANS.find((p) => p.best) ?? PLANS[0]).id);
   const plan = PLANS.find((p) => p.id === planId) ?? PLANS[0];
+  const pilot = usePilot();
 
   if (report.is_pro) {
     return (
@@ -270,7 +272,7 @@ function Subscribe({ firstName, report }) {
         <Check className="mt-0.5 size-5 shrink-0 text-emerald-600" strokeWidth={3} />
         <div>
           <p className="font-semibold">تم تفعيل الاشتراك ✓</p>
-          <p className="mt-1 text-sm text-muted-foreground">شكراً لثقتك. {firstName ? `${firstName} ` : "ابنك "}دلوقتي يقدر يفتح كل المحتوى.</p>
+          <p className="mt-1 text-sm text-muted-foreground">شكراً لثقتك. {firstName ? `حساب ${firstName} ` : "الحساب "}بقى مفتوح على كل المحتوى.</p>
         </div>
       </div>
     );
@@ -279,6 +281,31 @@ function Subscribe({ firstName, report }) {
   const digits = waDigits(WHATSAPP_NUMBER);
   // The student already created an order (price decided by the database): show it with the payment numbers instead of the plan list
   const order = report.pending_order && typeof report.pending_order === "object" ? report.pending_order : null;
+
+  // The pilot, decided by the same flag UpgradeModal and Billing read: no price, no wallet number and no
+  // receipt instructions while Pasty is not selling. The offer is worded to match PilotCard, which is what
+  // the student sees: not open yet, nothing to pay, message us and we activate a free month.
+  // An order the student already placed keeps its payment step below, because that price is a
+  // commitment they have already agreed to.
+  if (pilot && !order) {
+    const pilotText = "عايز أفعّل حساب الطالب على Pasty";
+    const pilotUrl = digits ? `https://wa.me/${digits}?text=${encodeURIComponent(pilotText)}` : null;
+    return (
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <p className="font-semibold">مفيش دفع دلوقتي</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          Pasty Pro لسه مش مفتوح، ومفيش دفع. كلّمنا على واتساب وبنفعّل للطالب شهر مجاني.
+        </p>
+        {pilotUrl && (
+          <a href={pilotUrl} target="_blank" rel="noopener noreferrer" className={primaryButton + " mt-4"}>
+            <MessageCircle className="size-5 shrink-0" />
+            كلّمنا على واتساب ونفعّل الحساب
+          </a>
+        )}
+      </div>
+    );
+  }
+
   const text = order
     ? `السلام عليكم، أنا ولي أمر ${firstName || "الطالب"}. دفعت اشتراك Pasty (الباقة: ${order.plan_name}، المبلغ: ${order.final_price} جنيه) وده إيصال التحويل. رقم الطلب: ${order.ref}`
     : `السلام عليكم، أنا ولي أمر ${firstName || "الطالب"}. دفعت اشتراك Pasty (الباقة: ${plan.name}) وده إيصال التحويل. كود التقرير: ${report.ref}`;
@@ -289,7 +316,7 @@ function Subscribe({ firstName, report }) {
       <div className="space-y-5">
         <div className="min-w-0 rounded-2xl border border-primary/40 bg-primary/5 p-5">
           <p className="text-sm font-semibold">
-            {firstName ? `${firstName} ` : "ابنك "}عمل طلب اشتراك مستني الدفع
+            طلب اشتراك {firstName || "الطالب"} مستني الدفع
           </p>
           <div className="mt-4 flex min-w-0 flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">

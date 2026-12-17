@@ -9,7 +9,7 @@ import { boardLabel } from "../lib/practice";
 import { SUPPORT_TITLE, buildReport, buildSummaryText, buildSupportTip, cleanMeta, scoreStatus, whatsAppUrl } from "../lib/report";
 import { useStudentStats } from "../lib/useStudentStats";
 
-// Effort-first summary card. tone: "gold" (streak), "blue" (questions), "calm" (score)
+// Summary card, activity first. tone: "gold" (streak), "blue" (questions), "calm" (score)
 const CARD_TONES = {
   gold: "border-amber-500/30 bg-amber-500/10",
   blue: "border-primary/25 bg-accent",
@@ -87,13 +87,9 @@ export default function ParentReport() {
     year && ["Year", year],
     ["Exam board", boardLabel(profile.board)],
   ].filter((row) => row && row[1]);
-  const tip = buildSupportTip({
-    streak: stats.streak,
-    weekCount: stats.weekCount,
-    accuracy: stats.accuracy,
-    answered: stats.attempts,
-    board: profile.board,
-  });
+  // The tip is chosen from activity only, like the PDF and the weekly message: the other numbers have
+  // their own cards above and a tip built on them would be describing a figure nobody checked.
+  const tip = buildSupportTip({ weekCount: stats.weekCount });
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -160,7 +156,7 @@ export default function ParentReport() {
             ))}
           </dl>
 
-          {/* Effort first (streak, questions), then the score with a reassuring label */}
+          {/* Streak, then questions, then the score with a reassuring label */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Metric
               tone="gold"
@@ -231,7 +227,7 @@ export default function ParentReport() {
               ))}
             </div>
             <div className="mt-3 rounded-lg border border-amber-500/30 bg-background/70 p-3">
-              <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">جملة تقدر تقولها له:</p>
+              <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">جملة تقدر تقولها:</p>
               <p className="mt-1 text-sm font-medium leading-relaxed">«{tip.phrase}»</p>
             </div>
           </div>
