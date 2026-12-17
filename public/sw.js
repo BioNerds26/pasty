@@ -9,7 +9,7 @@
 
    To make every phone drop its saved files after a big change, change VERSION below. */
 
-const VERSION = "pasty-v1";
+const VERSION = "pasty-v2";
 const CACHE = `${VERSION}-static`;
 const SHELL_KEY = "/index.html"; // the key the saved copy of the page is stored under
 
