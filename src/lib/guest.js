@@ -25,11 +25,14 @@ const CHUNK = 50; // rows per insert when saving to the account
 // per format. Pinned for the FIRST set only - "Try 5 new questions" goes back to the random
 // shuffle, so a visitor who wants more still gets more instead of meeting the same five again.
 // A board with no entry here keeps the random behaviour.
-// Chosen for: published, free-topic, chapter 1, no stem images, one per format.
+// Chosen for: published, visible to a logged-out visitor (checked with the anon key), chapters 1-2,
+// no stem images, one per format. The matching question draws one line from each of its four boxes:
+// the component can only draw one link per left box, so a question that needs three lines from one
+// box would be unanswerable there.
 export const GUEST_FIRST_SET = {
   cambridge_0610: [
     "117a86c1-1f57-4c49-a565-7c605ecfb1fd", // mcq           - how many pairs of jointed legs an insect has
-    "c0f94b02-8ad2-4382-bd77-dc02b82c050a", // matching      - three links, sexual reproduction
+    "a2b01947-6c72-4217-a889-008180533c76", // matching      - four parts of a plant cell, one link each
     "171e240c-e3ba-4979-8818-1b4898544ca1", // tick_table    - three rows of arthropod groups
     "b45d1b5c-5ec7-48f4-9f82-fa750a19d516", // complete_table - two vertebrate groups
     "8669a020-bae7-4f66-91a3-0f538be8571e", // mcq_table     - which animal is a mammal
