@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { inputClass } from "../components/AuthLayout";
+import Paper6Types from "../components/Paper6Types";
 import TheLab from "../components/TheLab";
 import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
@@ -31,6 +32,7 @@ import {
   YEAR_RANGE_OPTIONS,
   YEARS,
 } from "../lib/practice";
+import { isPaper6, PAPER_6 } from "../lib/questionTypes";
 import { SET_SIZES } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
 import { useYear9Scope } from "../lib/useCorePapers";
@@ -88,6 +90,21 @@ function Classified({ board, isPro, onStart, onLocked }) {
   const [size, setSize] = useState("all");
   const [custom, setCustom] = useState(""); // the student's own number; "" = a preset (or All) is in use
   const [count, setCount] = useState({ state: "idle", n: 0 }); // idle | loading | ok | error
+
+  // Paper 6 is the one paper that is not built chapter by chapter: its questions are grouped by the
+  // practical skill being examined instead (src/lib/questionTypes.js). Every other paper, and every
+  // other board, keeps the chapter picker below.
+  const paper6 = isPaper6(board, paper);
+  const paper6Ref = useRef(null);
+
+  // Choosing Paper 6 brings this part of the screen up: the lab card is the first thing in the Paper 6
+  // view, and the student must see it without hunting for it under the banner and the style picker.
+  // The paper pills stay on screen so the choice they just made is still in sight, and scroll-mt-20
+  // keeps all of it clear of the sticky header.
+  useEffect(() => {
+    if (!paper6) return;
+    paper6Ref.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [paper6]);
 
   useEffect(() => {
     let cancelled = false;
@@ -197,7 +214,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
           : `${count.n} question${count.n === 1 ? "" : "s"} available`;
 
   return (
-    <div className="space-y-5">
+    <div ref={paper6Ref} className="scroll-mt-20 space-y-5">
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-1 text-sm text-muted-foreground">Paper:</span>
@@ -239,7 +256,29 @@ function Classified({ board, isPro, onStart, onLocked }) {
         </div>
       </div>
 
-      {failed ? (
+      {paper6 ? (
+        <div className="space-y-6">
+          {/* The lab opens the Paper 6 view: Paper 6 is the practical paper, so the bench belongs at
+              the top of it and nowhere else. A student who has not chosen Paper 6 never sees the
+              card, and it still draws itself only when a lab's own switch says this visitor may
+              open it, and draws nothing at all when neither can. */}
+          <TheLab />
+          <Paper6Types
+            board={board}
+            yearRange={yearRange}
+            onStart={(type) =>
+              onStart({
+                mode: "classified",
+                paper: PAPER_6,
+                types: type,
+                years: yearRange,
+                shuffle: 0,
+                limit: "all",
+              })
+            }
+          />
+        </div>
+      ) : failed ? (
         <p className="text-sm text-destructive">Couldn't load topics. Please refresh.</p>
       ) : topics === null ? (
         <p className="text-sm text-muted-foreground">Loading topics…</p>
@@ -608,12 +647,6 @@ export default function PracticeSetup() {
           {config.label}
         </span>
       </div>
-
-      {/* The labs sit at the top of Practice, above the mode and the filters: they were behind the
-          Paper 6 pill, and a student looking for practice never taps that to find a lab. The card
-          still draws itself only when a lab's own switch says this visitor may open it, and draws
-          nothing at all when neither can. */}
-      <TheLab />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented

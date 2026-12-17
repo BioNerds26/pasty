@@ -45,6 +45,7 @@ import {
   visiblePapers,
 } from "../lib/practice";
 import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
+import { parseTypeKeys, typesFilter, typesSubtitle, typesTitle } from "../lib/questionTypes";
 import { supabase } from "../lib/supabase";
 import { MASCOT_BREAK_EVERY, MASCOT_BREAK_MINUTES, mascotSignal } from "../lib/mascot";
 import { gradeMatching, hasAnyLink } from "../lib/matching";
@@ -88,6 +89,8 @@ export default function PracticeSession() {
   const year = params.get("year");
   const sessionParam = params.get("session");
   const variant = params.get("variant");
+  // Paper 6: a session of one (or more) practical skills instead of one or more chapters.
+  const typeKeys = parseTypeKeys(params.get("types"));
 
   const styleParam = params.get("style");
   const style =
@@ -264,14 +267,21 @@ export default function PracticeSession() {
           .order("question_number", { ascending: true })
           .order("sub_label", { ascending: true });
       } else {
-        if (topicIds.length === 0) return setQuestions([]);
-        q = q.in("topic_id", topicIds);
+        if (topicIds.length === 0 && typeKeys.length === 0) return setQuestions([]);
         q = applyPaperFilter(q, values);
         q = applyYearRangeFilter(q, yearRange);
-        q = q
-          .order("topic_id", { ascending: true })
-          .order("year", { ascending: false })
-          .order("question_number", { ascending: true });
+        if (typeKeys.length > 0) {
+          // Paper 6: every question of the practical skill the student tapped. The skill is read from
+          // options->>'question_type', so a row belongs to exactly one skill - its primary type.
+          q = q.or(typesFilter(typeKeys));
+          q = q.order("year", { ascending: false }).order("question_number", { ascending: true });
+        } else {
+          q = q.in("topic_id", topicIds);
+          q = q
+            .order("topic_id", { ascending: true })
+            .order("year", { ascending: false })
+            .order("question_number", { ascending: true });
+        }
       }
 
       const classified = mode === "classified";
@@ -540,7 +550,9 @@ export default function PracticeSession() {
         ? "My wrong answers"
         : mode === "past"
           ? `${paperShort(paper)} · ${sessionLabel(sessionParam)} ${year}${variant ? ` · Variant ${variant}` : ""}`
-          : topicTitle || "Classified practice";
+          : typeKeys.length > 0
+            ? typesTitle(typeKeys)
+            : topicTitle || "Classified practice";
 
   // ---- Keeping the session: this browser at once, the server a moment later ---------------------
   //
@@ -702,6 +714,12 @@ export default function PracticeSession() {
           {limit ? ` · up to ${limit} questions` : ""}
         </p>
       )}
+      {mode === "classified" && typeKeys.length > 0 && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          {paperShort(paper) || "Paper 6"} · {typesSubtitle(typeKeys) || "practical skill"}
+          {limit ? ` · up to ${limit} questions` : ""}
+        </p>
+      )}
     </div>
   );
 
@@ -781,7 +799,9 @@ export default function PracticeSession() {
             ? "You haven't bookmarked any questions yet. Tap Save on a question to keep it here."
             : mode === "wrong"
               ? "You have no wrong answers to redo right now. Nice work!"
-              : "No questions found for these filters. Try another topic, paper or year."}
+              : typeKeys.length > 0
+                ? "No questions for this skill in these years yet. Try another skill, or switch Years to all."
+                : "No questions found for these filters. Try another topic, paper or year."}
         </Message>
       </>
     );
