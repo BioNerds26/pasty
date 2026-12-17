@@ -5,6 +5,7 @@ import { Check, Clock, Copy, Flame, Lightbulb, ListChecks, MessageCircle, Play, 
 import BrandLogo from "../components/BrandLogo";
 import Skeleton from "../components/Skeleton";
 import ThemeToggle from "../components/ThemeToggle";
+import { AR_PARENT_VIDEO_NOTE, AR_VIDEO_PRO_ITEM } from "../lib/copyClaims";
 import { copyText } from "../lib/clipboard";
 import { MIN_ATTEMPTS } from "../lib/planner";
 import { INSTAPAY_NUMBER, PLANS, VODAFONE_CASH_NUMBER, WHATSAPP_NUMBER, formatEgp, waDigits } from "../lib/plan";
@@ -25,7 +26,7 @@ import { cx } from "../lib/utils";
 const PRO_FEATURES = [
   "كل شابترز المنهج، مش بس الشابترز المجانية",
   "كل الـ Past Papers حسب السنة والسيشن (Paper 2 و 4 و 6 لـ Cambridge، و Paper 1B و 2B لـ Edexcel)",
-  "شرح بالفيديو لأي سؤال بيتحل غلط (شيل السطر ده لو الفيديوهات لسه مش جاهزة)",
+  AR_VIDEO_PRO_ITEM,
   "خطة مراجعة أسبوعية بتتبني على نقط ضعف ابنك",
   "وضع الامتحان بالتوقيت، وحل الأسئلة اللي اتغلط فيها تاني",
   "تقرير تقدم لولي الأمر بيتبعت على واتساب أو بيتطبع",
@@ -657,7 +658,7 @@ function Report({ report }) {
                   topics={snap.weaknesses}
                   kind="work"
                   tone="text-amber-600 dark:text-amber-400"
-                  note="ولا تقلق، على Pasty فيه شرح بالفيديو خطوة بخطوة لكل سؤال اتغلط فيه."
+                  note={AR_PARENT_VIDEO_NOTE}
                 />
               )}
             </div>

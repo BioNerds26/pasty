@@ -9,7 +9,8 @@
 //
 // Two facts decide the wording here:
 //   - video: on selected questions, never "every". The copy says where one has been recorded.
-//   - mark scheme: on every written question. My own check of the 1,000 published rows a signed-out
+//   - mark scheme: on every written question, and "where there is one" anywhere the sentence cannot
+//     say "written" (reports and the planner talk about answers, not rows). My own check of the 1,000 published rows a signed-out
 //     visitor can read found 297 written rows and 297 with a mark scheme, either as text or as
 //     mark_scheme_points. Multiple-choice and table formats are marked by the app, so they carry no
 //     scheme and the sentence is careful to say "written".
@@ -21,7 +22,7 @@ export const VIDEO_SELECTED = "video explanation on selected questions";
 export const SCHEME_EVERY = "the official mark scheme on every written question";
 
 // Landing page
-export const HERO_TITLE = "Master IGCSE Biology with Past Papers and Mark Schemes";
+export const HERO_TITLE = "Master IGCSE Biology with Past Papers";
 export const HERO_LINE = `Practise real exam questions by chapter or by paper, with ${SCHEME_EVERY} and a ${VIDEO_SELECTED}.`;
 export const VIDEO_FEATURE_TITLE = "Video Explanations";
 export const VIDEO_FEATURE_TEXT =
@@ -39,16 +40,26 @@ export const WELCOME_VIDEO_TEXT = `Practise real exam questions chapter by chapt
 
 // Practice screen
 export const PRACTICE_STYLE_VIDEO_NOTE =
-  "Instant right or wrong feedback. The mark scheme unlocks as soon as you answer, and a video explanation appears where one has been recorded.";
+  "Instant right or wrong feedback. The mark scheme for a written question unlocks as soon as you answer, and a video explanation appears where one has been recorded.";
 export const SESSION_REVIEW_VIDEO_NOTE =
   "Go through the corrections, and watch the video explanation where one has been recorded.";
 
 // Reports, for students and for parents
 export const PARENT_VIDEO_NOTE =
-  "The official mark scheme is shown for the questions your child missed, and a step-by-step video explanation where one has been recorded.";
-export const REPORT_REVIEW_NOTE = "review each mistake against the mark scheme";
+  "The official mark scheme is shown for every written question your child missed, and a step-by-step video explanation where one has been recorded.";
+export const REPORT_REVIEW_NOTE = "review each mistake against its mark scheme, where there is one";
+
+// The Arabic side. The public parent report and the parent tip were written separately from the
+// English, so they carried the same promise in Arabic: a video for any question answered wrong.
+// Same rule here: video on selected questions, the mark scheme for the questions that were missed.
+export const AR_VIDEO_PRO_ITEM = "شرح بالفيديو لأسئلة مختارة";
+export const AR_PARENT_VIDEO_NOTE =
+  "مارك سكيم الأسئلة المكتوبة اللي اتغلط فيها موجود، وشرح بالفيديو خطوة بخطوة لما يكون متسجل.";
+export const AR_REVIEW_VIDEO_NOTE =
+  "اقعدوا سوا وراجعوا الأسئلة المكتوبة اللي غلط فيها مع مارك سكيمها على Pasty، ولو فيه شرح بالفيديو للسؤال هتلاقوه. فهم الغلطة مرة واحدة أنفع من حل عشرة أسئلة تانية.";
+export const AR_REVIEW_PHRASE = "تعالى نشوف الأسئلة المكتوبة اللي غلطت فيها ونفهمها سوا من المارك سكيم";
 export const WEEKLY_VIDEO_NOTE = "Step-by-step video explanations are there for selected questions.";
 
 // The revision planner, which told the student to watch a video for every wrong answer
 export const PLANNER_REVIEW_STEP =
-  "Review every wrong answer against its mark scheme, and watch the video explanation where one has been recorded.";
+  "Review every wrong answer against its mark scheme, where there is one, and watch the video explanation where one has been recorded.";
