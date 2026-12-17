@@ -9,6 +9,9 @@ import assert from "node:assert/strict";
 
 import {
   FAIR_PLAN,
+  holdEverythingElse,
+  shortReason,
+  stillChanging,
   anomalyAt,
   canFinish,
   fixLabel,
@@ -169,4 +172,37 @@ test("the next step walks the student to four temperatures, 60 °C and the repea
   const done = [...fourTemps, trial("e", 40, 1, 41), trial("f", 40, 2, 43), trial("g", 40, 3, 79)];
   assert.match(nextTask(done), /two questions/);
   assert.equal(canFinish(done), true);
+});
+
+test("what is still changing is everything the plan does not hold", () => {
+  assert.deepEqual(stillChanging(FAIR_PLAN), [], "the fair plan leaves nothing free");
+  assert.deepEqual(
+    stillChanging({ independent: "temperature", dependent: "time", constant: ["starch", "enzyme", "volume"] }),
+    ["ph"]
+  );
+  assert.deepEqual(stillChanging({}), ["temperature", "starch", "enzyme", "ph", "volume"]);
+});
+
+test("one button holds everything that can be held", () => {
+  const fixed = holdEverythingElse({ independent: "temperature", dependent: "time", constant: [] });
+  assert.deepEqual(fixed.constant, ["starch", "enzyme", "ph", "volume"]);
+  assert.deepEqual(stillChanging(fixed), []);
+  assert.equal(fixed.independent, "temperature", "the thing he chose to change is left alone");
+  assert.equal(fixed.dependent, "time");
+});
+
+test("a result that cannot be recorded gets one short sentence, not a paragraph", () => {
+  const two = shortReason(planProblems({ independent: "temperature", dependent: "time", constant: ["starch", "enzyme", "volume"] }));
+  assert.equal(two, "You changed temperature and pH at the same time.");
+  assert.ok(two.length < 70, "short enough to read on a phone");
+
+  const many = shortReason(planProblems({ independent: "temperature", dependent: "time", constant: [] }));
+  assert.equal(many, "You changed 5 things at the same time.");
+
+  const wrongMeasure = shortReason(
+    planProblems({ independent: "temperature", dependent: "ph", constant: ["starch", "enzyme", "ph", "volume"] }),
+    { dependent: "ph" }
+  );
+  assert.equal(wrongMeasure, "This bench measures the time, not the pH.");
+  assert.equal(shortReason([]), "");
 });

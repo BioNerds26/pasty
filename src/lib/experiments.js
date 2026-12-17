@@ -68,6 +68,19 @@ const listWords = (items, { mid = false } = {}) => {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 };
 
+// The variables a plan leaves free to change: everything that is not the one thing he chose to
+// change and is not held constant. The bench only holds what the constants list holds, so anything
+// missing from that list changes in every trial.
+export function stillChanging(plan = {}) {
+  const { independent, constant = [] } = plan;
+  return VARIABLES.map((v) => v.id).filter((id) => id !== independent && !constant.includes(id));
+}
+
+// The plan with everything held that can be held: one thing changes, the rest stay the same.
+export function holdEverythingElse(plan = {}) {
+  return { ...plan, constant: VARIABLES.map((v) => v.id).filter((id) => id !== plan.independent) };
+}
+
 // Why this plan is not a fair test, and what to change. The bench only changes temperature, so
 // anything the plan does not hold constant changes too: two things at once, and the student
 // cannot tell which one caused the result.
@@ -84,9 +97,7 @@ export function planProblems(plan = {}) {
 
   const changing = new Set();
   if (independent) changing.add(independent);
-  for (const v of VARIABLES) {
-    if (v.id !== independent && !constant.includes(v.id)) changing.add(v.id);
-  }
+  for (const id of stillChanging({ independent, constant })) changing.add(id);
 
   if (changing.size > 1) {
     problems.push({
@@ -117,6 +128,28 @@ export const isFairPlan = (plan) => planProblems(plan).length === 0;
 
 // The plan the retry button puts in place. Always the fair plan for this bench.
 export const fixedPlan = () => ({ ...FAIR_PLAN, constant: [...FAIR_PLAN.constant] });
+
+// One short sentence for a result that cannot be recorded. The full problem list is what the design
+// step shows while he is choosing; by the time he has run a trial, a single calm line is enough.
+export function shortReason(problems = [], plan = {}) {
+  const first = problems[0];
+  if (!first) return "";
+  if (first.code === "two-changes") {
+    const names = first.changing ?? [];
+    if (names.length === 2) return `You changed ${listWords(names, { mid: true })} at the same time.`;
+    return `You changed ${names.length} things at the same time.`;
+  }
+  if (first.code === "wrong-dependent") {
+    return `This bench measures the time, not the ${midSentence(labelOf(plan.dependent))}.`;
+  }
+  if (first.code === "dependent-constant") {
+    return `You cannot measure ${midSentence(labelOf(plan.dependent))} and hold it the same.`;
+  }
+  if (first.code === "no-independent" || first.code === "no-dependent") {
+    return "The plan is missing something, so this result has nothing to compare.";
+  }
+  return "This was not a fair test.";
+}
 
 // What the retry button promises, in the student's own plan's words.
 export function fixLabel(problems = []) {

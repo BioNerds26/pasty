@@ -169,6 +169,44 @@ export function Stopwatch({ seconds = 43, size = 220 }) {
   );
 }
 
+// One row of the "keep everything else the same" step. It says out loud whether the variable is
+// held or still changing, because a row of unselected radio buttons read as "these change too" the
+// first time a student met it.
+export function ConstantRow({ label, note, held, onChange }) {
+  return (
+    <button
+      type="button"
+      onClick={onChange}
+      aria-pressed={held}
+      className={cx(
+        "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition",
+        held ? "border-emerald-500/60 bg-emerald-50" : "border-amber-400/70 bg-amber-50"
+      )}
+    >
+      <span
+        className={cx(
+          "grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold",
+          held ? "bg-emerald-500 text-white" : "bg-amber-500 text-white"
+        )}
+      >
+        {held ? "✓" : "↕"}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium leading-tight">{label}</span>
+        {note && <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{note}</span>}
+      </span>
+      <span
+        className={cx(
+          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+          held ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"
+        )}
+      >
+        {held ? "Held" : "Changing"}
+      </span>
+    </button>
+  );
+}
+
 // One option card. Used for all three design questions.
 export function VariableCard({ label, note, selected, onSelect, tone = "single" }) {
   return (

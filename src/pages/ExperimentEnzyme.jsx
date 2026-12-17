@@ -8,14 +8,23 @@
 // table and the graph build from your own readings; then two questions, one on your own data and
 // one real Paper 6 question from the bank.
 //
+// Rebuilt after the first student to open it could not tell what he was meant to do: the three
+// steps are named and always on screen, the guide shows what each step produces, an unfair plan is
+// caught while he is choosing rather than after he runs, a result that cannot be recorded is amber
+// and says one sentence, and every step can be walked back.
+//
 // Every number on this page is simulated, and says so.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { HelpCircle } from "lucide-react";
 
 import QuestionCard from "../components/QuestionCard";
+import FirstRunGuide from "../components/experiment/FirstRunGuide";
 import PointsGraph from "../components/experiment/PointsGraph";
 import ResultsTable from "../components/experiment/ResultsTable";
+import Stepper from "../components/experiment/Stepper";
 import {
+  ConstantRow,
   ConstantsBar,
   IodineTube,
   SimulatedChip,
@@ -25,6 +34,7 @@ import {
 } from "../components/experiment/LabKit";
 import { useAuth } from "../lib/auth";
 import { useFeature } from "../lib/features";
+import { guideSeen, markGuideSeen } from "../lib/labGuide";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 import {
@@ -34,16 +44,16 @@ import {
   VARIABLES,
   anomalyAt,
   canFinish,
-  fixLabel,
-  fixedPlan,
+  holdEverythingElse,
   instrumentFor,
-  meanOf,
   nextTask,
   optimumOf,
   planProblems,
   readingFor,
   readingHint,
   readingIsRight,
+  shortReason,
+  stillChanging,
   tableRows,
 } from "../lib/experiments";
 
@@ -67,7 +77,9 @@ function Step({ label, children }) {
 }
 
 export default function ExperimentEnzyme() {
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
+  const [showGuide, setShowGuide] = useState(false);
+  const [guideIsFirstRun, setGuideIsFirstRun] = useState(false);
   const [stage, setStage] = useState("design");
   const [designStep, setDesignStep] = useState(0);
   const [plan, setPlan] = useState({ independent: "", dependent: "", constant: [] });
@@ -86,9 +98,24 @@ export default function ExperimentEnzyme() {
 
   const rows = useMemo(() => tableRows(trials), [trials]);
   const anomaly = useMemo(() => anomalyAt(trials), [trials]);
-  const problems = useMemo(() => planProblems(plan), [plan]);
+  const changing = useMemo(() => stillChanging(plan), [plan]);
   const optimum = useMemo(() => optimumOf(trials), [trials]);
   const recordedTemps = useMemo(() => [...new Set(trials.map((t) => t.tempC))].sort((a, b) => a - b), [trials]);
+  const planIsReady = Boolean(plan.independent && plan.dependent);
+  const planIsFair = planIsReady && changing.length === 0;
+
+  // The guide is a first-run thing: shown once per student on this device, replayable from ?.
+  useEffect(() => {
+    if (!guideSeen(user?.id)) {
+      setGuideIsFirstRun(true);
+      setShowGuide(true);
+    }
+  }, [user?.id]);
+
+  const closeGuide = () => {
+    if (guideIsFirstRun) markGuideSeen(user?.id);
+    setShowGuide(false);
+  };
 
   // The trial runs on screen in a few seconds; the reading is the time it really took.
   useEffect(() => {
@@ -153,10 +180,11 @@ export default function ExperimentEnzyme() {
     setRun({ ...run, stage: "recorded" });
   }, [run]);
 
-  const applyFix = useCallback(() => {
-    setPlan(fixedPlan());
+  // The one button on a result that could not be recorded: it does the fix itself.
+  const resetConstantsAndRetry = useCallback(() => {
+    setPlan((p) => holdEverythingElse(p));
     setRun(null);
-    setNotice(`Fixed: temperature is now the only thing you change, and ${"pH, starch, enzyme concentration and volume"} stay the same. Run the trial again.`);
+    setNotice("Constants reset. Now only the temperature changes, so the next trial counts.");
   }, []);
 
   const toggleConstant = (id) =>
@@ -164,6 +192,22 @@ export default function ExperimentEnzyme() {
       ...p,
       constant: p.constant.includes(id) ? p.constant.filter((x) => x !== id) : [...p.constant, id],
     }));
+
+  // The steps: 0 what you change, 1 keep it fair, 2 the trial.
+  const stepIndex = stage === "design" ? (designStep < 2 ? 0 : 1) : 2;
+  const goStep = (i) => {
+    if (i === 0) {
+      setStage("design");
+      setDesignStep(0);
+    } else if (i === 1) {
+      if (!planIsReady) return;
+      setStage("design");
+      setDesignStep(2);
+    } else if (i === 2) {
+      if (!planIsReady) return;
+      setStage("bench");
+    }
+  };
 
   // The bank question is read from the same table the practice pages use, so the wording and the
   // accepted answers are Cambridge's, not ours.
@@ -187,50 +231,71 @@ export default function ExperimentEnzyme() {
   }, [stage, exitStep, bank, bankError]);
 
   const tubeCleared = Boolean(run && !run.noChange && ["running", "stopwatch", "reading", "recorded"].includes(run.stage));
+  const showResults = trials.length > 0 || Boolean(run && ["running", "stopwatch", "reading", "recorded"].includes(run.stage));
 
   return (
     <div className="mx-auto w-full max-w-xl">
+      {showGuide && <FirstRunGuide firstRun={guideIsFirstRun} onClose={closeGuide} />}
+
       <ConstantsBar />
 
       <header className="mt-4 flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Virtual lab · Paper 6 skill
           </p>
           <h1 className="mt-0.5 text-xl font-semibold tracking-tight">Enzyme and temperature</h1>
         </div>
-        <SimulatedChip className="mt-1 shrink-0" />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <SimulatedChip />
+          <button
+            type="button"
+            onClick={() => {
+              setGuideIsFirstRun(false);
+              setShowGuide(true);
+            }}
+            aria-label="How this works"
+            className="grid size-8 place-items-center rounded-full border border-border text-muted-foreground transition hover:text-foreground"
+          >
+            <HelpCircle className="size-4" />
+          </button>
+        </div>
       </header>
+
+      {stage !== "exit" && (
+        <Stepper current={stepIndex} maxReachable={stage === "design" && planIsReady ? 2 : undefined} onGo={goStep} />
+      )}
 
       {stage === "design" && (
         <div className="mt-4 space-y-4">
-          <p className="text-sm text-muted-foreground">
-            The tube holds starch and iodine, which is blue-black. Amylase breaks the starch down, and
-            the blue colour fades. Set up the investigation before you start.
-          </p>
-
           {designStep === 0 && (
-            <Step label="1. What will you change?">
-              <div className="space-y-2">
-                {VARIABLES.map((v) => (
-                  <VariableCard
-                    key={v.id}
-                    label={v.label}
-                    note={v.note}
-                    selected={plan.independent === v.id}
-                    onSelect={() => setPlan((p) => ({ ...p, independent: v.id }))}
-                  />
-                ))}
-              </div>
-              <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-[11px] leading-snug text-muted-foreground">
-                You are allowed to be wrong here. Running a plan that is not a fair test is how you
-                find out why a fair test matters.
+            <>
+              <p className="text-sm text-muted-foreground">
+                The tube holds starch and iodine, which is blue-black. Amylase breaks the starch down
+                and the blue fades. First decide what you are testing.
               </p>
-            </Step>
+              <Step label="What will you change?">
+                <p className="mb-2 text-[12px] text-muted-foreground">Tap the one thing you will change.</p>
+                <div className="space-y-2">
+                  {VARIABLES.map((v) => (
+                    <VariableCard
+                      key={v.id}
+                      label={v.label}
+                      note={v.note}
+                      selected={plan.independent === v.id}
+                      onSelect={() => setPlan((p) => ({ ...p, independent: v.id }))}
+                    />
+                  ))}
+                </div>
+              </Step>
+            </>
           )}
 
           {designStep === 1 && (
-            <Step label="2. What will you measure?">
+            <Step label="What will you measure?">
+              <p className="mb-2 text-[12px] text-muted-foreground">
+                Tap the one thing you will measure each time.
+              </p>
               <div className="space-y-2">
                 {DEPENDENT_CHOICES.map((v) => (
                   <VariableCard
@@ -246,21 +311,42 @@ export default function ExperimentEnzyme() {
           )}
 
           {designStep === 2 && (
-            <Step label="3. What will you keep the same?">
-              <p className="mb-2 text-[12px] text-muted-foreground">
-                Tap everything that must not change between trials.
+            <Step label="Keep everything else the same">
+              <p className="mb-2 text-[12px] leading-snug text-muted-foreground">
+                Tap a row to hold it the same in every trial. A fair test changes one thing only.
               </p>
               <div className="space-y-2">
                 {VARIABLES.filter((v) => v.id !== plan.independent).map((v) => (
-                  <VariableCard
+                  <ConstantRow
                     key={v.id}
                     label={v.label}
                     note={v.note}
-                    selected={plan.constant.includes(v.id)}
-                    onSelect={() => toggleConstant(v.id)}
+                    held={plan.constant.includes(v.id)}
+                    onChange={() => toggleConstant(v.id)}
                   />
                 ))}
               </div>
+
+              {changing.length > 0 && (
+                <div className="mt-3 rounded-xl border border-amber-400/70 bg-amber-50 p-3">
+                  <p className="text-[13px] font-semibold text-amber-900">
+                    {changing.length === 1 ? "One more thing is" : `${changing.length} more things are`} still
+                    changing
+                  </p>
+                  <p className="mt-1 text-[12px] leading-snug text-amber-900">
+                    You change {plan.independent ? VARIABLES.find((v) => v.id === plan.independent)?.label.toLowerCase() : "one thing"}.
+                    If {changing.length === 1 ? "something else changes" : "other things change"} too, the trial
+                    cannot show which one caused the result.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPlan((p) => holdEverythingElse(p))}
+                    className="mt-2 inline-flex h-10 items-center rounded-xl bg-amber-600 px-4 text-[13px] font-semibold text-white transition hover:opacity-90"
+                  >
+                    Hold everything else the same
+                  </button>
+                </div>
+              )}
             </Step>
           )}
 
@@ -280,8 +366,13 @@ export default function ExperimentEnzyme() {
                 Next
               </button>
             ) : (
-              <button type="button" className={primaryButton} onClick={() => setStage("bench")}>
-                Go to the bench
+              <button
+                type="button"
+                className={primaryButton}
+                disabled={!planIsReady}
+                onClick={() => setStage("bench")}
+              >
+                Go to the trial
               </button>
             )}
           </div>
@@ -290,6 +381,10 @@ export default function ExperimentEnzyme() {
 
       {stage === "bench" && (
         <div className="mt-4 space-y-4">
+          <button type="button" className={quietButton} onClick={() => { setStage("design"); setDesignStep(2); }}>
+            Back to the steps
+          </button>
+
           {notice && (
             <p className="rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-[12px] leading-snug text-emerald-900">
               {notice}
@@ -389,7 +484,7 @@ export default function ExperimentEnzyme() {
                   </p>
                 )}
                 {run?.stage === "unfair" && (
-                  <p className="text-[12px] font-medium text-red-700">Not recorded.</p>
+                  <p className="text-[12px] font-medium text-amber-700">Not recorded.</p>
                 )}
               </div>
             </div>
@@ -410,7 +505,7 @@ export default function ExperimentEnzyme() {
                       className="mt-1 h-11 w-full rounded-xl border border-border bg-card px-3 text-sm tabular-nums"
                       placeholder="type the number"
                     />
-                    {run.error && <p className="mt-1 text-[11px] text-red-600">{run.error}</p>}
+                    {run.error && <p className="mt-1 text-[11px] text-amber-700">{run.error}</p>}
                     <button type="button" className={cx(primaryButton, "mt-2")} onClick={submitInstrument}>
                       Set the water bath
                     </button>
@@ -433,7 +528,7 @@ export default function ExperimentEnzyme() {
                   className="mt-1 h-11 w-full rounded-xl border border-border bg-card px-3 text-sm tabular-nums"
                   placeholder="type the number"
                 />
-                {run.error && <p className="mt-1 text-[11px] text-red-600">{run.error}</p>}
+                {run.error && <p className="mt-1 text-[11px] text-amber-700">{run.error}</p>}
                 <button type="button" className={cx(primaryButton, "mt-2")} onClick={submitInstrument}>
                   Use this reading
                 </button>
@@ -441,28 +536,36 @@ export default function ExperimentEnzyme() {
             )}
 
             {run?.stage === "unfair" && (
-              <div className="mt-3 rounded-xl border border-red-300 bg-red-50 p-3">
-                <p className="text-[12px] font-semibold text-red-800">
-                  This result was not recorded: it was not a fair test.
-                </p>
-                <ul className="mt-1.5 space-y-1">
-                  {run.problems.map((p) => (
-                    <li key={p.code} className="text-[12px] leading-snug text-red-900">
-                      {p.message}
-                    </li>
-                  ))}
-                </ul>
+              <div className="mt-3 rounded-xl border border-amber-400/70 bg-amber-50 p-3">
+                <p className="text-[13px] font-semibold text-amber-900">This result can&apos;t be recorded yet</p>
+                <p className="mt-1 text-[12px] leading-snug text-amber-900">{shortReason(run.problems, plan)}</p>
                 <button
                   type="button"
-                  className={cx(primaryButton, "mt-2 bg-red-600 hover:bg-red-700")}
-                  onClick={applyFix}
+                  onClick={resetConstantsAndRetry}
+                  className="mt-2 inline-flex h-11 items-center rounded-xl bg-amber-600 px-4 text-[13px] font-semibold text-white transition hover:opacity-90"
                 >
-                  {fixLabel(run.problems)}
+                  Reset the constants and retry
                 </button>
               </div>
             )}
 
-            {(!run || run.stage === "recorded") && (
+            {!planIsFair && (
+              <div className="mt-3 rounded-xl border border-amber-400/70 bg-amber-50 p-3">
+                <p className="text-[13px] font-semibold text-amber-900">This result can&apos;t be recorded yet</p>
+                <p className="mt-1 text-[12px] leading-snug text-amber-900">
+                  {shortReason(planProblems(plan), plan)}
+                </p>
+                <button
+                  type="button"
+                  onClick={resetConstantsAndRetry}
+                  className="mt-2 inline-flex h-11 items-center rounded-xl bg-amber-600 px-4 text-[13px] font-semibold text-white transition hover:opacity-90"
+                >
+                  Reset the constants and retry
+                </button>
+              </div>
+            )}
+
+            {planIsFair && (!run || run.stage === "recorded") && (
               <button type="button" className={cx(primaryButton, "mt-3")} onClick={startRun}>
                 Run a trial at {temp} °C
               </button>
@@ -485,30 +588,34 @@ export default function ExperimentEnzyme() {
             </div>
           )}
 
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Your results</h2>
-              <SimulatedChip />
-            </div>
-            <ResultsTable
-              rows={rows}
-              pending={
-                run && ["running", "stopwatch", "reading"].includes(run.stage)
-                  ? { tempC: run.tempC, text: run.stage === "reading" ? "waiting for you to record it" : "recording…" }
-                  : null
-              }
-              excludeId={anomaly?.reading.id}
-              onExclude={(id) => setTrials((list) => list.map((t) => (t.id === id ? { ...t, excluded: true } : t)))}
-              onRestore={(id) => setTrials((list) => list.map((t) => (t.id === id ? { ...t, excluded: false } : t)))}
-            />
-          </div>
+          {showResults && (
+            <>
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold">Your results</h2>
+                  <SimulatedChip />
+                </div>
+                <ResultsTable
+                  rows={rows}
+                  pending={
+                    run && ["running", "stopwatch", "reading"].includes(run.stage)
+                      ? { tempC: run.tempC, text: run.stage === "reading" ? "waiting for you to record it" : "recording…" }
+                      : null
+                  }
+                  excludeId={anomaly?.reading.id}
+                  onExclude={(id) => setTrials((list) => list.map((t) => (t.id === id ? { ...t, excluded: true } : t)))}
+                  onRestore={(id) => setTrials((list) => list.map((t) => (t.id === id ? { ...t, excluded: false } : t)))}
+                />
+              </div>
 
-          <div>
-            <h2 className="mb-2 text-sm font-semibold">Your graph</h2>
-            <div className="rounded-xl border border-border bg-card p-2">
-              <PointsGraph rows={rows} />
-            </div>
-          </div>
+              <div>
+                <h2 className="mb-2 text-sm font-semibold">Your graph</h2>
+                <div className="rounded-xl border border-border bg-card p-2">
+                  <PointsGraph rows={rows} />
+                </div>
+              </div>
+            </>
+          )}
 
           <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
             <p className="text-[12px] leading-snug">
@@ -556,7 +663,7 @@ export default function ExperimentEnzyme() {
                 <p
                   className={cx(
                     "mt-3 rounded-lg px-3 py-2 text-[12px] leading-snug",
-                    ownAnswer === optimum ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-900"
+                    ownAnswer === optimum ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"
                   )}
                 >
                   {ownAnswer === optimum
@@ -584,7 +691,7 @@ export default function ExperimentEnzyme() {
                 </p>
               </div>
               {bankError && (
-                <p className="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-[12px] text-red-800">
+                <p className="rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
                   The question did not load: {bankError}
                 </p>
               )}
@@ -604,12 +711,7 @@ export default function ExperimentEnzyme() {
                   onNext={noop}
                 />
               )}
-              <button
-                type="button"
-                className={primaryButton}
-                disabled={!bankResult}
-                onClick={() => setExitStep(2)}
-              >
+              <button type="button" className={primaryButton} disabled={!bankResult} onClick={() => setExitStep(2)}>
                 Finish
               </button>
             </div>
@@ -681,8 +783,8 @@ export function ExperimentClosed() {
   );
 }
 
-// The route's guard: Admin -> Test features decides who sees the lab. Anything new there starts
-// at "Admins only", so a student only gets this page once the teacher has moved it to "Everyone".
+// The route's guard: Admin -> Switches decides who sees the lab. Anything new there starts at
+// "On for you only", so a student only gets this page once the teacher has moved it to everyone.
 export function ExperimentEnzymeRoute() {
   const { profileLoading } = useAuth();
   const feature = useFeature("enzyme_lab");
