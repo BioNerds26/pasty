@@ -114,10 +114,10 @@ test("when the plateau appears the graph says what it means, in his numbers", ()
   assert.equal(photoPlateauLine(null), "");
 });
 
-test("the paper's question opens once he has run three trials at two distances", () => {
-  assert.equal(enoughForQuestion([]), false);
-  assert.equal(enoughForQuestion([trial("a", 80, 1, 312), trial("b", 80, 2, 315)]), false, "one distance is not the experiment");
-  assert.equal(enoughForQuestion([trial("a", 80, 1, 312), trial("b", 100, 1, 312), trial("c", 140, 1, 264)]), true);
+test("the paper's question opens after one reading, not after three", () => {
+  assert.equal(enoughForQuestion([]), false, "not before he has seen the bench work");
+  assert.equal(enoughForQuestion([trial("a", 80, 1, 312)]), true, "one reading is enough data for it");
+  assert.equal(enoughForQuestion([trial("a", 80, 1, 312), trial("b", 100, 1, 312)]), true);
 });
 
 test("the opening screen states the experiment rather than asking about it", () => {

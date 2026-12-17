@@ -2,22 +2,22 @@
 //
 // The second live experiment: photosynthesis and light, Paper 6 style, one page, phone first.
 //
-// Rebuilt after the owner used the first version: the experiment teaches, it does not quiz. There
-// is one screen, the bench is on it, and two sentences say what is being changed, what is being
-// measured and why that is a fair test. He moves the lamp, runs the trial, watches the bubbles,
-// and reads the counter by tapping the number he read rather than typing it. The table and the
-// graph fill themselves, the plateau shows up in his own points, and the graph says what a level
-// stretch means at the moment it appears. One question closes it, and it is the real paper's.
+// The shape the owner asked for: the experiment teaches, it does not quiz. One screen, the bench on
+// it, two sentences saying what changes, what is measured and why that is a fair test. Tapping a
+// distance runs that trial, so one trial is one tap. The read-the-counter question is asked once, on
+// the first trial. When the rate stops rising the graph names the plateau and the bench shows what
+// has taken over as the limiting factor. One question closes it: the real paper's.
 //
-// The experiment is 0610/62 Oct/Nov 2020 Q2(b): an aquatic plant, a lamp at different distances,
-// the bubbles of oxygen counted in three minutes, and the rate given per minute. The simulated
-// readings are that paper's own table.
+// The experiment is 0610/62 Oct/Nov 2020 Q2(b): an aquatic plant, a lamp at different distances, the
+// bubbles of oxygen counted in three minutes, and the rate given per minute. The simulated readings
+// are that paper's own table.
 //
-// Every number on this page is simulated, and says so.
+// Every number on this page is simulated, and the page says so once.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import QuestionCard from "../components/QuestionCard";
+import LimitingFactorScene from "../components/experiment/LimitingFactorScene";
 import RateGraph from "../components/experiment/RateGraph";
 import RateTable from "../components/experiment/RateTable";
 import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experiment/ShowMeHow";
@@ -43,10 +43,10 @@ import {
   plateauOf,
 } from "../lib/photosynthesis";
 
-const RUN_MS = 3200;
+const RUN_MS = 2600;
 
 const primaryButton =
-  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50";
+  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50";
 const quietButton =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-foreground transition hover:bg-muted";
 
@@ -70,88 +70,91 @@ export default function ExperimentPhotosynthesis() {
   const plateauLine = photoPlateauLine(plateau);
   const readyForQuestion = enoughForQuestion(trials);
 
-  // The trial runs on screen in a few seconds; the reading is the count it really made.
+  const record = useCallback((r) => {
+    trialId.current += 1;
+    setTrials((list) => [
+      ...list,
+      { id: `t${trialId.current}`, distanceCm: r.distanceCm, attempt: r.attempt, bubbles: r.bubbles },
+    ]);
+  }, []);
+
+  // One tap on a distance runs that trial. The read-the-counter question comes once, on the very
+  // first reading; every trial after that records itself.
+  const startRun = useCallback(
+    (atDistance) => {
+      const attempt = trials.filter((t) => t.distanceCm === atDistance).length + 1;
+      const reading = photoReadingFor(atDistance, attempt);
+      setDistance(atDistance);
+      setTapped(null);
+      setRun({
+        distanceCm: atDistance,
+        attempt,
+        bubbles: reading.bubbles,
+        stage: "running",
+        askReading: trials.length === 0,
+      });
+    },
+    [trials]
+  );
+
   useEffect(() => {
     if (run?.stage !== "running") return undefined;
     const timer = setTimeout(() => {
-      setRun((r) => (r && r.stage === "running" ? { ...r, stage: "counter" } : r));
+      setRun((r) => {
+        if (!r || r.stage !== "running") return r;
+        if (r.askReading) return { ...r, stage: "reading" };
+        record(r);
+        return { ...r, stage: "recorded" };
+      });
     }, RUN_MS);
     return () => clearTimeout(timer);
-  }, [run?.stage]);
+  }, [run?.stage, record]);
 
-  const startRun = useCallback(
-    (atDistance = distance) => {
-      const attempt = trials.filter((t) => t.distanceCm === atDistance).length + 1;
-      const reading = photoReadingFor(atDistance, attempt);
-      setTapped(null);
-      setRun({ distanceCm: atDistance, attempt, bubbles: reading.bubbles, stage: "running" });
-    },
-    [distance, trials]
-  );
-
-  // Reading the counter is a tap. The right tap records the reading and the table and the graph
-  // take it from there; a wrong tap says which digit was misread and offers the right one.
   const tapCount = useCallback(
     (value) => {
-      if (!run || run.stage !== "counter") return;
+      if (!run || run.stage !== "reading") return;
       if (value !== run.bubbles) {
         setTapped({ value, hint: photoCounterHint(run.bubbles, value) });
         return;
       }
-      trialId.current += 1;
-      setTrials((list) => [
-        ...list,
-        {
-          id: `t${trialId.current}`,
-          distanceCm: run.distanceCm,
-          attempt: run.attempt,
-          bubbles: run.bubbles,
-        },
-      ]);
-      setRun(null);
+      record(run);
       setTapped(null);
+      setRun({ ...run, stage: "recorded" });
     },
-    [run]
+    [run, record]
   );
 
-  // "Show me how" is optional, and it is the whole experiment in four lines: it moves the lamp,
-  // runs a trial and taps the number the counter stopped on, so he can see the shape before he
-  // takes over.
+  // "Show me how" is optional: it runs the first trial and taps the counter for him.
   const runRef = useRef(run);
   runRef.current = run;
   const showMe = useShowMeHow([
     {
-      why: "Move the lamp close: at 80 cm the plant gets the most light, so the bubbles come fastest.",
+      why: "Tap 80 cm. That is one tap: the lamp moves, the trial runs and the counter does the counting.",
       run: () => {
         setStage("bench");
-        setDistance(DISTANCES[0]);
-        setRun(null);
+        startRun(DISTANCES[0]);
       },
     },
     {
-      why: "Run the trial. The bubbles leave the plant for three minutes, and the counter counts every one.",
-      run: () => startRun(DISTANCES[0]),
-    },
-    {
-      why: "The counter stops on 312, so that is the number to tap. The table works the rate out for you.",
+      why: "The counter stopped on 312, so that is the number to tap. After this the readings record themselves.",
       run: () => {
         setTimeout(() => {
           const current = runRef.current;
-          if (current?.stage === "counter") tapCount(current.bubbles);
-        }, 2000);
+          if (current?.stage === "reading") tapCount(current.bubbles);
+        }, 2600);
       },
     },
     {
-      why: "Move the lamp further and run it again: the rate stops rising close in, and that level stretch is the plateau.",
+      why: "Now tap 100 cm. The rate comes out the same, and the graph says why: something else is limiting.",
       run: () => {
-        setDistance(DISTANCES[1]);
+        setStage("bench");
         setRun(null);
+        setTimeout(() => startRun(DISTANCES[1]), 300);
       },
     },
   ]);
 
-  // The bank question is read from the same table the practice pages use, so the wording and the
-  // accepted answers are Cambridge's, not ours.
+  // The bank question is read from the same table the practice pages use.
   useEffect(() => {
     if (stage !== "question" || bank || bankError) return undefined;
     let alive = true;
@@ -172,8 +175,8 @@ export default function ExperimentPhotosynthesis() {
   }, [stage, bank, bankError]);
 
   const running = run?.stage === "running";
-  const counterUp = run?.stage === "counter";
-  const options = counterUp ? photoCounterChoices(run.bubbles) : [];
+  const reading = run?.stage === "reading";
+  const options = reading ? photoCounterChoices(run.bubbles) : [];
 
   return (
     <div className="mx-auto w-full max-w-xl">
@@ -187,56 +190,45 @@ export default function ExperimentPhotosynthesis() {
 
       <ConstantsBar constants={PHOTO_CONSTANTS} />
 
-      <header className="mt-4 flex items-start justify-between gap-3">
+      <header className="mt-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Virtual lab · Paper 6 skill
           </p>
-          <h1 className="mt-0.5 text-xl font-semibold tracking-tight">Photosynthesis and light</h1>
+          <h1 className="mt-0.5 text-lg font-semibold leading-tight tracking-tight">
+            Photosynthesis and light
+          </h1>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <SimulatedChip />
-        </div>
+        <SimulatedChip className="mt-1 shrink-0" />
       </header>
 
       {stage === "bench" && (
-        <div className="mt-4 space-y-4">
-          <div className="rounded-2xl border border-border/60 bg-card p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">The bench</h2>
-              <SimulatedChip />
-            </div>
+        <div className="mt-3 space-y-3">
+          <div className="rounded-2xl border border-border/60 bg-card p-3">
+            <PhotoBench distanceCm={run?.distanceCm ?? distance} running={running} />
 
-            <div className="mt-2">
-              <PhotoBench distanceCm={run?.distanceCm ?? distance} running={running} />
-            </div>
+            <p className="mt-1 text-[12px] leading-snug text-foreground">{WHAT_YOU_DO}</p>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{WHY_IT_IS_FAIR}</p>
 
-            {/* The whole design of the experiment, said rather than asked. */}
-            <p className="mt-2 text-[13px] leading-snug text-foreground">{WHAT_YOU_DO}</p>
-            <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{WHY_IT_IS_FAIR}</p>
-
-            {!run && (
+            {(!run || run?.stage === "recorded") && (
               <>
-                <div className="mt-3 flex items-end justify-between">
-                  <span className="text-[12px] font-medium">Distance of the lamp</span>
-                  <span className="text-xl font-semibold tabular-nums">{distance} cm</span>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <p className="mt-2.5 text-[12px] font-medium">
+                  Tap a distance to run that trial. The lamp is at {distance} cm.
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {DISTANCES.map((d) => {
-                    const picked = d === distance;
                     const done = trials.some((t) => t.distanceCm === d);
                     return (
                       <button
                         key={d}
                         type="button"
-                        aria-pressed={picked}
-                        onClick={() => setDistance(d)}
+                        onClick={() => startRun(d)}
                         className={cx(
-                          "h-11 min-w-[62px] rounded-xl border px-3 text-sm font-semibold tabular-nums transition",
-                          picked
+                          "h-10 min-w-[58px] rounded-xl border px-2 text-sm font-semibold tabular-nums transition",
+                          d === distance
                             ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-card text-foreground hover:border-primary/50",
-                          !picked && done && "border-emerald-400/70 text-emerald-800"
+                            : "border-border bg-card text-foreground hover:border-primary/60",
+                          d !== distance && done && "border-emerald-400/70 text-emerald-800"
                         )}
                       >
                         {d} cm
@@ -244,33 +236,27 @@ export default function ExperimentPhotosynthesis() {
                     );
                   })}
                 </div>
-                <button type="button" className={cx(primaryButton, "mt-3")} onClick={() => startRun()}>
-                  Run the trial at {distance} cm
-                </button>
               </>
             )}
 
             {running && (
-              <p className="mt-3 text-[12px] leading-snug text-muted-foreground">
-                The plant is photosynthesising. Watch the bubbles leave it, and the counter counting
-                them.
+              <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
+                The plant is photosynthesising. Watch the bubbles leave it.
               </p>
             )}
 
-            {counterUp && (
-              <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
-                <BubbleCounter bubbles={run.bubbles} />
-                <p className="mt-1 text-center text-[13px] font-medium">
-                  The counter stopped. Which number did you read?
-                </p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
+            {reading && (
+              <div className="mt-2 rounded-xl border border-border bg-muted/40 p-2.5">
+                <BubbleCounter bubbles={run.bubbles} size={190} />
+                <p className="mt-1 text-center text-[12px] font-medium">Which number did you read?</p>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                   {options.map((value) => (
                     <button
                       key={value}
                       type="button"
                       onClick={() => tapCount(value)}
                       className={cx(
-                        "h-12 rounded-xl border text-base font-semibold tabular-nums transition",
+                        "h-11 rounded-xl border text-base font-semibold tabular-nums transition",
                         tapped?.value === value
                           ? "border-amber-500 bg-amber-50 text-amber-900"
                           : "border-border bg-card text-foreground hover:border-primary/60"
@@ -281,18 +267,28 @@ export default function ExperimentPhotosynthesis() {
                   ))}
                 </div>
                 {tapped && (
-                  <div className="mt-2 rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-2">
+                  <div className="mt-1.5 rounded-xl border border-amber-400/70 bg-amber-50 px-2.5 py-2">
                     <p className="text-[12px] leading-snug text-amber-900">{tapped.hint}</p>
                     <button
                       type="button"
                       onClick={() => tapCount(run.bubbles)}
-                      className="mt-2 inline-flex h-10 items-center rounded-xl bg-amber-600 px-3 text-[13px] font-semibold text-white transition hover:opacity-90"
+                      className="mt-1.5 inline-flex h-9 items-center rounded-lg bg-amber-600 px-3 text-[13px] font-semibold text-white"
                     >
                       Tap {run.bubbles}
                     </button>
                   </div>
                 )}
-                <p className="mt-2 text-[11px] text-muted-foreground">Simulated reading.</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  Counting the bubbles for {COUNT_SECONDS / 60} minutes.
+                </p>
+              </div>
+            )}
+
+            {run?.stage === "recorded" && (
+              <div className="mt-2">
+                <p className="text-[12px] font-medium text-emerald-700">
+                  Recorded: {run.bubbles} bubbles at {run.distanceCm} cm. The table and the graph have it.
+                </p>
               </div>
             )}
           </div>
@@ -303,19 +299,10 @@ export default function ExperimentPhotosynthesis() {
           </div>
 
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Your results</h2>
-              <SimulatedChip />
-            </div>
+            <h2 className="mb-1.5 text-sm font-semibold">Your results</h2>
             <RateTable
               rows={rows}
-              pending={
-                running
-                  ? { distanceCm: run.distanceCm, text: "counting…" }
-                  : counterUp
-                    ? { distanceCm: run.distanceCm, text: "waiting for your reading" }
-                    : null
-              }
+              pending={running ? { distanceCm: run.distanceCm, text: "counting…" } : null}
               excludeId={null}
               onExclude={noop}
               onRestore={noop}
@@ -323,14 +310,17 @@ export default function ExperimentPhotosynthesis() {
           </div>
 
           <div>
-            <h2 className="mb-2 text-sm font-semibold">Your graph</h2>
+            <h2 className="mb-1.5 text-sm font-semibold">Your graph</h2>
             <div className="rounded-xl border border-border bg-card p-2">
               <RateGraph rows={rows} plateau={plateau} />
             </div>
             {plateauLine && (
-              <p className="mt-2 rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-[12px] leading-snug text-emerald-900">
-                {plateauLine}
-              </p>
+              <div className="mt-2 rounded-xl border border-emerald-300/70 bg-emerald-50 p-2.5">
+                <p className="text-[12px] leading-snug text-emerald-900">{plateauLine}</p>
+                <div className="mt-1">
+                  <LimitingFactorScene limited />
+                </div>
+              </div>
             )}
           </div>
 
@@ -342,16 +332,11 @@ export default function ExperimentPhotosynthesis() {
           >
             One question from the paper
           </button>
-          {!readyForQuestion && (
-            <p className="-mt-2 text-center text-[11px] text-muted-foreground">
-              Run {Math.max(0, 3 - trials.length)} more trial{3 - trials.length === 1 ? "" : "s"} and it opens.
-            </p>
-          )}
         </div>
       )}
 
       {stage === "question" && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-3 space-y-3">
           <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
             <p className="text-[12px] leading-snug">
               The same skill in Cambridge&apos;s words. This is a real Paper 6 question from the bank,{" "}
@@ -432,8 +417,7 @@ export function ExperimentClosed() {
   );
 }
 
-// The route's guard: Admin -> Switches decides who sees this lab. It starts at "On for you only",
-// so a student only gets this page once the teacher has moved it to everyone.
+// The route's guard: Admin -> Switches decides who sees this lab.
 export function ExperimentPhotosynthesisRoute() {
   const { profileLoading } = useAuth();
   const feature = useFeature("photosynthesis_lab");
