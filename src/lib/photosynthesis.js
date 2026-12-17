@@ -32,7 +32,7 @@ export const PHOTO_EXPERIMENT = {
 export const PHOTO_CONSTANTS = [
   { id: "temperature", label: "Temp", value: "25 °C" },
   { id: "co2", label: "CO₂", value: "1%" },
-  { id: "plant", label: "Plant", value: "Elodea" },
+  { id: "plant", label: "", value: "Elodea" },
   { id: "time", label: "Time", value: "3 min" },
   { id: "lamp", label: "Lamp", value: "60 W" },
 ];

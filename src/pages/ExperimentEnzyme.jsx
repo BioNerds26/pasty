@@ -19,7 +19,7 @@ import DenatureScene from "../components/experiment/DenatureScene";
 import PointsGraph from "../components/experiment/PointsGraph";
 import ResultsTable from "../components/experiment/ResultsTable";
 import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experiment/ShowMeHow";
-import { ConstantsBar, IodineTube, SimulatedChip, Stopwatch, Thermometer } from "../components/experiment/LabKit";
+import { IodineTube, LabHeader, Stopwatch, Thermometer } from "../components/experiment/LabKit";
 import { useAuth } from "../lib/auth";
 import { ENZYME_LAB } from "../features/defs/enzymeLab";
 import { useFeature } from "../lib/features";
@@ -202,17 +202,7 @@ export default function ExperimentEnzyme() {
         onStop={showMe.stop}
       />
 
-      <ConstantsBar constants={CONSTANTS} />
-
-      <header className="mt-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Virtual lab · Paper 6 skill
-          </p>
-          <h1 className="mt-0.5 text-lg font-semibold leading-tight tracking-tight">Enzyme and temperature</h1>
-        </div>
-        <SimulatedChip className="mt-1 shrink-0" />
-      </header>
+      <LabHeader title="Enzyme and temperature" constants={CONSTANTS} />
 
       {stage === "bench" && (
         <div className="mt-3 space-y-3">

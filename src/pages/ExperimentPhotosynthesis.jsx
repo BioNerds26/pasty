@@ -22,7 +22,7 @@ import RateGraph from "../components/experiment/RateGraph";
 import RateTable from "../components/experiment/RateTable";
 import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experiment/ShowMeHow";
 import { BubbleCounter, PhotoBench } from "../components/experiment/PhotoBench";
-import { ConstantsBar, SimulatedChip } from "../components/experiment/LabKit";
+import { LabHeader } from "../components/experiment/LabKit";
 import { useAuth } from "../lib/auth";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
 import { useFeature } from "../lib/features";
@@ -189,19 +189,7 @@ export default function ExperimentPhotosynthesis() {
         onStop={showMe.stop}
       />
 
-      <ConstantsBar constants={PHOTO_CONSTANTS} />
-
-      <header className="mt-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Virtual lab · Paper 6 skill
-          </p>
-          <h1 className="mt-0.5 text-lg font-semibold leading-tight tracking-tight">
-            Photosynthesis and light
-          </h1>
-        </div>
-        <SimulatedChip className="mt-1 shrink-0" />
-      </header>
+      <LabHeader title="Photosynthesis and light" constants={PHOTO_CONSTANTS} />
 
       {stage === "bench" && (
         <div className="mt-3 space-y-3">
