@@ -83,7 +83,7 @@ export default function ResumeCard({ solved }) {
   }
 
   const label =
-    solved === 0 ? (isPro ? "Start Your First Practice" : "Start Your Free Chapter 1 Practice") : "Start New Practice";
+    solved === 0 ? (isPro ? "Start Your First Practice" : "Start Your Free Practice") : "Start New Practice";
   return (
     <div className="flex">
       <Link to="/practice" className={`${primary} w-full sm:w-auto`}>

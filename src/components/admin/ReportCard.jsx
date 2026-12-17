@@ -1,3 +1,4 @@
+import { PARENT_VIDEO_NOTE, REPORT_REVIEW_NOTE } from "../../lib/copyClaims";
 import { chapterName, prettyDate } from "../../lib/weeklyReport";
 import { boardLabel } from "../../lib/practice";
 import { SUPPORT_TITLE, buildSupportTip, cleanMeta, scoreStatus } from "../../lib/report";
@@ -89,7 +90,7 @@ function focusText(report, first) {
       ? "Results are strong. Keep practising mixed questions and timed papers to stay at this level."
       : "Start with a first practice session so Pasty can find the chapters that need work.";
   }
-  return `Revise ${chapterName(report.weakest.topic)}. Practise questions on this chapter this week and review each mistake with the video explanations.`;
+  return `Revise ${chapterName(report.weakest.topic)}. Practise questions on this chapter this week and ${REPORT_REVIEW_NOTE}.`;
 }
 
 // student: profile row, report: from buildWeeklyReport, period: { from, to, label }, logo: data URL or null
@@ -211,14 +212,14 @@ export default function ReportCard({ student, report, period, logo }) {
                     }`
                   : null
               }
-              note="Step-by-step video explanations are available on Pasty for every missed question."
+              note={PARENT_VIDEO_NOTE}
             />
           </div>
         )}
 
         {!zero && !report.weakest && (
           <div style={{ fontSize: 11.5, color: C.muted, marginTop: -10 }}>
-            Step-by-step video explanations are available on Pasty for every missed question.
+            {PARENT_VIDEO_NOTE}
           </div>
         )}
 

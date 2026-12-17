@@ -3,6 +3,7 @@ import { BookOpenCheck, ClipboardCheck, Flame, UsersRound } from "lucide-react";
 
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+import { WELCOME_VIDEO_TEXT } from "../lib/copyClaims";
 import Modal from "./Modal";
 
 const TOOLS = [
@@ -10,7 +11,7 @@ const TOOLS = [
     icon: BookOpenCheck,
     title: "Topic Past Papers",
     ar: "أسئلة السنين الماضية مقسمة بالمنهج",
-    text: "Practise real exam questions chapter by chapter, with a video explanation on every question.",
+    text: WELCOME_VIDEO_TEXT,
   },
   {
     icon: ClipboardCheck,

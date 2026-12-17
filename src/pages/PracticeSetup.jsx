@@ -19,6 +19,7 @@ import Paper6Types from "../components/Paper6Types";
 import TheLab from "../components/TheLab";
 import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
+import { PRACTICE_STYLE_VIDEO_NOTE } from "../lib/copyClaims";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import {
   applyPaperFilter,
@@ -689,7 +690,7 @@ export default function PracticeSetup() {
         </div>
         <p className="max-w-3xl text-sm text-muted-foreground">
           {style === "tutor"
-            ? "Instant right or wrong feedback. The mark scheme and video explanation unlock as soon as you answer each question."
+            ? PRACTICE_STYLE_VIDEO_NOTE
             : `Nothing is revealed while you work. ${
                 timedPapers
                   ? `A countdown runs for past papers (${timedPapers}); other sets use a stopwatch.`

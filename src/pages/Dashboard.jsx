@@ -2,6 +2,7 @@ import { useLocation } from "react-router-dom";
 import { Bookmark, Flame, ListChecks, Rocket, Sparkles, Target } from "lucide-react";
 
 import Card from "../components/Card";
+import { UNLOCK_LINE } from "../lib/copyClaims";
 import ChapterMastery from "../components/dashboard/ChapterMastery";
 import DashboardSkeleton from "../components/dashboard/DashboardSkeleton";
 import KpiCard from "../components/dashboard/KpiCard";
@@ -119,8 +120,7 @@ export default function Dashboard() {
       {!isPro && !isExpired && !nextStep && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card px-4 py-4 text-sm sm:px-6">
           <span className="min-w-0 text-muted-foreground">
-            <strong className="font-semibold text-foreground">Free plan:</strong> {freeNote(freeTopics, "open as a trial")} Upgrade to unlock every
-            chapter, all past papers and video explanations.
+            <strong className="font-semibold text-foreground">Free plan:</strong> {freeNote(freeTopics, "open as a trial")} {UNLOCK_LINE}
           </span>
           <button
             type="button"

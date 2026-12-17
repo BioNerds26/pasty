@@ -9,6 +9,7 @@ import { usePilot } from "../lib/maintenance";
 import { PLANS, formatEgp } from "../lib/plan";
 import { BOARDS } from "../lib/practice";
 import { useUpgrade } from "../lib/upgrade";
+import { HERO_LINE, HERO_TITLE, VIDEO_FEATURE_TEXT, VIDEO_FEATURE_TITLE, VIDEO_PRO_ITEM } from "../lib/copyClaims";
 
 const FEATURES = [
   {
@@ -18,8 +19,8 @@ const FEATURES = [
   },
   {
     icon: CirclePlay,
-    title: "Video Explanation per Question",
-    text: "Stuck on a question? Watch a clear step-by-step video walkthrough right beside the diagram.",
+    title: VIDEO_FEATURE_TITLE,
+    text: VIDEO_FEATURE_TEXT,
   },
   {
     icon: Target,
@@ -31,7 +32,7 @@ const FEATURES = [
 const PRO_ITEMS = [
   "All chapters",
   "Full past papers",
-  "All video explanations",
+  VIDEO_PRO_ITEM,
   "A* revision planner",
   "Parent reports",
 ];
@@ -75,10 +76,10 @@ export default function Home() {
           Cambridge IGCSE 0610 · Edexcel 4BI1
         </span>
         <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
-          Master IGCSE Biology with Video-Guided Past Papers
+          {HERO_TITLE}
         </h1>
         <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-          Practise real exam questions by chapter or by paper, with a video walkthrough for every one.
+          {HERO_LINE}
           <br className="hidden sm:block" /> Find your weak spots and revise for an A*.
         </p>
 

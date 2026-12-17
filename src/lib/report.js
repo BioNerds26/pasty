@@ -1,4 +1,5 @@
 import { chapterLabel } from "./analytics";
+import { REPORT_REVIEW_NOTE } from "./copyClaims.js";
 import { MIN_CHAPTER_EVIDENCE } from "./nextStudy";
 import { boardLabel } from "./practice";
 
@@ -30,7 +31,7 @@ export function buildReport(stats) {
     const names = weakest.map((c) => c.topic.title).join(" and ");
     focus = `Revise ${names}. Practise questions on ${
       weakest.length > 1 ? "these chapters" : "this chapter"
-    } this week and review each mistake with the video explanations.`;
+    } this week and ${REPORT_REVIEW_NOTE}.`;
   }
 
   return { strongest, weakest, focus, enoughEvidence: eligible.length > 0 };

@@ -12,6 +12,8 @@ import { useTheme } from "../components/ThemeProvider";
 import Toast, { useToast } from "../components/Toast";
 import { useAuth } from "../lib/auth";
 import { deleteAccount } from "../lib/accountDeletion";
+import { UNLOCK_LINE } from "../lib/copyClaims";
+import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { formatDate } from "../lib/plan";
 import { boardLabel } from "../lib/practice";
 import { usePWAInstall } from "../lib/usePWAInstall";
@@ -54,9 +56,14 @@ function LockedBadge({ label, value }) {
 function SubscriptionCard() {
   const { profile, plan, isAdmin, isExpired } = useAuth();
   const { openUpgrade } = useUpgrade();
+  // Which chapters are free is data (topics.is_free_topic), and it is two per board: chapters 1 and 2
+  // on Cambridge, 22 and 23 on Edexcel. Saying "Chapter 1" was wrong for both. While the list loads,
+  // the sentence drops the count rather than guess one.
+  const freeTopics = useFreeTopics(profile?.board);
+  const trial = freeNote(freeTopics, "open as a trial");
 
   let name = "Free Trial";
-  let detail = "Chapter 1 is open as a trial. Upgrade to unlock every chapter, all past papers and video explanations.";
+  let detail = `${trial ? `${trial} ` : ""}${UNLOCK_LINE}`;
   if (isAdmin) {
     name = "Pasty Pro";
     detail = "Admin account: everything is unlocked.";

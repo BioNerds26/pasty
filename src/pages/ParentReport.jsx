@@ -4,6 +4,7 @@ import { ArrowLeft, Flame, Lightbulb, ListChecks, MessageCircle, Printer, Target
 import Card from "../components/Card";
 import { chapterLabel } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
+import { PARENT_VIDEO_NOTE } from "../lib/copyClaims";
 import { boardLabel } from "../lib/practice";
 import { SUPPORT_TITLE, buildReport, buildSummaryText, buildSupportTip, cleanMeta, scoreStatus, whatsAppUrl } from "../lib/report";
 import { useStudentStats } from "../lib/useStudentStats";
@@ -204,7 +205,7 @@ export default function ParentReport() {
                 items={report.weakest}
                 empty={report.enoughEvidence ? "Nothing urgent. Results are strong." : "Not enough answers yet to say."}
                 tone="work"
-                note="Step-by-step video explanations are available on Pasty for every missed question."
+                note={PARENT_VIDEO_NOTE}
               />
             </div>
           )}

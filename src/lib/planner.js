@@ -2,6 +2,7 @@
 // Which chapter counts as weakest, and what today's task is, are decided in nextStudy.js so that
 // every screen and the mascot give one answer. Do not re-implement those choices here.
 
+import { PLANNER_REVIEW_STEP } from "./copyClaims.js";
 import { paperShort } from "./practice.js";
 
 export const MIN_ATTEMPTS = 5; // answers needed on a syllabus before we build a plan
@@ -82,7 +83,7 @@ function stepsFor(kind, title, band, paper) {
     case "practice":
       return [
         band === "weak" || band === "new"
-          ? `Learn first: read your notes on ${title} or watch a video explanation (20 min).`
+          ? `Learn first: read your notes on ${title} or watch a video explanation where one is recorded (20 min).`
           : `Skim your notes on ${title} (10 min).`,
         `Do 10 ${paperName} questions on this chapter. Give one clear point for each mark.`,
         "Check the mark scheme and write down the key words you missed.",
@@ -91,12 +92,12 @@ function stepsFor(kind, title, band, paper) {
       return [
         `Set a timer: answer 10 ${paperName} questions on ${title}, allowing about one minute per mark.`,
         "Flag any you are unsure of and come back to them at the end.",
-        "Review every wrong answer and watch its video explanation.",
+        PLANNER_REVIEW_STEP,
       ];
     case "mcq":
       return [
         band === "weak" || band === "new"
-          ? `Learn first: read your notes on ${title} or watch a video explanation (20 min).`
+          ? `Learn first: read your notes on ${title} or watch a video explanation where one is recorded (20 min).`
           : `Skim your notes on ${title} (10 min).`,
         `Do 15 ${paperName} multiple-choice questions on this chapter, about one minute each.`,
         "For every mistake, write the correct idea in one line.",
@@ -123,7 +124,7 @@ function stepsFor(kind, title, band, paper) {
       return [
         `Set a timer: 20 multiple-choice questions on ${title} in 20 minutes.`,
         "Flag any you are unsure of and come back to them at the end.",
-        "Review every wrong answer and watch its video explanation.",
+        PLANNER_REVIEW_STEP,
       ];
     default:
       return [
