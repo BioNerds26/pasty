@@ -279,9 +279,54 @@ export function caseMatters(cell) {
   return accepted.some((a) => HOMOZYGOUS_SHAPE.test(a) || SHORT_MIXED_CASE.test(a));
 }
 
+// Polarity: a sentence that denies the accepted answer must not earn the mark for it. The matcher
+// below compares words and never reads a "not", so "not muscles contract" scored for "muscle
+// contraction" through the stem rule, "no antibiotics" scored for "antibiotics" through the token
+// set, and a two-letter negation prefix slipped past the edit-distance tolerance ("unsaturated" for
+// "saturated"). This is a guard at the top of the comparison, before any of those rules.
+//
+// It is a comparison, not a verdict on meaning: the two answers must deny the same number of the
+// same words, and neither may carry a negated form of a word the other has plainly. It cannot tell
+// a right contrast ("a thermostat, not a thermometer") from a wrong denial, and it does not try:
+// that needs the whole sentence read, which is what the second opinion is for. It also does not
+// make anything new pass; it only stops a denial paying.
+const NEGATION_WORDS = new Set([
+  "not", "no", "never", "without", "none", "cannot", "nor", "neither",
+  "lack", "lacks", "lacking", "absent", "insufficient", "zero", "non",
+]);
+const NEGATION_PREFIXES = ["un", "in", "im", "ir", "il", "non", "dis"];
+
+function polarityWords(text) {
+  return String(text ?? "")
+    .toLowerCase()
+    // The apostrophe is kept here, unlike cleanText: "doesn't" has to be read as a negation, and
+    // stripping the apostrophe first would leave "doesnt", which is a different word to this guard.
+    .replace(/[.,;:!?()"`]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => (/n't$/.test(word) ? "not" : word.replace(/'s$/, "")));
+}
+
+export function samePolarity(studentAnswer, acceptedAnswer) {
+  const student = polarityWords(studentAnswer);
+  const accepted = polarityWords(acceptedAnswer);
+  const studentNeg = student.filter((word) => NEGATION_WORDS.has(word));
+  const acceptedNeg = accepted.filter((word) => NEGATION_WORDS.has(word));
+  if (studentNeg.length !== acceptedNeg.length) return false;
+  if (studentNeg.some((word) => !acceptedNeg.includes(word))) return false;
+  for (const prefix of NEGATION_PREFIXES) {
+    if (accepted.some((word) => word.length >= 4 && student.includes(prefix + word) && !accepted.includes(prefix + word))) return false;
+    if (student.some((word) => word.length >= 4 && accepted.includes(prefix + word) && !student.includes(prefix + word))) return false;
+  }
+  return true;
+}
+
 function acceptedMatches(cell, accRaw, rawInput) {
   const input = cleanText(rawInput);
   if (!input || !accRaw) return false;
+
+  // A denial is not the answer, however well its words match.
+  if (!samePolarity(rawInput, accRaw)) return false;
 
   // Cells whose own answers say case matters are compared as written, and exactly: no typo
   // tolerance, because "AA" and "Aa" are one letter apart and mean different genotypes.
