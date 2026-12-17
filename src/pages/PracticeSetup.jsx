@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { inputClass } from "../components/AuthLayout";
+import TheLab from "../components/TheLab";
 import UpgradeModal from "../components/UpgradeModal";
 import { useAuth } from "../lib/auth";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
@@ -237,6 +238,10 @@ function Classified({ board, isPro, onStart, onLocked }) {
           ))}
         </div>
       </div>
+
+      {/* The moment the paper is Paper 6, the lab is in front of him. Nothing else changes: the
+          chapters, the count and the start button are exactly where they were. */}
+      {paper === "paper_6" && <TheLab />}
 
       {failed ? (
         <p className="text-sm text-destructive">Couldn't load topics. Please refresh.</p>
@@ -489,6 +494,8 @@ function PastPapers({ board, exam, onStart, scope = null }) {
           );
         })}
       </div>
+
+      {paper === "paper_6" && <TheLab />}
 
       <div className={cx("grid gap-4", hasVariants ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
         <div className="space-y-1.5">
