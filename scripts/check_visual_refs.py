@@ -54,6 +54,116 @@ def figure_refs(*texts):
             out.add(ref.replace("figure", "fig").replace("fig.", "fig"))
     return out
 
+# --- shared_stem ownership ---------------------------------------------------------------
+#
+# RULE: a shared_stem belongs to one question. Every row that carries it has that question's
+# number, and any numbered table or figure it names is that question's table or figure.
+#
+# phase_2b_split (run 2026-12-12, 05:27) assigned the paper-level stem by position in the split
+# output rather than by question, so 22 rows across six papers carried another question's stem
+# and 6 carried a fragment. That importer is not in this repo, is not in any repo, and nothing
+# writes shared_stem here, so there is nothing to correct at source: the guard goes at the door,
+# where check_row already sits, and refuses the row before it is written. A positional index is
+# only correct while the input order is correct, and the whole failure is that it was not.
+
+NUMBERED_RE = re.compile(r"\b(fig(?:ure)?\.?|table)\s*(\d+)\s*[.\-]\s*\d+\b", re.I)
+
+
+def paper_code(row):
+    """The paper a row belongs to: '0610_s26_43' for 0610_s26_43_q1_ai."""
+    code = str(row.get("code") or row.get("source_code") or "")
+    m = re.match(r"^(.*?)_q\d+", code, re.I)
+    return m.group(1) if m else ""
+
+
+def question_number(row):
+    """The question a row belongs to, as a string: '1' for 0610_s26_43_q1_ai.
+
+    Explicit fields win when a caller has them. None when the row carries no
+    question number at all, and a row with none is not judged: this guard must
+    never fire on missing data.
+    """
+    for key in ("question_number", "qnum", "question"):
+        v = row.get(key)
+        if v not in (None, ""):
+            m = re.search(r"\d+", str(v))
+            if m:
+                return m.group(0)
+    for key in ("code", "source_code", "id"):
+        m = re.search(r"_q(\d+)", str(row.get(key) or ""), re.I)
+        if m:
+            return m.group(1)
+    return None
+
+
+def numbered_visuals(*texts):
+    """Every numbered figure or table named: [('table', '2', 'Table 2.1')]."""
+    out = []
+    for t in texts:
+        for m in NUMBERED_RE.finditer(t or ""):
+            kind = "fig" if m.group(1).lower().startswith("fig") else "table"
+            out.append((kind, m.group(2), m.group(0)))
+    return out
+
+
+def _stem_key(text):
+    return " ".join((text or "").split()).lower()
+
+
+def wrong_shared_stem(row, paper_rows=None):
+    """Return a list of (severity, code, message) when a row's shared_stem is another question's.
+
+    RULE (one sentence): a row's shared stem must not come from a question with a
+    different number in the same paper.
+
+    row: dict with code (or question_number) and shared_stem.
+    paper_rows: every row of the same paper, this one included. Omit and the row
+    is judged on the numbered references inside its own shared stem alone.
+
+    Two signals, both pure functions of the rows, neither needing the importer:
+      - the shared stem names a numbered table or figure whose number is not the
+        row's question number ("Figure 3.1" on a q4 row);
+      - the same shared stem is carried by rows of two different question numbers
+        in the same paper, which is what a stem smeared across question groups
+        looks like.
+    One row shape is out of reach here and needs the printed paper instead: a
+    single row whose stem is another question's text and which names no number.
+    Row 0610_s24_43_q4_bii was exactly that, and check_row's printed_refs is the
+    mechanism that catches it.
+    """
+    shared = row.get("shared_stem") or ""
+    if not shared.strip():
+        return []
+    own = question_number(row)
+    if own is None:
+        return []
+    out = []
+    for kind, number, label in numbered_visuals(shared):
+        if number != own:
+            out.append((
+                "block", "wrong_shared_stem",
+                "the shared stem names %s, which belongs to question %s; this row is question %s"
+                % (label, number, own),
+            ))
+            break
+    key = _stem_key(shared)
+    others = set()
+    for other in paper_rows or []:
+        if other is row:
+            continue
+        if _stem_key(other.get("shared_stem")) != key:
+            continue
+        n = question_number(other)
+        if n is not None and n != own:
+            others.add(n)
+    if others:
+        out.append((
+            "block", "wrong_shared_stem",
+            "the same shared stem is carried by question %s and question %s in %s"
+            % (own, ", ".join(sorted(others)), paper_code(row) or "this paper"),
+        ))
+    return out
+
 
 def check_row(row, group_images=None, printed_refs=None):
     """Return a list of (severity, code, message) for one row.
