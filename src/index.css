@@ -205,13 +205,14 @@
   opacity: 0.18;
 }
 
-/* The greeting: one line, beside her, gone before the hop. It sits to the right of the sprite and
-   is small enough that it never reaches the next control at 390. */
+/* The greeting: one line, above her head, gone before the hop. It used to sit to her right, which
+   put it over the first word of the dashboard greeting at 390: the sentence starts immediately
+   right of her box. Anchored above her and flush to her right edge, it stays inside her own column
+   and cannot reach the text, whatever the sentence does. */
 .mascot__bubble {
   position: absolute;
-  left: calc(var(--mascot-cell) + 3px);
-  top: 50%;
-  transform: translateY(-50%);
+  right: 0;
+  bottom: calc(100% + 2px);
   padding: 2px 6px;
   border: 1px solid var(--color-border, #e2e8f2);
   border-radius: 9px;
@@ -226,8 +227,8 @@
 }
 
 @keyframes mascot-greet {
-  from { opacity: 0; transform: translateY(-50%) scale(0.85); }
-  to   { opacity: 1; transform: translateY(-50%) scale(1); }
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
 }
 
 /* The entry runs once. Everything after it is the resting frame, which is where the strip ends. */
