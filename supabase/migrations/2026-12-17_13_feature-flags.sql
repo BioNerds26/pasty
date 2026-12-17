@@ -7,8 +7,8 @@
 --   everyone every student sees it
 --
 -- Everyone may READ the table: the site has to know what to show. Only an admin may CHANGE it.
--- The site also runs without this table: src/lib/featureStates.js holds the fallback states, so
--- a feature is never switched on by a missing row.
+-- The site also runs without this table: each feature declares itself in src/features/defs/ and
+-- starts at 'admins', so a feature is never switched on by a missing row.
 
 create table if not exists public.feature_flags (
   key         text primary key,

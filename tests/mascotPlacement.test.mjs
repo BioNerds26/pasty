@@ -7,18 +7,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { HEADER_MASCOT } from "../src/features/defs/headerMascot.js";
 import { createEntryGuard, MASCOT_FEATURE, mascotRouteAllows } from "../src/lib/mascot.js";
-import { FEATURE_DEFAULTS, isFeatureVisible } from "../src/lib/featureStates.js";
+import { registerFeatures } from "../src/lib/featureRegistry.js";
+import { featureView, isFeatureVisible } from "../src/lib/featureStates.js";
+
+registerFeatures([HEADER_MASCOT]);
 
 test("the owl is a feature_flags row, keyed header_mascot", () => {
   assert.equal(MASCOT_FEATURE, "header_mascot");
-  assert.equal(FEATURE_DEFAULTS.header_mascot.state, "admins");
+  assert.equal(HEADER_MASCOT.key, MASCOT_FEATURE, "the page and the switch read one declaration");
+  assert.equal(HEADER_MASCOT.state, "admins");
 });
 
 test("a missing row leaves the owl on admins only, never on for students", () => {
-  const fallback = FEATURE_DEFAULTS.header_mascot.state;
-  assert.equal(isFeatureVisible(fallback, false), false);
-  assert.equal(isFeatureVisible(fallback, true), true);
+  const fallback = featureView({ key: MASCOT_FEATURE, tableState: undefined, isAdmin: false });
+  assert.equal(fallback.state, "admins");
+  assert.equal(fallback.visible, false);
+  assert.equal(isFeatureVisible(fallback.state, true), true);
 });
 
 test("off hides it from everyone, everyone shows it to everyone", () => {

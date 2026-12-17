@@ -3,8 +3,8 @@
 // Every switch in one place: the two site switches at the top, then the features that are still
 // being tested, each with two buttons rather than a state to decode.
 //
-// It is generic on purpose: a new feature is a row in public.feature_flags (or an entry in
-// FEATURE_DEFAULTS), and it appears here without touching this file.
+// It is generic on purpose: a feature declares itself in src/features/defs/ and appears here
+// without this file being touched, with its row in public.feature_flags on top when there is one.
 import { useState } from "react";
 import { FlaskConical, TriangleAlert } from "lucide-react";
 
@@ -17,7 +17,7 @@ import { cx } from "../../lib/utils";
 // The site switches are rendered by the admin page itself (maintenance and pilot), because their
 // logic and their confirmations live there. This component only places them.
 export default function FeaturesManager({ siteSwitches = null }) {
-  const { rows, error, loading, reload } = useFeatures();
+  const { rows, undeclared, error, loading, reload } = useFeatures();
   const [busy, setBusy] = useState("");
   const { toast, show, dismiss } = useToast();
 
@@ -71,13 +71,22 @@ export default function FeaturesManager({ siteSwitches = null }) {
           <p>
             The switches could not be read ({error}). Run{" "}
             <code>supabase/migrations/2026-12-17_13_feature-flags.sql</code> in the Supabase SQL
-            Editor, then reload this page. Until then every feature is on the state written in{" "}
-            <code>src/lib/featureStates.js</code>.
+            Editor, then reload this page. Until then every feature stays on the state its
+            declaration gives it: on for you only.
           </p>
         </div>
       )}
 
       {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
+
+      {!loading && undeclared.length > 0 && (
+        <p className="px-1 text-[13px] leading-snug text-muted-foreground">
+          {undeclared.length === 1 ? "One switch in the database belongs" : `${undeclared.length} switches in the database belong`}{" "}
+          to a feature this build does not have ({undeclared.map((row) => row.key).join(", ")}).{" "}
+          {undeclared.length === 1 ? "It is" : "They are"} ignored: a feature gets a switch here by
+          declaring itself in <code>src/features/defs/</code>.
+        </p>
+      )}
 
       {!loading &&
         rows.map((feature) => (
