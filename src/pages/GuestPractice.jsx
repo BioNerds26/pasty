@@ -6,6 +6,7 @@ import QuestionCard from "../components/QuestionCard";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import { useAuth } from "../lib/auth";
 import { GUEST_FIRST_SET, GUEST_SET_SIZE, readGuest, writeGuest } from "../lib/guest";
+import { statusFromMarks, summariseGuestSet } from "../lib/guestResult";
 import { BOARD_CONFIG, BOARDS, normalizeOptions } from "../lib/practice";
 import { withOneRetry } from "../lib/retry";
 import { MAX_FETCH, shuffled } from "../lib/questionSet";
@@ -199,7 +200,7 @@ function GuestSession({ board }) {
         const firstOpen = next.questionIds.findIndex((id) => !answered.has(id));
         setPool(playable);
         setSession(next);
-        setDrafts(Object.fromEntries(next.answers.map((a) => [a.questionId, { selected: a.selected }])));
+        setDrafts(Object.fromEntries(next.answers.map((a) => [a.questionId, { selected: a.selected ?? null }])));
         setIndex(firstOpen === -1 ? 0 : firstOpen);
         setShowResults(firstOpen === -1);
         setStatus("ready");
@@ -229,10 +230,16 @@ function GuestSession({ board }) {
   );
   const answerOf = useMemo(() => new Map((session?.answers ?? []).map((a) => [a.questionId, a])), [session]);
 
-  const record = useCallback((questionId, selected) => {
+  // What the visitor was awarded, not just whether the card looked happy: the result screen is marked in
+  // marks, so every answer carries its own. An answer with no mark against it is not recorded at all.
+  const record = useCallback((questionId, result, selected, scored) => {
     setSession((prev) => {
       if (!prev || prev.answers.some((a) => a.questionId === questionId)) return prev;
-      return { ...prev, answers: [...prev.answers, { questionId, selected: selected || "done", at: Date.now() }] };
+      const max = Number(scored?.max) > 0 ? Number(scored.max) : Math.max(1, Number(scored?.marks) || 0);
+      const marks = Math.max(0, Math.min(Number(scored?.marks) || 0, max));
+      const answer = { questionId, status: statusFromMarks(marks, max), marks, max, at: Date.now() };
+      if (typeof selected === "string" && selected.length > 0 && selected.length <= 8) answer.selected = selected;
+      return { ...prev, answers: [...prev.answers, answer] };
     });
   }, []);
 
@@ -319,18 +326,10 @@ function GuestSession({ board }) {
   const total = questions.length;
 
   if (showResults) {
-    const marks = questions.map((q) => {
-      const a = answerOf.get(q.id);
-      if (!a) return "skipped";
-      if (q.format !== "mcq" && q.format !== "mcq_table") {
-        return a.selected === "correct" ? "correct" : a.selected === "wrong" ? "wrong" : "correct";
-      }
-      return a.selected === q.correct_option ? "correct" : "wrong";
-    });
-    const correct = marks.filter((m) => m === "correct").length;
-    const wrong = marks.filter((m) => m === "wrong").length;
-    const answered = correct + wrong;
-    const accuracy = answered ? Math.round((correct / answered) * 100) : 0;
+    // Counted in questions: how many of the five were fully right. A partly right question is its own state -
+    // it is not a win and not a zero - so the dots carry three of them while the headline stays honest.
+    const result = summariseGuestSet(questions, session?.answers ?? []);
+    const { correct, percent, counts } = result;
     const canGetNew = pool.length > total;
 
     return (
@@ -344,25 +343,41 @@ function GuestSession({ board }) {
             {correct}
             <span className="text-muted-foreground"> / {total}</span>
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">{accuracy}% accuracy</p>
+          <p className="mt-1 text-sm text-muted-foreground">{percent}% correct</p>
 
           <div
             role="img"
-            aria-label={`${correct} correct and ${wrong} incorrect out of ${total} questions`}
+            aria-label={`${correct} of ${total} questions fully right. ${counts.partial} partly right, ${counts.wrong} incorrect and ${counts.skipped} not answered.`}
             className="mt-5 flex flex-wrap justify-center gap-1.5"
           >
-            {marks.map((m, i) => (
+            {result.rows.map((row, i) => (
               <span
-                key={questions[i].id}
+                key={row.id ?? i}
                 aria-hidden="true"
-                title={`Question ${i + 1}: ${m === "correct" ? "correct" : m === "wrong" ? "incorrect" : "not answered"}`}
+                title={
+                  row.state === "skipped"
+                    ? `Question ${i + 1}: not answered`
+                    : `Question ${i + 1}: ${
+                        row.state === "correct" ? "correct" : row.state === "partial" ? "partly right" : "incorrect"
+                      }${row.marks === null ? "" : ` (${row.marks} / ${row.max} marks)`}`
+                }
                 className={cx(
                   "size-3.5 rounded-full",
-                  m === "correct" ? "bg-emerald-500" : m === "wrong" ? "bg-red-500" : "bg-muted ring-1 ring-border"
+                  row.state === "correct"
+                    ? "bg-emerald-500"
+                    : row.state === "partial"
+                      ? "bg-amber-400"
+                      : row.state === "wrong"
+                        ? "bg-red-500"
+                        : "bg-muted ring-1 ring-border"
                 )}
               />
             ))}
           </div>
+
+          {counts.partial > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">Amber is partly right: some of the marks, not all.</p>
+          )}
 
           <div className="mt-8 rounded-xl bg-muted/50 p-4">
             <p dir="rtl" lang="ar" className="text-base font-medium leading-relaxed">
@@ -375,7 +390,7 @@ function GuestSession({ board }) {
 
           <div className="mt-4 flex flex-col gap-2">
             <Link to={signupLink(board)} className={primaryButton}>
-              Create a free account
+              Start your journey
             </Link>
             <button type="button" onClick={startNewSet} className={quietButton}>
               {canGetNew ? `Try ${GUEST_SET_SIZE} new questions` : "Practice again"}
@@ -430,7 +445,7 @@ function GuestSession({ board }) {
           onDraft={(patch) => patchDraft(question.id, patch)}
           bookmarked={false}
           onToggleBookmark={noop}
-          onAnswered={(id, result, selected) => record(id, selected || result)}
+          onAnswered={(id, result, selected, scored) => record(id, result, selected, scored)}
           isLast={isLast}
           onWide={setWide}
           onNext={noop}

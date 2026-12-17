@@ -1,0 +1,111 @@
+// The result of a guest practice set, kept apart from storage and the database so it can be tested on its own.
+//
+// The headline counts QUESTIONS: how many of the five were fully right. A question that earned some of its
+// marks is its own state - amber - and is neither a win nor a zero. Marks are stored with every answer, so
+// the three states are possible and so a later change to a mark headline would be a display decision rather
+// than a data migration, but the headline does not use them: a student who did badly should not be shown a
+// number that adds up what they lost.
+
+export const GUEST_STATUSES = ["correct", "partial", "wrong"];
+
+export const isGuestStatus = (value) => GUEST_STATUSES.includes(value);
+
+// One number per question, so the dot and the mark it reports can never disagree about the same answer.
+export function statusFromMarks(marks, max) {
+  if (!(Number(max) > 0)) return "wrong";
+  if (Number(marks) >= Number(max)) return "correct";
+  return Number(marks) > 0 ? "partial" : "wrong";
+}
+
+// A stored answer, checked. Two shapes are read, so a set saved before marks were recorded still works:
+//   { questionId, status, marks, max, selected?, at }  status: correct | partial | wrong
+//   { questionId, selected, at }                      the older shape: for a self-marked question "selected"
+//                                                     is the status word, for multiple choice it is the option
+//                                                     key and the outcome comes from the row itself.
+// The old "done" placeholder said nothing about how the question went. Such a record is kept but never reads
+// as a win (see summariseGuestSet). Nothing writes "done" any more.
+export function cleanGuestAnswer(a, now, maxAge) {
+  if (!a || typeof a.questionId !== "string" || a.questionId.length === 0 || a.questionId.length > 64) return null;
+  const at = Number(a.at);
+  if (!Number.isFinite(at) || now - at > maxAge) return null; // too old (or not a real time)
+
+  const out = { questionId: a.questionId, at: Math.min(at, now) };
+  if (isGuestStatus(a.status)) out.status = a.status;
+  else if (isGuestStatus(a.selected)) out.status = a.selected; // the older shape, self-marked question
+
+  // An option key is one or two characters ("A", "B2"). Anything longer is a word, not a key.
+  const key = typeof a.selected === "string" && a.selected.length > 0 && a.selected.length <= 2 ? a.selected : null;
+  if (key && !isGuestStatus(key)) out.selected = key; // the option key: multiple choice only
+  if (!out.status && !out.selected) return null; // nothing here says how the question went
+
+  const max = Number(a.max);
+  const marks = Number(a.marks);
+  if (Number.isFinite(max) && max > 0 && Number.isFinite(marks) && marks >= 0) {
+    out.marks = Math.min(marks, max);
+    out.max = max;
+  }
+  return out;
+}
+
+export function cleanGuestAnswers(list, now, maxAge, limit = 400) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const a of list) {
+    const clean = cleanGuestAnswer(a, now, maxAge);
+    if (!clean) continue;
+    const key = `${clean.questionId}|${clean.at}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  return out.slice(-limit);
+}
+
+const marksFor = (question) => {
+  const max = Number(question?.max_marks);
+  return max > 0 ? max : 1;
+};
+
+// What the visitor scored on one set.
+//   total    questions in the set (the headline denominator: 5)
+//   correct  questions answered fully right
+//   percent  correct / total, rounded
+//   rows     one entry per question: { id, state, marks, max }, state = correct | partial | wrong | skipped
+//            marks is the mark the answer recorded, or null when the record does not carry one
+//   counts   how many questions fell into each state
+// Multiple choice is re-checked against the live row rather than trusted, because the row can be corrected
+// after the visitor answered. Everything else is self-marked, so the state the student was shown stands.
+export function summariseGuestSet(questions, answers) {
+  const byId = new Map((answers ?? []).map((a) => [a.questionId, a]));
+  const rows = [];
+  const counts = { correct: 0, partial: 0, wrong: 0, skipped: 0 };
+
+  for (const q of questions ?? []) {
+    const max = marksFor(q);
+    const a = byId.get(q?.id);
+
+    if (!a) {
+      counts.skipped += 1;
+      rows.push({ id: q?.id, state: "skipped", marks: null, max });
+      continue;
+    }
+
+    const multipleChoice = q?.format === "mcq" || q?.format === "mcq_table";
+    let state;
+    if (multipleChoice) {
+      state = String(a.selected) === String(q.correct_option) ? "correct" : "wrong";
+    } else {
+      state = isGuestStatus(a.status) ? a.status : "wrong"; // no readable outcome is never a win
+    }
+
+    const marks = Number.isFinite(Number(a.marks)) ? Math.min(Number(a.marks), max) : null;
+    counts[state] += 1;
+    rows.push({ id: q?.id, state, marks, max });
+  }
+
+  const total = rows.length;
+  const correct = counts.correct;
+  const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
+  return { total, correct, percent, rows, counts };
+}

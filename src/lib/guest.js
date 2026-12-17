@@ -1,3 +1,4 @@
+import { cleanGuestAnswers } from "./guestResult.js";
 import { BOARD_CONFIG } from "./practice";
 import { supabase } from "./supabase";
 
@@ -9,11 +10,25 @@ import { supabase } from "./supabase";
 //     board:        "cambridge_0610" | "edexcel_4bi1",
 //     startedAt:    1731900000000,                       // when the current set of questions started (ms)
 //     questionIds:  ["uuid", ...],                       // the current set, in order
-//     answers:      [{ questionId, selected, at }],      // answers given in the current set (at = ms)
-//     earlier:      [{ questionId, selected, at }]       // answers from sets finished before "Try 20 new questions"
+//     answers:      [answer, ...],                       // answers given in the current set (see below)
+//     earlier:      [answer, ...]                        // answers from sets finished before "Try 5 new questions"
 //   }
-// "earlier" is the only addition to the agreed shape: without it, tapping "Try 20 new questions" would throw away the
-// first 20 answers before the visitor registers.
+//
+// An answer now carries what the question is worth, not just whether the card looked happy:
+//   {
+//     questionId: "uuid",
+//     status:     "correct" | "partial" | "wrong",       // partial is its own state, never folded into a neighbour
+//     marks:      1,                                     // marks the student was awarded
+//     max:        3,                                     // marks the question is worth
+//     selected:   "B" | undefined,                       // the option key, multiple choice only (used by migration)
+//     at:         1731900000000                          // when they answered (ms)
+//   }
+// The key does NOT change for that. A record saved before marks were stored still says how each question went
+// (the status word for a self-marked question, the option key for multiple choice), and the mark is only extra
+// detail on the dot, so old sets keep working instead of being thrown away. Reading both shapes is
+// cleanGuestAnswer() in guestResult.js.
+// "earlier" is the only addition to the original shape: without it, tapping "Try 5 new questions" would throw away the
+// first five answers before the visitor registers.
 
 export const GUEST_KEY = "pasty_guest_v1";
 export const GUEST_SET_SIZE = 5;
@@ -42,21 +57,7 @@ export const GUEST_FIRST_SET = {
 const isBoard = (value) => typeof value === "string" && Object.prototype.hasOwnProperty.call(BOARD_CONFIG, value);
 const isId = (value) => typeof value === "string" && value.length > 0 && value.length <= 64;
 
-function cleanAnswers(list, now) {
-  if (!Array.isArray(list)) return [];
-  const seen = new Set();
-  const out = [];
-  for (const a of list) {
-    if (!a || !isId(a.questionId) || typeof a.selected !== "string" || a.selected.length === 0 || a.selected.length > 8) continue;
-    const at = Number(a.at);
-    if (!Number.isFinite(at) || now - at > GUEST_MAX_AGE_MS) continue; // too old (or not a real time)
-    const key = `${a.questionId}|${at}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ questionId: a.questionId, selected: a.selected, at: Math.min(at, now) });
-  }
-  return out.slice(-MAX_ENTRIES);
-}
+const cleanAnswers = (list, now) => cleanGuestAnswers(list, now, GUEST_MAX_AGE_MS, MAX_ENTRIES);
 
 // The saved guest progress, checked and cleaned. null when there is none, it is damaged, or it is too old.
 export function readGuest() {
