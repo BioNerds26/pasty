@@ -466,10 +466,24 @@ The other half is what an overwrite destroys. Six of tonight's writes went to a 
 
 ## The condition lives in the state that feeds the render, one level out from the component that draws it
 
-Two corrections in one afternoon, both of them mine, both from reading the wrong place.
+Two corrections in one afternoon, both mine, and neither of them was #310.
 
-The first: a hook was described as sitting below the dashboard's early returns. The gate was one line above the component that was read, and the description reached the owner, who ruled on it, before anyone looked at the call site.
+The dashboard crash was described correctly and confirmed by measurement: React error 310,
+`useMascotState` at line 62 of Dashboard.jsx with the loading and error returns at 45 to 57, and the
+fix moved the hook to 45. That one needs no lesson beyond the one it already carries: the stack trace
+decided it, and the stack trace was available the whole time.
 
-The second: a video panel was described as rendering on every question at desktop width. It does not. The panel hangs off `wide`; `wide` is the desktop flag **and** the toggle state; the toggle starts false and the only thing that turns it on is a button that exists only when the row has a video. Reading the render site showed a component that looked unconditional. The condition was in the state feeding it, one level further out.
+The two that were wrong were both about video controls, and both were claims made from reading one
+component.
 
-Rule: before saying what a component does, read the call site and the state that feeds it, and prefer a measurement on a running build over a reading of the source. A report is acted on by someone who will not re-check it, and a wrong claim is more expensive than a slow one. When the measurement and the description disagree, the measurement wins and the correction goes out before anything is built on it.
+- "The Watch Video Explanation button renders on questions with no video." It does not. The call site
+  gated it on `question.video_url`, one line above the component that was read.
+- "The desktop video panel renders on every question at wide widths." It does not. The panel hangs off
+  `wide`; `wide` is the desktop flag **and** the toggle state; the toggle starts false, and the only
+  thing that turns it on is the button above, which exists only when the row has a video. The
+  condition was in the state feeding the render, one level further out than the render itself.
+
+Rule: before saying what a component does, read the call site and the state that feeds it, and prefer
+a measurement on a running build to a reading of the source. Both wrong claims were acted on by
+someone who would not re-check them, and the second was ruled on by the owner before the measurement
+came back.
