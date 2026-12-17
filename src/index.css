@@ -156,7 +156,6 @@
   height: var(--mascot-cell);
   margin-left: 2px;
   flex: none;
-  pointer-events: none;
   user-select: none;
 }
 
@@ -230,7 +229,7 @@
 .mascot--entry .mascot__rig {
   animation: mascot-walk-in 2500ms linear both;
 }
-.mascot--entry .mascot__sprite {
+.mascot--entering .mascot__sprite {
   animation: mascot-entry 8390ms steps(1, end) both;
 }
 .mascot--entry .mascot__shadow {
@@ -312,17 +311,229 @@
    no hop, no travelling. */
 @media (prefers-reduced-motion: reduce) {
   .mascot--entry .mascot__rig,
-  .mascot--entry .mascot__sprite,
+  .mascot--entering .mascot__sprite,
   .mascot--entry .mascot__shadow {
     animation: none !important;
   }
   .mascot--entry .mascot__rig {
     transform: none;
   }
-  .mascot--entry .mascot__sprite {
+  .mascot--entering .mascot__sprite {
     background-position-x: calc(var(--mascot-cell) * -6);
   }
   .mascot__bubble {
+    animation: none !important;
+  }
+}
+
+/* ---------- Dodo reacts ---------- */
+/* She is a button now: a tap is the student asking her something, so the box that takes the tap is
+   exactly the 46px sprite and nothing around it. Nothing else in the header is under it. */
+.mascot {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.mascot:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+.mascot__sprite {
+  transform-origin: 50% 94%;
+}
+
+@keyframes mascot-frames-look {
+  0% { background-position-x: calc(var(--mascot-cell) * -4); }
+  10.588% { background-position-x: calc(var(--mascot-cell) * -8); }
+  27.059% { background-position-x: calc(var(--mascot-cell) * -9); }
+  48.235% { background-position-x: calc(var(--mascot-cell) * -10); }
+  69.412% { background-position-x: calc(var(--mascot-cell) * -7); }
+  85.882% { background-position-x: calc(var(--mascot-cell) * -6); }
+  100% { background-position-x: calc(var(--mascot-cell) * -6); }
+}
+@keyframes mascot-move-look {
+  0% { transform: rotate(0deg); }
+  20% { transform: rotate(-5deg); }
+  70% { transform: rotate(-5deg); }
+  100% { transform: rotate(0deg); }
+}
+.mascot--look .mascot__sprite {
+  animation: mascot-frames-look 850ms steps(1, end) both, mascot-move-look 850ms ease-in-out both;
+}
+@keyframes mascot-frames-hop {
+  0% { background-position-x: calc(var(--mascot-cell) * -11); }
+  16.071% { background-position-x: calc(var(--mascot-cell) * -13); }
+  58.929% { background-position-x: calc(var(--mascot-cell) * -14); }
+  83.929% { background-position-x: calc(var(--mascot-cell) * -6); }
+  100% { background-position-x: calc(var(--mascot-cell) * -6); }
+}
+@keyframes mascot-move-hop {
+  0% { transform: translateY(0); }
+  16% { transform: translateY(2px); }
+  58% { transform: translateY(-9px); }
+  84% { transform: translateY(0); }
+  100% { transform: translateY(0); }
+}
+.mascot--hop .mascot__sprite {
+  animation: mascot-frames-hop 560ms steps(1, end) both, mascot-move-hop 560ms ease-in-out both;
+}
+@keyframes mascot-frames-tilt {
+  0% { background-position-x: calc(var(--mascot-cell) * -7); }
+  23.333% { background-position-x: calc(var(--mascot-cell) * -5); }
+  73.333% { background-position-x: calc(var(--mascot-cell) * -6); }
+  100% { background-position-x: calc(var(--mascot-cell) * -6); }
+}
+@keyframes mascot-move-tilt {
+  0% { transform: rotate(0deg); }
+  20% { transform: rotate(-9deg); }
+  75% { transform: rotate(-9deg); }
+  100% { transform: rotate(0deg); }
+}
+.mascot--tilt .mascot__sprite {
+  animation: mascot-frames-tilt 600ms steps(1, end) both, mascot-move-tilt 600ms ease-in-out both;
+}
+@keyframes mascot-frames-dance {
+  0% { background-position-x: calc(var(--mascot-cell) * -9); }
+  13.043% { background-position-x: calc(var(--mascot-cell) * -10); }
+  26.087% { background-position-x: calc(var(--mascot-cell) * -9); }
+  39.130% { background-position-x: calc(var(--mascot-cell) * -10); }
+  52.174% { background-position-x: calc(var(--mascot-cell) * -11); }
+  60.000% { background-position-x: calc(var(--mascot-cell) * -13); }
+  79.130% { background-position-x: calc(var(--mascot-cell) * -14); }
+  89.565% { background-position-x: calc(var(--mascot-cell) * -6); }
+  100% { background-position-x: calc(var(--mascot-cell) * -6); }
+}
+@keyframes mascot-move-dance {
+  0% { transform: rotate(0deg) translateY(0); }
+  26% { transform: rotate(-6deg) translateY(-2px); }
+  52% { transform: rotate(6deg) translateY(-2px); }
+  60% { transform: rotate(0deg) translateY(-8px); }
+  80% { transform: rotate(0deg) translateY(0); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+.mascot--dance .mascot__sprite {
+  animation: mascot-frames-dance 1150ms steps(1, end) both, mascot-move-dance 1150ms ease-in-out both;
+}
+@keyframes mascot-frames-yawn {
+  0% { background-position-x: calc(var(--mascot-cell) * -12); }
+  37.500% { background-position-x: calc(var(--mascot-cell) * -7); }
+  81.250% { background-position-x: calc(var(--mascot-cell) * -6); }
+  100% { background-position-x: calc(var(--mascot-cell) * -6); }
+}
+@keyframes mascot-move-yawn {
+  0% { transform: scaleY(1); }
+  37% { transform: scaleY(1.07); }
+  81% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+.mascot--yawn .mascot__sprite {
+  animation: mascot-frames-yawn 1600ms steps(1, end) both, mascot-move-yawn 1600ms ease-in-out both;
+}
+
+/* The idle blink is one frame, not an animation: the eyes close for 150ms and open again. */
+.mascot--blink .mascot__sprite {
+  background-position-x: calc(var(--mascot-cell) * -7);
+}
+
+/* ---------- the one line she says ---------- */
+/* Outside the header on purpose: the header clips its own height, and a card anchored inside it
+   would have to fit in 64px. Fixed to the viewport, under the header, never wider than the screen. */
+.mascot__card {
+  position: fixed;
+  z-index: 60;
+  top: 74px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(340px, calc(100vw - 24px));
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  box-shadow: 0 12px 32px rgba(10, 22, 51, 0.16);
+  font-size: 13px;
+  line-height: 1.35;
+  animation: mascot-card-in 160ms ease-out both;
+}
+.dark .mascot__card {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.mascot__card-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 500;
+}
+.mascot__card-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.mascot__card-cta:hover {
+  opacity: 0.9;
+}
+.mascot__card-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font-size: 18px;
+  line-height: 1;
+}
+.mascot__card-close:hover {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+}
+/* On a question screen the only line she has is the offer of a break, and it sits at the bottom,
+   clear of the question, the timer and the answer box. */
+.mascot__card--low {
+  top: auto;
+  bottom: 84px;
+}
+@keyframes mascot-card-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+
+/* A device that asks for less motion gets the owl standing still. The line she says is text, not
+   motion, so it still appears. */
+@media (prefers-reduced-motion: reduce) {
+  .mascot--look .mascot__sprite,
+  .mascot--hop .mascot__sprite,
+  .mascot--tilt .mascot__sprite,
+  .mascot--dance .mascot__sprite,
+  .mascot--yawn .mascot__sprite {
+    animation: none !important;
+    transform: none !important;
+    background-position-x: calc(var(--mascot-cell) * -6);
+  }
+  .mascot--blink .mascot__sprite {
+    background-position-x: calc(var(--mascot-cell) * -6);
+  }
+  .mascot__card {
     animation: none !important;
   }
 }
