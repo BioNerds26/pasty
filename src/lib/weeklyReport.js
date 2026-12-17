@@ -175,55 +175,91 @@ export const reportFileName = (name) => {
 
 /* ------------------------------ the WhatsApp text ------------------------------ */
 
-const firstName = (name) => String(name || "your child").trim().split(/\s+/)[0];
+const firstName = (name) => String(name || "").trim().split(/\s+/)[0];
 
-// Leads with positive effort (streak, questions solved), then the score, then the weekly parenting tip.
-export function buildWhatsAppText(student, report, range) {
-  const name = student.full_name || "your child";
-  const who = firstName(name);
-  const tipLine = "💡 The PDF also has this week's tip for parents: how to support " + who + " (in Arabic).";
-  if (report.solved === 0) {
-    return [
-      "Hello, this is Pasty 👋",
-      "",
-      `A friendly note about ${name} (${range}):`,
-      `${who} has not practised on Pasty this week. A quick 15-minute review session on one chapter is a great way to restart and keep the momentum going.`,
-      "",
-      tipLine,
-      "The weekly report is attached. Thank you!",
-    ].join("\n");
+// Advice, not a figure from the admin screen: a restart suggestion for a week with no answers.
+// admin_weekly_stats() does not return it, so do not treat it as data anywhere else.
+const RESTART_QUESTIONS = 10;
+
+// The parent message. Four shapes, and each one is picked from what buildWeeklyReport() has already
+// worked out, so nothing is recomputed here:
+//   solved === 0                               nothing happened this week
+//   a chapter to work on                       the normal week
+//   no chapter, not enough answers behind one  activity, spread too thin to name a chapter
+//   no chapter, every judged chapter at 80%+   nothing to point at this week
+// Facts only: the counts the screen shows and which chapter to look at next. No word about effort,
+// ability or potential, because the numbers cannot support one and a parent reads it as a verdict.
+// No pronouns either: the profile has no gender, so the sentences carry the student's first name.
+const TEXT = {
+  en: {
+    child: "your child",
+    hello: (who) => `Hello, this is Pasty's weekly note about ${who}.`,
+    week: (range) => `This week (${range})`,
+    days: (n) => `practised on ${n} of the 7 days`,
+    questions: (n) => `answered ${n} ${n === 1 ? "question" : "questions"}`,
+    marks: (pct) => `earned ${pct}% of the marks on them`,
+    best: (chapter) => `Best chapter this week: ${chapter}.`,
+    nextStep: (chapter) => `Next step: review ${chapter} and answer a few questions on it on the site.`,
+    spread:
+      "The questions were spread across several chapters, so there is no single chapter to point at yet. One chapter next week will make it clear.",
+    clear: (who) =>
+      `No chapter with enough answers is below 80% this week, so there is nothing to fix. Next step: a chapter ${who} has not practised yet.`,
+    nothing: "No questions were answered on the site this week.",
+    restart: `The simplest way back: one chapter, ${RESTART_QUESTIONS} questions, and the habit returns.`,
+    pdf: "The detailed report is in the PDF with this message.",
+    stop: 'To stop these messages, reply "stop".',
+  },
+  ar: {
+    child: "ابنك",
+    hello: (who) => `السلام عليكم، ده تقرير الأسبوع من Pasty عن ${who}.`,
+    week: (range) => `الأسبوع ده (${range})`,
+    days: (n) => `ذاكر ${n} من ٧ أيام`,
+    questions: (n) =>
+      n === 1 ? "وحل سؤال واحد" : n === 2 ? "وحل سؤالين" : n <= 10 ? `وحل ${n} أسئلة` : `وحل ${n} سؤال`,
+    marks: (pct) => `وجاب ${pct}٪ من درجاتهم`,
+    best: (chapter) => `أحسن فصل الأسبوع: ${chapter}.`,
+    nextStep: (chapter) => `الخطوة الجاية: يراجع ${chapter} ويحل عليه أسئلة من الموقع.`,
+    spread:
+      "الأسئلة اتوزعت على فصول كتير، فمفيش فصل واحد أقدر أقوله محتاج شغل. لو ركّز على فصل واحد الأسبوع الجاي، الصورة هتوضح.",
+    clear: () =>
+      "مفيش فصل عنده إجابات كافية ونسبته أقل من ٨٠٪ الأسبوع ده، فمفيش حاجة محددة تتصلح. الخطوة الجاية: فصل جديد.",
+    nothing: "الأسبوع ده مفيش أسئلة اتحلت على الموقع.",
+    restart: `أول خطوة بسيطة: فصل واحد، ${RESTART_QUESTIONS} أسئلة، ويرجع تاني.`,
+    pdf: "التقرير التفصيلي في الـ PDF اللي مع الرسالة.",
+    stop: 'لو عايز توقف الرسايل دي، رد بكلمة "إلغاء".',
+  },
+};
+
+// "a, b and c" in English, "أ، ب، ج" in Arabic.
+const joinList = (list, lang) => {
+  if (list.length <= 1) return list[0] ?? "";
+  if (lang === "ar") return list.join("، ");
+  return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+};
+
+// The text that opens in WhatsApp. lang defaults to English, which is what the admin screen sends
+// today; pass "ar" for the Arabic wording, which is the same message.
+export function buildWhatsAppText(student, report, range, lang = "en") {
+  const T = TEXT[lang] ?? TEXT.en;
+  const who = firstName(student?.full_name) || T.child;
+  const solved = Number(report?.solved) || 0;
+  const lines = [T.hello(who), ""];
+
+  if (solved === 0) {
+    lines.push(T.nothing, T.restart);
+  } else {
+    const facts = [T.days(Number(report.activeDays) || 0), T.questions(solved)];
+    if (report.accuracy != null) facts.push(T.marks(report.accuracy));
+    lines.push(`${T.week(range)}: ${joinList(facts, lang)}.`);
+    if (report.weakest) {
+      if (report.strongest) lines.push(T.best(chapterName(report.strongest.topic)));
+      lines.push(T.nextStep(chapterName(report.weakest.topic)));
+    } else {
+      lines.push(report.enoughEvidence === false ? T.spread : T.clear(who));
+    }
   }
-  const streak = report.streak ?? null;
-  const lines = [
-    "Hello, this is Pasty 👋",
-    "",
-    `Here is ${name}'s weekly Biology progress (${range}). ${who} is putting in real effort 💪`,
-    streak != null && streak > 0
-      ? `🔥 Day streak: ${streak}`
-      : `🔥 Practised on ${report.activeDays} of the last 7 days`,
-    `✅ Questions solved: ${report.solved} this week${report.total != null && report.total > report.solved ? ` (${report.total} in total)` : ""}`,
-  ];
-  // Every figure below says which period it comes from. The chapter to work on is picked using the
-  // student's history, so its score is given as this week's and its history as a count of answers:
-  // a parent must never read a two-month figure as this week's score.
-  if (report.accuracy != null) lines.push(`🎯 Overall score this week: ${report.accuracy}%`);
-  if (report.strongest) lines.push(`🌱 Strongest chapter this week: ${chapterName(report.strongest.topic)}`);
-  if (!report.weakest) {
-    // Say it rather than drop the line: a parent who had one last week should not just see it vanish.
-    lines.push(
-      report.enoughEvidence === false
-        ? "📌 Chapter to work on: not enough answers on any one chapter yet to say. A few more questions on the same chapter will make it clear."
-        : "📌 Chapter to work on: nothing urgent this week."
-    );
-  }
-  if (report.weakest) {
-    const w = report.weakest;
-    const history = w.allTime != null ? ` He has answered ${w.allTime} questions on this chapter in total.` : "";
-    lines.push(
-      `📌 Chapter to work on this week: ${chapterName(w.topic)}. This week: ${w.accuracy}% from ${w.solved} ${w.solved === 1 ? "question" : "questions"}.${history} Step-by-step video explanations are on Pasty.`
-    );
-  }
-  lines.push("", tipLine, "The full report is attached as a PDF. Thank you!");
+
+  lines.push("", T.pdf, T.stop);
   return lines.join("\n");
 }
 
