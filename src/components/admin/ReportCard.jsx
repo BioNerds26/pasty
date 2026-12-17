@@ -56,7 +56,7 @@ function Kpi({ tone, icon, value, title, sub }) {
   );
 }
 
-function ChapterBox({ title, tone, chapter, empty, note }) {
+function ChapterBox({ title, tone, chapter, empty, note, detail }) {
   const color = tone === "strong" ? C.greenText : C.amberText;
   const bg = tone === "strong" ? C.greenBg : C.amberBg;
   const line = tone === "strong" ? C.greenLine : C.amberLine;
@@ -64,10 +64,14 @@ function ChapterBox({ title, tone, chapter, empty, note }) {
     <div style={{ border: `1px solid ${line}`, background: bg, borderRadius: 12, padding: "14px 16px", flex: 1, minWidth: 0 }}>
       <div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>{title}</div>
       {chapter ? (
-        <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-          <span style={{ fontSize: 13.5, color: C.ink, lineHeight: 1.35 }}>{chapterName(chapter.topic)}</span>
-          <span style={{ fontSize: 15, fontWeight: 700, color, flexShrink: 0 }}>{chapter.accuracy}%</span>
-        </div>
+        <>
+          <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+            <span style={{ fontSize: 13.5, color: C.ink, lineHeight: 1.35 }}>{chapterName(chapter.topic)}</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color, flexShrink: 0 }}>{chapter.accuracy}%</span>
+          </div>
+          {/* the percentage is this week's, so it says so; the history is a count, not a score */}
+          <div style={{ marginTop: 4, fontSize: 11.5, color: C.muted, lineHeight: 1.35 }}>{detail}</div>
+        </>
       ) : (
         <div style={{ marginTop: 8, fontSize: 12.5, color: C.slate, lineHeight: 1.45 }}>{empty}</div>
       )}
@@ -192,12 +196,25 @@ export default function ReportCard({ student, report, period, logo }) {
           </div>
         ) : (
           <div style={{ display: "flex", gap: 12, alignItems: "stretch" }}>
-            <ChapterBox title="Strongest chapters" tone="strong" chapter={report.strongest} empty="Not enough answers yet." />
             <ChapterBox
-              title="Chapters needing work"
+              title="Strongest chapter this week"
+              tone="strong"
+              chapter={report.strongest}
+              empty="Not enough answers yet."
+              detail={report.strongest ? `this week · ${report.strongest.solved} ${report.strongest.solved === 1 ? "question" : "questions"}` : null}
+            />
+            <ChapterBox
+              title="Chapter needing work this week"
               tone="work"
               chapter={report.weakest}
               empty={report.enoughEvidence === false ? "Not enough answers this week to say." : "Nothing urgent. Results are strong."}
+              detail={
+                report.weakest
+                  ? `this week · ${report.weakest.accuracy}% from ${report.weakest.solved} ${report.weakest.solved === 1 ? "question" : "questions"}${
+                      report.weakest.allTime != null ? ` · ${report.weakest.allTime} answers on this chapter in total` : ""
+                    }`
+                  : null
+              }
               note="Step-by-step video explanations are available on Pasty for every missed question."
             />
           </div>

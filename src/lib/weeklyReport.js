@@ -203,9 +203,18 @@ export function buildWhatsAppText(student, report, range) {
       : `🔥 Practised on ${report.activeDays} of the last 7 days`,
     `✅ Questions solved: ${report.solved} this week${report.total != null && report.total > report.solved ? ` (${report.total} in total)` : ""}`,
   ];
-  if (report.accuracy != null) lines.push(`🎯 Overall score: ${report.accuracy}%`);
-  if (report.strongest) lines.push(`🌱 Strongest chapter: ${chapterName(report.strongest.topic)}`);
-  if (report.weakest) lines.push(`📌 Chapter to work on: ${chapterName(report.weakest.topic)} (step-by-step video explanations are on Pasty)`);
+  // Every figure below says which period it comes from. The chapter to work on is picked using the
+  // student's history, so its score is given as this week's and its history as a count of answers:
+  // a parent must never read a two-month figure as this week's score.
+  if (report.accuracy != null) lines.push(`🎯 Overall score this week: ${report.accuracy}%`);
+  if (report.strongest) lines.push(`🌱 Strongest chapter this week: ${chapterName(report.strongest.topic)}`);
+  if (report.weakest) {
+    const w = report.weakest;
+    const history = w.allTime != null ? ` He has answered ${w.allTime} questions on this chapter in total.` : "";
+    lines.push(
+      `📌 Chapter to work on this week: ${chapterName(w.topic)}. This week: ${w.accuracy}% from ${w.solved} ${w.solved === 1 ? "question" : "questions"}.${history} Step-by-step video explanations are on Pasty.`
+    );
+  }
   lines.push("", tipLine, "The full report is attached as a PDF. Thank you!");
   return lines.join("\n");
 }
