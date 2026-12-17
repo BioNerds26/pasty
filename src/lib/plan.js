@@ -1,3 +1,5 @@
+import { VIDEO_PLAN_ITEM } from "./copyClaims.js";
+
 // ============================================================
 // EDIT THESE THINGS before you launch (this is the only file you need to change).
 // Open this file on GitHub, click the pencil icon, change the values, then Commit.
@@ -42,7 +44,7 @@ export const PLANS = [
 export const PLAN_FEATURES = [
   "Classified questions: every chapter of your syllabus",
   "All past papers, by year and session",
-  "Video explanations on every question",
+  VIDEO_PLAN_ITEM,
   "Revision planner built around your weak spots",
 ];
 

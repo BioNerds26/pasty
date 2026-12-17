@@ -31,6 +31,7 @@ import {
 import { gradeNumericAnswer, hasAnyNumericEntry } from "../lib/numericAnswer";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
+import { SESSION_REVIEW_VIDEO_NOTE } from "../lib/copyClaims";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import { usePilot } from "../lib/maintenance";
 import PilotCard from "../components/PilotCard";
@@ -1085,10 +1086,10 @@ export default function PracticeSession() {
             </div>
             <p className="mt-4 rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
               {waitingToMark > 0
-                ? `Go through each question to see the corrections and video explanations. ${waitingToMark} written ${
+                ? `${SESSION_REVIEW_VIDEO_NOTE} ${waitingToMark} written ${
                     waitingToMark === 1 ? "answer is" : "answers are"
                   } waiting for you to self-mark, and your score updates as you do.`
-                : "Go through each question to see the corrections and video explanations."}
+                : SESSION_REVIEW_VIDEO_NOTE}
             </p>
             {examError && <p className="mt-3 text-xs text-destructive">{examError}</p>}
           </div>

@@ -1,0 +1,54 @@
+// src/lib/copyClaims.js
+//
+// What Pasty can honestly say about video explanations, in one place.
+//
+// The old words promised a walkthrough on every question. They were on the landing page, in the
+// welcome card, in the upgrade list and in the parent report, and none of it was true: a video is
+// recorded on a small share of the bank (the audit lane counted 274 of 13,331 published rows, and
+// 100 of the 1,312 rows a free student can read).
+//
+// Two facts decide the wording here:
+//   - video: on selected questions, never "every". The copy says where one has been recorded.
+//   - mark scheme: on every written question. My own check of the 1,000 published rows a signed-out
+//     visitor can read found 297 written rows and 297 with a mark scheme, either as text or as
+//     mark_scheme_points. Multiple-choice and table formats are marked by the app, so they carry no
+//     scheme and the sentence is careful to say "written".
+//
+// tests/copyClaims.test.mjs holds that line: it fails if "every question", "every one" or "every
+// missed" comes back into a string that mentions video.
+
+export const VIDEO_SELECTED = "video explanation on selected questions";
+export const SCHEME_EVERY = "the official mark scheme on every written question";
+
+// Landing page
+export const HERO_TITLE = "Master IGCSE Biology with Past Papers and Mark Schemes";
+export const HERO_LINE = `Practise real exam questions by chapter or by paper, with ${SCHEME_EVERY} and a ${VIDEO_SELECTED}.`;
+export const VIDEO_FEATURE_TITLE = "Video Explanations";
+export const VIDEO_FEATURE_TEXT =
+  "Stuck on a question? Where a video explanation has been recorded, watch it step by step right beside the diagram.";
+export const VIDEO_PRO_ITEM = "Video explanations where recorded";
+// The line a student reads right before paying, on the dashboard and on the profile card
+export const UNLOCK_LINE =
+  "Upgrade to unlock every chapter, all past papers and video explanations on selected questions.";
+
+// Upgrade list and pricing
+export const VIDEO_PLAN_ITEM = "Video explanations on selected questions";
+
+// First-run welcome card
+export const WELCOME_VIDEO_TEXT = `Practise real exam questions chapter by chapter, with ${SCHEME_EVERY}.`;
+
+// Practice screen
+export const PRACTICE_STYLE_VIDEO_NOTE =
+  "Instant right or wrong feedback. The mark scheme unlocks as soon as you answer, and a video explanation appears where one has been recorded.";
+export const SESSION_REVIEW_VIDEO_NOTE =
+  "Go through the corrections, and watch the video explanation where one has been recorded.";
+
+// Reports, for students and for parents
+export const PARENT_VIDEO_NOTE =
+  "The official mark scheme is shown for the questions your child missed, and a step-by-step video explanation where one has been recorded.";
+export const REPORT_REVIEW_NOTE = "review each mistake against the mark scheme";
+export const WEEKLY_VIDEO_NOTE = "Step-by-step video explanations are there for selected questions.";
+
+// The revision planner, which told the student to watch a video for every wrong answer
+export const PLANNER_REVIEW_STEP =
+  "Review every wrong answer against its mark scheme, and watch the video explanation where one has been recorded.";
