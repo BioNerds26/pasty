@@ -222,7 +222,7 @@ export default function Admin() {
         </div>
       </div>
 
-      <div className="max-w-full overflow-x-auto">
+      <div className="max-w-full">
         <Segmented
           label="Admin sections"
           value={tab}
