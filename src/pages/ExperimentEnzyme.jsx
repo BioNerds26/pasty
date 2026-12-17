@@ -1,24 +1,40 @@
 // src/pages/ExperimentEnzyme.jsx
 //
-// The first live experiment: enzymes and temperature, Paper 6 style, one page, phone first.
+// The enzyme experiment, rebuilt as one guided path. The owner's verdict on the last version was that
+// nothing could go wrong, so nothing taught, and it felt silly to use.
 //
-// The shape the owner asked for: the experiment teaches, it does not quiz. One screen, the bench on
-// it, two sentences saying what changes, what is measured and why that is a fair test. Tapping a
-// temperature runs that trial, so one trial is one tap. The read-the-instrument question is asked
-// once, on the first trial, because that skill is worth teaching once and not seven times. At 60 °C
-// the tube stays blue and the bench shows the active site changing shape, so denaturation is
-// something he watches. The table and the graph fill themselves, the graph says what the peak means
-// in his own numbers, and one question closes it: the real paper's.
+// The rule the whole page rests on: in the lab the student recognises, in the exam question he
+// produces. So every answer inside the lab is a tap on something he can see, never typing and never
+// recall from nothing, and the one place difficulty belongs is the real Paper 6 question at the end.
+//
+// Four screens, one decision each:
+//   1. The promise: what he will be able to do, what it is worth in the paper, one Start button.
+//   2. Watch: twenty seconds, no taps. Dodo says one sentence at a time, tied to what is moving.
+//   3. Do it with your hands: what to take to the bench, what to change and what to keep the same,
+//      then run it. A wrong tap is explained and lets him try again; nothing here can be failed.
+//   4. The exam question: the paper's own wording, the only screen with a keyboard.
+// Plus one optional revision mode that puts the steps of the method in order.
 //
 // Every number on this page is simulated, and the page says so once.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  Beaker,
+  Check,
+  Droplets,
+  Flame,
+  ListOrdered,
+  Microscope,
+  RotateCcw,
+  TestTube,
+  Timer,
+} from "lucide-react";
 
 import QuestionCard from "../components/QuestionCard";
 import DenatureScene from "../components/experiment/DenatureScene";
 import PointsGraph from "../components/experiment/PointsGraph";
 import ResultsTable from "../components/experiment/ResultsTable";
-import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experiment/ShowMeHow";
 import { IodineTube, LabHeader, Stopwatch, Thermometer } from "../components/experiment/LabKit";
 import { useAuth } from "../lib/auth";
 import { ENZYME_LAB } from "../features/defs/enzymeLab";
@@ -30,8 +46,6 @@ import {
   EXPERIMENT,
   NO_CHANGE_SECONDS,
   TEMPERATURES,
-  WHAT_YOU_DO,
-  WHY_IT_IS_FAIR,
   enoughForQuestion,
   optimumLine,
   optimumOf,
@@ -44,48 +58,215 @@ import {
 
 const RUN_MS = 2600;
 const NO_CHANGE_MS = 3200;
+const WATCH_MS = 6200;
 
 const primaryButton =
-  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50";
+  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const quietButton =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-foreground transition hover:bg-muted";
 
 const noop = () => {};
 
+// What he can take to the bench. Four of these are the experiment; two are not, and each of those
+// says why instead of just refusing.
+const APPARATUS = [
+  { id: "bath", label: "Water bath", Icon: Beaker, need: true },
+  { id: "tube", label: "Test tube", Icon: TestTube, need: true },
+  { id: "iodine", label: "Iodine", Icon: Droplets, need: true },
+  { id: "stopwatch", label: "Stopwatch", Icon: Timer, need: true },
+  {
+    id: "bunsen",
+    label: "Bunsen burner",
+    Icon: Flame,
+    need: false,
+    why: "You do not need a Bunsen. The water bath holds the temperature steady, which a flame cannot.",
+  },
+  {
+    id: "microscope",
+    label: "Microscope",
+    Icon: Microscope,
+    need: false,
+    why: "Nothing here needs a microscope. You are timing a colour change with your eyes, not looking at cells.",
+  },
+];
+
+// The variables question from the paper, as two taps per row.
+const VARIABLES = [
+  { id: "temperature", label: "Temperature", change: true },
+  {
+    id: "ph",
+    label: "pH",
+    change: false,
+    keep: "Keep the pH the same. If two things changed at once, you could not tell which one made the difference.",
+  },
+  {
+    id: "starch",
+    label: "Starch volume",
+    change: false,
+    keep: "Keep the starch volume the same. If two things changed at once, you could not tell which one made the difference.",
+  },
+  {
+    id: "enzyme",
+    label: "Enzyme concentration",
+    change: false,
+    keep: "Keep the enzyme concentration the same. If two things changed at once, you could not tell which one made the difference.",
+  },
+  { id: "time", label: "Time", change: false },
+];
+
+const WATCH = [
+  {
+    temp: 20,
+    line: "The enzyme goes into the water bath, one temperature at a time.",
+    cleared: false,
+    denatured: false,
+  },
+  {
+    temp: 40,
+    line: "The iodine is what tells us the starch has gone: blue-black to colourless.",
+    cleared: true,
+    denatured: false,
+  },
+  {
+    temp: 60,
+    line: "Now look at 60. The active site changes shape, so the starch no longer fits it.",
+    cleared: false,
+    denatured: true,
+  },
+];
+
+// The optional revision mode: the method, shuffled, tapped back into order.
+const METHOD_STEPS = [
+  { id: "bath", text: "Set the water bath to the temperature" },
+  { id: "tube", text: "Put the starch and the enzyme into the tube" },
+  { id: "iodine", text: "Add the iodine and start the stopwatch" },
+  { id: "time", text: "Time how long the blue-black colour takes to go" },
+  { id: "record", text: "Record the time, then repeat at another temperature" },
+];
+const METHOD_ORDER = ["iodine", "record", "bath", "time", "tube"];
+
+const STEP_LABELS = ["The promise", "Watch", "Do it", "The question"];
+
+function stepIndex(step) {
+  if (step === "promise") return 0;
+  if (step === "watch") return 1;
+  if (step === "question") return 3;
+  return 2;
+}
+
+// Dodo, one sentence at a time, only when there is something to notice. She is the teacher here, so
+// she never speaks unless the student has just done something or something on screen has moved.
+function Dodo({ line }) {
+  if (!line) return null;
+  return (
+    <div className="flex items-end gap-2" role="status" aria-live="polite">
+      <span className="mascot shrink-0" style={{ "--mascot-cell": "40px" }} aria-hidden="true">
+        <span className="mascot__clip">
+          <span className="mascot__rig">
+            <span className="mascot__sprite" />
+          </span>
+        </span>
+      </span>
+      <p className="min-w-0 flex-1 rounded-2xl rounded-bl-sm border border-border/60 bg-card px-3 py-2 text-[13px] leading-relaxed text-foreground">
+        {line}
+      </p>
+    </div>
+  );
+}
+
+// Where he is, in four beats, so the path is visible from any screen.
+function Progress({ step, onRestart }) {
+  const at = stepIndex(step);
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <ol className="flex min-w-0 items-center gap-1.5" aria-label="Progress">
+        {STEP_LABELS.map((label, i) => (
+          <li key={label} className="flex items-center gap-1.5">
+            <span
+              className={cx(
+                "flex size-5 items-center justify-center rounded-full text-[10px] font-semibold",
+                i < at && "bg-emerald-500 text-white",
+                i === at && "bg-primary text-primary-foreground",
+                i > at && "border border-border bg-card text-muted-foreground"
+              )}
+              aria-current={i === at ? "step" : undefined}
+            >
+              {i < at ? <Check className="size-3" aria-hidden="true" /> : i + 1}
+            </span>
+            {i === at && <span className="truncate text-[11px] font-medium">{label}</span>}
+          </li>
+        ))}
+      </ol>
+      {at > 0 && (
+        <button
+          type="button"
+          onClick={onRestart}
+          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+        >
+          <RotateCcw className="size-3" aria-hidden="true" /> Start again
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ExperimentEnzyme() {
   const { user } = useAuth();
-  const [stage, setStage] = useState("bench");
+  const [step, setStep] = useState("promise");
+  const [line, setLine] = useState("");
+  const [ordering, setOrdering] = useState(false);
+
+  // screen 2
+  const [beat, setBeat] = useState(0);
+  const [watching, setWatching] = useState(false);
+
+  // screen 3
+  const [picked, setPicked] = useState(() => new Set());
+  const [placed, setPlaced] = useState({});
   const [temp, setTemp] = useState(40);
   const [trials, setTrials] = useState([]);
   const [run, setRun] = useState(null);
   const [tapped, setTapped] = useState(null);
+
+  // screen 4
   const [bank, setBank] = useState(null);
   const [bankError, setBankError] = useState("");
   const [bankResult, setBankResult] = useState(null);
   const [draft, setDraft] = useState({});
-  const trialId = useRef(0);
 
+  // the optional ordering mode
+  const [methodPicked, setMethodPicked] = useState([]);
+  const [methodLine, setMethodLine] = useState("");
+
+  const trialId = useRef(0);
   const rows = useMemo(() => tableRows(trials), [trials]);
   const optimum = useMemo(() => optimumOf(trials), [trials]);
   const peakLine = rows.length >= 3 ? optimumLine(optimum, trials) : "";
   const readyForQuestion = enoughForQuestion(trials);
 
-  const record = useCallback((bubblesOfRun) => {
+  const record = useCallback((r) => {
     trialId.current += 1;
     setTrials((list) => [
       ...list,
-      {
-        id: `t${trialId.current}`,
-        tempC: bubblesOfRun.tempC,
-        attempt: bubblesOfRun.attempt,
-        seconds: bubblesOfRun.seconds,
-        noChange: bubblesOfRun.noChange,
-      },
+      { id: `t${trialId.current}`, tempC: r.tempC, attempt: r.attempt, seconds: r.seconds, noChange: r.noChange },
     ]);
   }, []);
 
-  // One tap on a temperature runs that trial. The read-the-instrument question comes once, on the
-  // very first reading; every trial after that records itself, because the skill has been taught.
+  // Screen 2 runs itself: three beats, no taps, and the words move with the bench.
+  useEffect(() => {
+    if (!watching) return undefined;
+    const timer = setTimeout(() => {
+      setBeat((b) => {
+        if (b >= WATCH.length - 1) {
+          setWatching(false);
+          return b;
+        }
+        return b + 1;
+      });
+    }, WATCH_MS);
+    return () => clearTimeout(timer);
+  }, [watching, beat]);
+
   const startRun = useCallback(
     (atTemp) => {
       const attempt = trials.filter((t) => t.tempC === atTemp).length + 1;
@@ -93,6 +274,7 @@ export default function ExperimentEnzyme() {
       const firstReading = trials.length === 0;
       setTemp(atTemp);
       setTapped(null);
+      setLine("");
       setRun({
         tempC: atTemp,
         attempt,
@@ -105,7 +287,6 @@ export default function ExperimentEnzyme() {
     [trials]
   );
 
-  // The trial runs on screen in a few seconds; the reading is the time it really took.
   useEffect(() => {
     if (run?.stage !== "running") return undefined;
     const timer = setTimeout(() => {
@@ -113,7 +294,6 @@ export default function ExperimentEnzyme() {
         if (!r || r.stage !== "running") return r;
         if (r.noChange) return { ...r, stage: "denatured" };
         if (r.askReading) return { ...r, stage: "reading" };
-        // every later trial records itself
         record(r);
         return { ...r, stage: "recorded" };
       });
@@ -135,40 +315,10 @@ export default function ExperimentEnzyme() {
     [run, record]
   );
 
-  // "Show me how" is optional: it runs the first trial and reads the stopwatch for him.
-  const runRef = useRef(run);
-  runRef.current = run;
-  const showMe = useShowMeHow([
-    {
-      why: "Tap 40 °C. That is one tap: the trial starts, and the tube and the stopwatch do the rest.",
-      run: () => {
-        setStage("bench");
-        startRun(40);
-      },
-    },
-    {
-      why: "The stopwatch stopped at 41 seconds, so that is the number to tap. After this the readings record themselves.",
-      run: () => {
-        setTimeout(() => {
-          const current = runRef.current;
-          if (current?.stage === "reading") tapTime(current.seconds);
-        }, 2600);
-      },
-    },
-    {
-      why: "Now tap 60 °C. The tube stays blue and the active site changes shape: the enzyme is denatured.",
-      run: () => {
-        setStage("bench");
-        setRun(null);
-        setTimeout(() => startRun(60), 300);
-      },
-    },
-  ]);
-
-  // The bank question is read from the same table the practice pages use, so the wording and the
+  // The exam question is read from the same table the practice pages use, so the wording and the
   // accepted answers are Cambridge's, not ours.
   useEffect(() => {
-    if (stage !== "question" || bank || bankError) return undefined;
+    if (step !== "question" || bank || bankError) return undefined;
     let alive = true;
     supabase
       .from("questions")
@@ -184,7 +334,28 @@ export default function ExperimentEnzyme() {
     return () => {
       alive = false;
     };
-  }, [stage, bank, bankError]);
+  }, [step, bank, bankError]);
+
+  function restart() {
+    setStep("promise");
+    setLine("");
+    setBeat(0);
+    setWatching(false);
+    setPicked(new Set());
+    setPlaced({});
+    setTrials([]);
+    setRun(null);
+    setTapped(null);
+    setBankResult(null);
+    setDraft({});
+    setMethodPicked([]);
+    setMethodLine("");
+    setOrdering(false);
+  }
+
+  const needPicked = APPARATUS.filter((a) => a.need).every((a) => picked.has(a.id));
+  const allPlaced = VARIABLES.every((v) => typeof placed[v.id] === "boolean");
+  const placedRight = VARIABLES.every((v) => placed[v.id] === v.change);
 
   const running = run?.stage === "running";
   const reading = run?.stage === "reading";
@@ -192,246 +363,516 @@ export default function ExperimentEnzyme() {
   const tubeCleared = Boolean(run && !run.noChange && ["running", "reading", "recorded"].includes(run.stage));
   const options = reading ? stopwatchChoices(run.seconds) : [];
 
+  // ---- the optional revision mode ------------------------------------------------------------
+  if (ordering) {
+    const nextStep = METHOD_ORDER[methodPicked.length];
+    return (
+      <div className="mx-auto w-full max-w-xl">
+        <LabHeader title="Enzyme and temperature" constants={CONSTANTS} />
+        <div className="mt-3 space-y-3">
+          <div>
+            <h2 className="text-base font-semibold">Put the method in order</h2>
+            <p className="mt-0.5 text-[12px] text-muted-foreground">
+              Five steps, in the order you would do them. Thirty seconds, no typing.
+            </p>
+          </div>
+
+          <ol className="space-y-1.5">
+            {METHOD_ORDER.map((id, i) => {
+              const stepDef = METHOD_STEPS.find((s) => s.id === id);
+              const at = methodPicked.indexOf(id);
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    disabled={at >= 0}
+                    onClick={() => {
+                      if (id === nextStep) {
+                        const done = [...methodPicked, id];
+                        setMethodPicked(done);
+                        setMethodLine(
+                          done.length === METHOD_ORDER.length
+                            ? "That is the method. Same order every time, at every temperature."
+                            : ""
+                        );
+                      } else {
+                        setMethodLine("Not this one yet. Go back to what you do first.");
+                      }
+                    }}
+                    className={cx(
+                      "flex w-full items-center gap-3 rounded-xl border p-3 text-left text-[13px] transition",
+                      at >= 0
+                        ? "border-emerald-400/70 bg-emerald-50 text-emerald-900"
+                        : "border-border/60 bg-card hover:border-primary/60"
+                    )}
+                  >
+                    <span
+                      className={cx(
+                        "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+                        at >= 0 ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {at >= 0 ? at + 1 : ""}
+                    </span>
+                    <span className="min-w-0 flex-1">{stepDef.text}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+
+          <Dodo line={methodLine} />
+
+          {methodPicked.length === METHOD_ORDER.length && (
+            <button type="button" className={primaryButton} onClick={() => { setOrdering(false); setMethodPicked([]); setMethodLine(""); }}>
+              Back to the lab <ArrowRight className="size-4" aria-hidden="true" />
+            </button>
+          )}
+
+          <button type="button" className={quietButton} onClick={() => { setOrdering(false); setMethodPicked([]); setMethodLine(""); }}>
+            Leave this
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-xl">
-      <ShowMeBar
-        running={showMe.running}
-        index={showMe.index}
-        total={showMe.total}
-        why={showMe.current?.why}
-        onStop={showMe.stop}
-      />
-
       <LabHeader title="Enzyme and temperature" constants={CONSTANTS} />
 
-      {stage === "bench" && (
-        <div className="mt-3 space-y-3">
-          <div className="rounded-2xl border border-border/60 bg-card p-3">
-            <div className="flex items-start gap-3">
-              <IodineTube
-                runKey={`${run?.tempC ?? 0}:${run?.attempt ?? 0}`}
-                cleared={tubeCleared}
-                ms={run?.noChange ? NO_CHANGE_MS : RUN_MS}
-              />
-              <div className="min-w-0 flex-1">
-                <Thermometer valueC={run?.tempC ?? temp} height={150} />
+      <div className="mt-3 space-y-3">
+        <Progress step={step} onRestart={restart} />
+
+        {/* 1. The promise ---------------------------------------------------------------------- */}
+        {step === "promise" && (
+          <div className="rounded-2xl border border-border/60 bg-card p-4">
+            <h2 className="text-lg font-semibold leading-snug">
+              Why the enzyme stops working at 60 °C
+            </h2>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+              By the end you can set up this experiment yourself and say what happens to the active
+              site at 60 °C. It is the experiment Paper 6 question 1 is built on, worth about four
+              marks.
+            </p>
+            <button
+              type="button"
+              className={cx(primaryButton, "mt-3")}
+              onClick={() => {
+                setStep("watch");
+                setBeat(0);
+                setWatching(true);
+              }}
+            >
+              Start <ArrowRight className="size-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={cx(quietButton, "mt-2 w-full")}
+              onClick={() => { setOrdering(true); setMethodPicked([]); setMethodLine(""); }}
+            >
+              <ListOrdered className="size-4" aria-hidden="true" /> Quick revision: put the steps in order
+            </button>
+          </div>
+        )}
+
+        {/* 2. Watch ---------------------------------------------------------------------------- */}
+        {step === "watch" && (
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-border/60 bg-card p-3">
+              <div className="flex items-start gap-3">
+                <IodineTube
+                  runKey={`watch-${beat}`}
+                  cleared={WATCH[beat].cleared}
+                  ms={WATCH_MS}
+                />
+                <div className="min-w-0 flex-1">
+                  <Thermometer valueC={WATCH[beat].temp} height={150} />
+                </div>
               </div>
+              <p className="mt-1 text-[12px] font-medium">The water bath is at {WATCH[beat].temp} °C.</p>
+              {WATCH[beat].denatured && (
+                <div className="mt-2 rounded-xl border border-rose-300/70 bg-rose-50 p-2">
+                  <DenatureScene denatured />
+                </div>
+              )}
             </div>
 
-            <p className="mt-1.5 text-[12px] leading-snug text-foreground">{WHAT_YOU_DO}</p>
-            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{WHY_IT_IS_FAIR}</p>
+            <Dodo line={WATCH[beat].line} />
 
-            {(!run || run?.stage === "recorded") && (
-              <>
-                <p className="mt-2.5 text-[12px] font-medium">
-                  Tap a temperature to run that trial. The bath is at {temp} °C.
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              {WATCH.map((w, i) => (
+                <span
+                  key={w.temp}
+                  className={cx("h-1 flex-1 rounded-full", i <= beat ? "bg-primary" : "bg-border")}
+                />
+              ))}
+            </div>
+
+            <button type="button" className={primaryButton} onClick={() => setStep("apparatus")}>
+              Got it <ArrowRight className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {/* 3a. What will you take to the bench? ------------------------------------------------ */}
+        {step === "apparatus" && (
+          <div className="space-y-3">
+            <div>
+              <h2 className="text-base font-semibold">What will you take to the bench?</h2>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                Tap what this experiment needs. Nothing here is a penalty: if it is not needed, you
+                will be told why.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {APPARATUS.map(({ id, label, Icon, need, why }) => {
+                const on = picked.has(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      if (need) {
+                        setPicked((set) => new Set(set).add(id));
+                        setLine("");
+                      } else {
+                        setLine(why);
+                      }
+                    }}
+                    className={cx(
+                      "flex min-h-16 items-center gap-2 rounded-xl border p-2.5 text-left text-[13px] font-medium transition",
+                      on
+                        ? "border-emerald-400/70 bg-emerald-50 text-emerald-900"
+                        : "border-border/60 bg-card hover:border-primary/60"
+                    )}
+                  >
+                    <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">{label}</span>
+                    {on && <Check className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+
+            <Dodo line={line} />
+
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={!needPicked}
+              onClick={() => { setStep("variables"); setLine(""); }}
+            >
+              {needPicked ? "That is everything" : `Pick ${APPARATUS.filter((a) => a.need && !picked.has(a.id)).length} more`}
+              {needPicked && <ArrowRight className="size-4" aria-hidden="true" />}
+            </button>
+          </div>
+        )}
+
+        {/* 3b. What will you change, and what will you keep the same? -------------------------- */}
+        {step === "variables" && (
+          <div className="space-y-3">
+            <div>
+              <h2 className="text-base font-semibold">What will you change, and what stays the same?</h2>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                This is the variables question from the paper, and it is a tap.
+              </p>
+            </div>
+
+            <ul className="space-y-1.5">
+              {VARIABLES.map((v) => {
+                const choice = placed[v.id];
+                const right = choice === v.change;
+                return (
+                  <li
+                    key={v.id}
+                    className={cx(
+                      "flex items-center justify-between gap-2 rounded-xl border p-2",
+                      typeof choice === "boolean" && right
+                        ? "border-emerald-400/70 bg-emerald-50"
+                        : "border-border/60 bg-card"
+                    )}
+                  >
+                    <span className="min-w-0 flex-1 text-[13px] font-medium">{v.label}</span>
+                    <span className="flex shrink-0 gap-1">
+                      {[true, false].map((value) => (
+                        <button
+                          key={String(value)}
+                          type="button"
+                          onClick={() => {
+                            if (value === v.change) {
+                              setPlaced((p) => ({ ...p, [v.id]: value }));
+                              setLine("");
+                            } else {
+                              setLine(
+                                v.id === "time"
+                                  ? "Time is what you measure, so it is not something you set."
+                                  : v.keep
+                              );
+                            }
+                          }}
+                          className={cx(
+                            "h-9 rounded-lg border px-2.5 text-[11px] font-semibold transition",
+                            choice === value && value === v.change
+                              ? "border-emerald-500 bg-emerald-500 text-white"
+                              : "border-border bg-background text-foreground hover:border-primary/60"
+                          )}
+                        >
+                          {value ? "I will change" : "Keep the same"}
+                        </button>
+                      ))}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <Dodo line={line} />
+
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={!allPlaced || !placedRight}
+              onClick={() => { setStep("run"); setLine(""); }}
+            >
+              {allPlaced && placedRight ? "Run it" : "Fill every row"}
+              {allPlaced && placedRight && <ArrowRight className="size-4" aria-hidden="true" />}
+            </button>
+          </div>
+        )}
+
+        {/* 3c. Run it -------------------------------------------------------------------------- */}
+        {step === "run" && (
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-border/60 bg-card p-3">
+              <div className="flex items-start gap-3">
+                <IodineTube
+                  runKey={`${run?.tempC ?? 0}:${run?.attempt ?? 0}`}
+                  cleared={tubeCleared}
+                  ms={run?.noChange ? NO_CHANGE_MS : RUN_MS}
+                />
+                <div className="min-w-0 flex-1">
+                  <Thermometer valueC={run?.tempC ?? temp} height={150} />
+                </div>
+              </div>
+
+              <p className="mt-1 text-[12px] font-medium">
+                You are changing the temperature. Everything else you chose to keep the same is
+                still the same.
+              </p>
+
+              {(!run || run?.stage === "recorded") && (
+                <>
+                  <p className="mt-2 text-[12px] font-medium">
+                    Tap a temperature to run that trial. The bath is at {temp} °C.
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {TEMPERATURES.map((t) => {
+                      const done = trials.some((tr) => tr.tempC === t);
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => startRun(t)}
+                          className={cx(
+                            "h-10 min-w-[58px] rounded-xl border px-2 text-sm font-semibold tabular-nums transition",
+                            t === temp
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-card text-foreground hover:border-primary/60",
+                            t !== temp && done && "border-emerald-400/70 text-emerald-800"
+                          )}
+                        >
+                          {t} °C
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {running && (
+                <p className="mt-2 text-[12px] text-muted-foreground">
+                  {run.noChange
+                    ? "The iodine is staying blue. Watch the tube and the active site."
+                    : "The enzyme is breaking the starch down. Watch the colour go."}
                 </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {TEMPERATURES.map((t) => {
-                    const done = trials.some((tr) => tr.tempC === t);
-                    return (
+              )}
+
+              {reading && (
+                <div className="mt-2 rounded-xl border border-border bg-muted/40 p-2.5">
+                  <Stopwatch seconds={run.seconds} size={190} />
+                  <p className="mt-1 text-center text-[12px] font-medium">Which time did you read?</p>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                    {options.map((value) => (
                       <button
-                        key={t}
+                        key={value}
                         type="button"
-                        onClick={() => startRun(t)}
+                        onClick={() => tapTime(value)}
                         className={cx(
-                          "h-10 min-w-[58px] rounded-xl border px-2 text-sm font-semibold tabular-nums transition",
-                          t === temp
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-card text-foreground hover:border-primary/60",
-                          t !== temp && done && "border-emerald-400/70 text-emerald-800"
+                          "h-11 rounded-xl border text-base font-semibold tabular-nums transition",
+                          tapped?.value === value
+                            ? "border-amber-500 bg-amber-50 text-amber-900"
+                            : "border-border bg-card text-foreground hover:border-primary/60"
                         )}
                       >
-                        {t} °C
+                        {value}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
+                  {tapped && (
+                    <div className="mt-1.5 rounded-xl border border-amber-400/70 bg-amber-50 px-2.5 py-2">
+                      <p className="text-[12px] leading-snug text-amber-900">{tapped.hint}</p>
+                      <button
+                        type="button"
+                        onClick={() => tapTime(run.seconds)}
+                        className="mt-1.5 inline-flex h-9 items-center rounded-lg bg-amber-600 px-3 text-[13px] font-semibold text-white"
+                      >
+                        Tap {run.seconds}
+                      </button>
+                    </div>
+                  )}
+                  <p className="mt-1 text-[10px] text-muted-foreground">
+                    The stopwatch shows {stopwatchDisplay(run.seconds)}.
+                  </p>
+                </div>
+              )}
+
+              {denatured && (
+                <div className="mt-2 rounded-xl border border-rose-300/70 bg-rose-50 p-2.5">
+                  <p className="text-[12px] font-semibold text-rose-900">
+                    No change at {run.tempC} °C, after {NO_CHANGE_SECONDS} seconds
+                  </p>
+                  <div className="mt-1">
+                    <DenatureScene denatured />
+                  </div>
+                  <p className="text-[11px] leading-snug text-rose-900">
+                    Heat above the optimum changed the shape of the active site, so the starch no
+                    longer fits it and is never broken down. The iodine stays blue however long you
+                    wait.
+                  </p>
+                  <button
+                    type="button"
+                    className={cx(primaryButton, "mt-2")}
+                    onClick={() => {
+                      record(run);
+                      setRun({ ...run, stage: "recorded" });
+                    }}
+                  >
+                    Record it and carry on
+                  </button>
+                </div>
+              )}
+
+              {run?.stage === "recorded" && (
+                <p className="mt-2 text-[12px] font-medium text-emerald-700">
+                  Recorded{run.noChange ? ": no change" : `: ${run.seconds} s`}. The table and the
+                  graph have it.
+                </p>
+              )}
+            </div>
+
+            <Dodo
+              line={
+                denatured
+                  ? "That is the one to remember: at 60 the shape has gone, so there is no time to record."
+                  : run?.stage === "recorded" && trials.length === 1
+                    ? "One reading is not a result. Try another temperature and watch what the time does."
+                    : ""
+              }
+            />
+
+            {trials.length > 0 && (
+              <>
+                <div>
+                  <h2 className="mb-1.5 text-sm font-semibold">Your results</h2>
+                  <ResultsTable
+                    rows={rows}
+                    pending={running ? { tempC: run.tempC, text: "running…" } : null}
+                    excludeId={null}
+                    onExclude={noop}
+                    onRestore={noop}
+                  />
+                </div>
+
+                <div>
+                  <h2 className="mb-1.5 text-sm font-semibold">Your graph</h2>
+                  <div className="rounded-xl border border-border bg-card p-2">
+                    <PointsGraph rows={rows} />
+                  </div>
+                  {peakLine && (
+                    <p className="mt-2 rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-[12px] leading-snug text-emerald-900">
+                      {peakLine}
+                    </p>
+                  )}
                 </div>
               </>
             )}
 
-            {running && (
-              <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-                {run.noChange
-                  ? "The iodine is staying blue. Watch the tube and the active site."
-                  : "The enzyme is breaking the starch down. Watch the colour go."}
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={!readyForQuestion}
+              onClick={() => setStep("question")}
+            >
+              One question from the paper <ArrowRight className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {/* 4. The exam question ---------------------------------------------------------------- */}
+        {step === "question" && (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
+              <p className="text-[12px] leading-snug">
+                The same skill in Cambridge&apos;s words. This is a real Paper 6 question from the
+                bank, {EXPERIMENT.bankQuestionCode}.
               </p>
-            )}
-
-            {reading && (
-              <div className="mt-2 rounded-xl border border-border bg-muted/40 p-2.5">
-                <Stopwatch seconds={run.seconds} size={190} />
-                <p className="mt-1 text-center text-[12px] font-medium">Which time did you read?</p>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                  {options.map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => tapTime(value)}
-                      className={cx(
-                        "h-11 rounded-xl border text-base font-semibold tabular-nums transition",
-                        tapped?.value === value
-                          ? "border-amber-500 bg-amber-50 text-amber-900"
-                          : "border-border bg-card text-foreground hover:border-primary/60"
-                      )}
-                    >
-                      {value}
-                    </button>
-                  ))}
-                </div>
-                {tapped && (
-                  <div className="mt-1.5 rounded-xl border border-amber-400/70 bg-amber-50 px-2.5 py-2">
-                    <p className="text-[12px] leading-snug text-amber-900">{tapped.hint}</p>
-                    <button
-                      type="button"
-                      onClick={() => tapTime(run.seconds)}
-                      className="mt-1.5 inline-flex h-9 items-center rounded-lg bg-amber-600 px-3 text-[13px] font-semibold text-white"
-                    >
-                      Tap {run.seconds}
-                    </button>
-                  </div>
-                )}
-                <p className="mt-1 text-[10px] text-muted-foreground">
-                  The stopwatch shows {stopwatchDisplay(run.seconds)}.
-                </p>
-              </div>
-            )}
-
-            {denatured && (
-              <div className="mt-2 rounded-xl border border-rose-300/70 bg-rose-50 p-2.5">
-                <p className="text-[12px] font-semibold text-rose-900">
-                  No change at {run.tempC} °C, after {NO_CHANGE_SECONDS} seconds
-                </p>
-                <div className="mt-1">
-                  <DenatureScene denatured />
-                </div>
-                <p className="text-[11px] leading-snug text-rose-900">
-                  Heat above the optimum changed the shape of the active site, so the starch no longer
-                  fits it and is never broken down. The iodine stays blue however long you wait.
-                </p>
-                <button
-                  type="button"
-                  className={cx(primaryButton, "mt-2")}
-                  onClick={() => {
-                    record(run);
-                    setRun({ ...run, stage: "recorded" });
-                  }}
-                >
-                  Record it and carry on
-                </button>
-              </div>
-            )}
-
-            {run?.stage === "recorded" && (
-              <div className="mt-2">
-                <p className="text-[12px] font-medium text-emerald-700">
-                  Recorded{run.noChange ? ": no change" : `: ${run.seconds} s`}. The table and the graph
-                  have it.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <ShowMeHowButton onClick={showMe.start} />
-            <p className="text-[11px] text-muted-foreground">Optional: watch it done once.</p>
-          </div>
-
-          <div>
-            <h2 className="mb-1.5 text-sm font-semibold">Your results</h2>
-            <ResultsTable
-              rows={rows}
-              pending={running ? { tempC: run.tempC, text: "running…" } : null}
-              excludeId={null}
-              onExclude={noop}
-              onRestore={noop}
-            />
-          </div>
-
-          <div>
-            <h2 className="mb-1.5 text-sm font-semibold">Your graph</h2>
-            <div className="rounded-xl border border-border bg-card p-2">
-              <PointsGraph rows={rows} />
             </div>
-            {peakLine && (
-              <p className="mt-2 rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-[12px] leading-snug text-emerald-900">
-                {peakLine}
+            {bankError && (
+              <p className="rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
+                The question did not load: {bankError}
               </p>
             )}
-          </div>
+            {!bank && !bankError && <p className="text-[12px] text-muted-foreground">Loading the question…</p>}
+            {bank && (
+              <QuestionCard
+                key={bank.id}
+                question={bank}
+                userId={user?.id ?? null}
+                mode="tutor"
+                draft={draft}
+                onDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+                bookmarked={false}
+                onToggleBookmark={noop}
+                onAnswered={(id, result) => setBankResult(result)}
+                isLast
+                onNext={noop}
+              />
+            )}
 
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={!readyForQuestion}
-            onClick={() => setStage("question")}
-          >
-            One question from the paper
-          </button>
-        </div>
-      )}
-
-      {stage === "question" && (
-        <div className="mt-3 space-y-3">
-          <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
-            <p className="text-[12px] leading-snug">
-              The same skill in Cambridge&apos;s words. This is a real Paper 6 question from the bank,{" "}
-              {EXPERIMENT.bankQuestionCode}.
-            </p>
-          </div>
-          {bankError && (
-            <p className="rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
-              The question did not load: {bankError}
-            </p>
-          )}
-          {!bank && !bankError && <p className="text-[12px] text-muted-foreground">Loading the question…</p>}
-          {bank && (
-            <QuestionCard
-              key={bank.id}
-              question={bank}
-              userId={user?.id ?? null}
-              mode="tutor"
-              draft={draft}
-              onDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-              bookmarked={false}
-              onToggleBookmark={noop}
-              onAnswered={(id, result) => setBankResult(result)}
-              isLast
-              onNext={noop}
-            />
-          )}
-
-          {bankResult && (
-            <div className="rounded-2xl border border-border/60 bg-card p-4">
-              <p className="text-[13px] leading-snug text-muted-foreground">
-                Your own graph said the same thing: one temperature gave the shortest time, and above it
-                the enzyme stopped working altogether.
-              </p>
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Every reading in this experiment was simulated, not measured in a lab.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Link to="/dashboard" className={quietButton}>
-                  Back to the dashboard
-                </Link>
-                <button
-                  type="button"
-                  className={quietButton}
-                  onClick={() => {
-                    setStage("bench");
-                    setTrials([]);
-                    setRun(null);
-                    setBankResult(null);
-                    setDraft({});
-                  }}
-                >
-                  Run it again
-                </button>
+            {bankResult && (
+              <div className="rounded-2xl border border-border/60 bg-card p-4">
+                <p className="text-[13px] leading-snug text-muted-foreground">
+                  Your own graph said the same thing: one temperature gave the shortest time, and
+                  above it the enzyme stopped working altogether.
+                </p>
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Every reading in this experiment was simulated, not measured in a lab.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link to="/dashboard" className={quietButton}>
+                    Back to the dashboard
+                  </Link>
+                  <button type="button" className={quietButton} onClick={restart}>
+                    Run it again
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
