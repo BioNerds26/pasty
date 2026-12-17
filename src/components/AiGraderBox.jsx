@@ -229,7 +229,7 @@ export function GradeResult({ result, answer }) {
                 <p dir="auto" className="break-words font-medium text-amber-900 dark:text-amber-100">{m.point}</p>
                 {Array.isArray(m.keywords) && m.keywords.length > 0 && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-amber-800/80 dark:text-amber-200/80">الكلمات المنوّرة:</span>
+                    <span className="text-xs text-amber-800/80 dark:text-amber-200/80">Keywords</span>
                     {m.keywords.map((k, j) => (
                       <span
                         key={j}
