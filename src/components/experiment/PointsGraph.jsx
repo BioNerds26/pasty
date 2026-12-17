@@ -36,7 +36,7 @@ export default function PointsGraph({ rows }) {
   const caption =
     "Each point is a reading you recorded" +
     (points.some((p) => p.mean === null)
-      ? `, and the open circle sits on the ${NO_CHANGE_SECONDS} s line because the student waited that long and the iodine never cleared: it means "no change", not ${NO_CHANGE_SECONDS} seconds`
+      ? `, and the open circle sits on the ${NO_CHANGE_SECONDS} s line because that reading was taken after ${NO_CHANGE_SECONDS} s and the iodine had still not cleared: it means "no change", not ${NO_CHANGE_SECONDS} seconds`
       : "") +
     ".";
   const yTicks = [0, 30, 60, 90, 120];

@@ -56,7 +56,7 @@ export default function DenatureScene({ denatured = true }) {
 
       {denatured && (
         <text x="165" y="18" fontSize="10" fill="#b91c1c" textAnchor="middle" fontWeight="600">
-          the site has changed shape
+          the active site has changed shape
         </text>
       )}
     </svg>
