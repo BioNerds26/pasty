@@ -212,9 +212,7 @@ export default function Signup() {
         <div className="flex gap-3 rounded-xl bg-accent p-4 text-sm text-accent-foreground">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <p>
-            Site owner: in Supabase, open Authentication, then Providers, then Email, and
-            turn off <strong>Confirm email</strong>. Students should be able to start
-            practising straight after signing up.
+            We sent a confirmation link to your email. Open it, then log in and start practising.
           </p>
         </div>
       </AuthLayout>

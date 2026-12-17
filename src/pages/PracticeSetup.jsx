@@ -293,7 +293,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
         <p className="text-sm text-muted-foreground">Loading topics…</p>
       ) : topics.length === 0 ? (
         <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-          No topics yet for this syllabus. Run <code>supabase/seed.sql</code> in the Supabase SQL Editor.
+          No chapters for this syllabus yet.
         </p>
       ) : (
         <>

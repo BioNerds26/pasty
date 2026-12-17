@@ -432,7 +432,7 @@ function PreferencesCard({ onSaved, onError }) {
       patchProfile({ practice_layout: before });
       onError(
         /practice_layout/i.test(error.message || "")
-          ? "This setting needs one database update first. Ask the site owner to run supabase/profile-settings.sql."
+          ? "This setting is not available yet. Your other settings are unaffected."
           : "That setting could not be saved. Please try again."
       );
       return;
