@@ -8,10 +8,11 @@ import StudyPlanner from "../components/StudyPlanner";
 import TodayTasksCard from "../components/TodayTasksCard";
 import { chapterLabel, toneFor } from "../lib/analytics";
 import { useAuth } from "../lib/auth";
-import { MIN_ATTEMPTS, TARGET, buildPlan, pickFocus, rankChapters } from "../lib/planner";
+import { MIN_ATTEMPTS, TARGET } from "../lib/planner";
+import { rankedChapters } from "../lib/nextStudy";
 import { boardLabel } from "../lib/practice";
-import { useYear9Scope } from "../lib/useCorePapers";
 import { useStudentStats } from "../lib/useStudentStats";
+import { useTodayPlan } from "../lib/useTodayPlan";
 import { cx } from "../lib/utils";
 
 function WeakestChapters({ attempted }) {
@@ -57,11 +58,10 @@ function WeakestChapters({ attempted }) {
 }
 
 export default function Plan() {
-  const { board, profile } = useAuth();
-  const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
-  const scope = yearScope.active ? yearScope.allowed : null;
+  const { board } = useAuth();
   const { loading, error, data } = useStudentStats();
-  const [schedule, setSchedule] = useState(null);
+  // Today's hero comes from the same function the dashboard uses, so the two screens agree.
+  const { today: todayHero } = useTodayPlan(data?.stats, data?.topics);
   const [quickMode, setQuickMode] = useState(false);
   const [rolloverHandled, setRolloverHandled] = useState(false);
   const [rolloverBonus, setRolloverBonus] = useState(0);
@@ -79,12 +79,8 @@ export default function Plan() {
   }
 
   const { stats, topics } = data;
-  const ranked = rankChapters(stats, topics, board);
-  const focus = pickFocus(ranked);
-  const fallbackPlan = stats.attempts >= MIN_ATTEMPTS ? buildPlan(focus, board, new Date(), scope) : [];
+  const ranked = rankedChapters(stats, topics, board); // weakest first, same order as the plan
 
-  // Use personalized StudyPlanner today card if configured, otherwise fallback to adaptive weak-chapter plan
-  const todayHero = schedule?.days?.[0] ?? fallbackPlan[0] ?? null;
   const baseTarget = todayHero?.targetQuestions ?? 15;
   const effectiveTarget = baseTarget + rolloverBonus;
 
@@ -158,10 +154,10 @@ export default function Plan() {
       )}
 
       {/* Personal schedule & progressive onboarding */}
-      <StudyPlanner board={board} topics={topics} stats={stats} onScheduleReady={setSchedule} />
+      <StudyPlanner board={board} topics={topics} stats={stats} />
 
       {/* Collapsible Weakest Chapters */}
-      {ranked.attempted.length > 0 && (
+      {ranked.length > 0 && (
         <div>
           <button
             type="button"
@@ -173,7 +169,7 @@ export default function Plan() {
           </button>
           {showWeak && (
             <div className="mt-4">
-              <WeakestChapters attempted={ranked.attempted} />
+              <WeakestChapters attempted={ranked} />
             </div>
           )}
         </div>

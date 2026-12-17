@@ -202,7 +202,7 @@ export default function ParentReport() {
               <ChapterList
                 title="Chapters needing work"
                 items={report.weakest}
-                empty="Nothing urgent. Results are strong."
+                empty={report.enoughEvidence ? "Nothing urgent. Results are strong." : "Not enough answers yet to say."}
                 tone="work"
                 note="Step-by-step video explanations are available on Pasty for every missed question."
               />

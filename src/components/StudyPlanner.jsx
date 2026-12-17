@@ -418,7 +418,7 @@ function WeeklyQuizCard({ units, settings, onSave, saving }) {
   );
 }
 
-export default function StudyPlanner({ board, topics, stats, onScheduleReady = null }) {
+export default function StudyPlanner({ board, topics, stats }) {
   const { loading, settings, unavailable, save } = useStudyPlan();
   const { profile } = useAuth();
   const yearScope = useYear9Scope(profile); // Year 9 Cambridge: Core papers only
@@ -433,11 +433,6 @@ export default function StudyPlanner({ board, topics, stats, onScheduleReady = n
     () => (settings && units.length ? buildSchedule(settings, units, stats, board, undefined, 7, scope) : null),
     [settings, units, stats, board, scope]
   );
-
-  // Notify parent Plan page of computed today schedule so TodayTasksCard uses the exact personalized target
-  useMemo(() => {
-    if (onScheduleReady) onScheduleReady(schedule);
-  }, [schedule, onScheduleReady]);
 
   async function handleQuickStart(examDate, currentUnit) {
     setSaving(true);

@@ -1,26 +1,29 @@
 import { chapterLabel } from "./analytics";
+import { MIN_CHAPTER_EVIDENCE } from "./nextStudy";
 import { boardLabel } from "./practice";
 
-// Chapters with fewer answers than this are ignored when naming strengths and weaknesses
-const MIN_FOR_RANKING = 2;
+// A chapter needs the same five answers the student's own screens ask for before a parent is told it
+// needs work (MIN_CHAPTER_EVIDENCE in nextStudy.js). One wrong answer is noise, and a parent acts on
+// what this report says.
+const MIN_FOR_RANKING = MIN_CHAPTER_EVIDENCE;
 
 export function buildReport(stats) {
   const eligible = stats.byTopic.filter((c) => c.attempts >= MIN_FOR_RANKING);
-  const pool = eligible.length ? eligible : stats.byTopic;
-  const best = [...pool].sort((a, b) => b.adjusted - a.adjusted);
+  const byScore = [...eligible].sort((a, b) => b.adjusted - a.adjusted);
 
-  const n = best.length;
-  const strongCount = n === 0 ? 0 : n === 1 ? 1 : Math.min(2, Math.floor(n / 2));
-  const strongest = best.slice(0, strongCount);
-  const weakest = best
-    .slice(strongCount)
-    .reverse()
-    .slice(0, 2)
-    .filter((c) => c.adjusted < 80);
+  // Split on the same 80% line the student's own screens use for "strong" (bandOf in planner.js).
+  // The old split took the top half as strengths whatever their score, so a student with one judged
+  // chapter at 40% was reported to his parent as "Results are strong".
+  const strongest = byScore.filter((c) => c.adjusted >= 80).slice(0, 2);
+  const weakest = byScore.filter((c) => c.adjusted < 80).reverse().slice(0, 2);
 
   let focus;
   if (stats.attempts === 0) {
     focus = "Start with a first practice session so Pasty can find the chapters that need work.";
+  } else if (eligible.length === 0) {
+    // Answered, but no chapter has enough answers to judge: say that rather than name a chapter.
+    focus =
+      "There are not enough answers on any one chapter yet to say what needs work. A few more questions on the same chapter will make this clear.";
   } else if (weakest.length === 0) {
     focus = "Results are strong. Keep practising mixed questions and timed papers to stay at this level.";
   } else {
@@ -30,7 +33,7 @@ export function buildReport(stats) {
     } this week and review each mistake with the video explanations.`;
   }
 
-  return { strongest, weakest, focus };
+  return { strongest, weakest, focus, enoughEvidence: eligible.length > 0 };
 }
 
 /* ------------------------------ parent-friendly helpers ------------------------------ */
@@ -144,7 +147,13 @@ export function buildSummaryText(profile, stats, report) {
     `Overall score: ${stats.accuracy == null ? "no answers yet" : `${stats.accuracy}%${status ? ` · ${status.en}` : ""}`}`,
     "",
     `Strongest: ${report.strongest.length ? report.strongest.map(line).join(", ") : "not enough data yet"}`,
-    `Needs work: ${report.weakest.length ? report.weakest.map(line).join(", ") : "nothing urgent"}`,
+    `Needs work: ${
+      report.weakest.length
+        ? report.weakest.map(line).join(", ")
+        : report.enoughEvidence
+          ? "nothing urgent"
+          : "not enough answers yet to say"
+    }`,
     "",
     `Recommended focus: ${report.focus}`,
   ];

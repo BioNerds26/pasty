@@ -314,7 +314,10 @@ export function buildSchedule(settings, units, stats, board, today = new Date(),
       phase,
       isQuizPrep: Boolean(quizPrepToday),
       examInDays: exam ? exam.daysTo : null,
-      unit: quizPrepToday ?? learnUnit,
+      // The chapter this day is actually about: the one its first session opens. It used to be
+      // `learnUnit` whatever the phase was, so in the final week the card was titled with a
+      // chapter none of that day's sessions touched while its button opened a different one.
+      unit: quizPrepToday ?? sessions[0]?.unit ?? learnUnit,
       freeMinutes: freeMin,
       minutes: totalMinutes,
       targetQuestions,

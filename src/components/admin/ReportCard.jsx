@@ -76,6 +76,9 @@ function ChapterBox({ title, tone, chapter, empty, note }) {
 
 function focusText(report, first) {
   if (!report.weakest) {
+    if (report.enoughEvidence === false) {
+      return "There were not enough answers on any one chapter this week to say what needs work. A few more questions on the same chapter will make it clear.";
+    }
     return report.strongest
       ? "Results are strong. Keep practising mixed questions and timed papers to stay at this level."
       : "Start with a first practice session so Pasty can find the chapters that need work.";
@@ -192,7 +195,7 @@ export default function ReportCard({ student, report, period, logo }) {
               title="Chapters needing work"
               tone="work"
               chapter={report.weakest}
-              empty="Nothing urgent. Results are strong."
+              empty={report.enoughEvidence === false ? "Not enough answers this week to say." : "Nothing urgent. Results are strong."}
               note="Step-by-step video explanations are available on Pasty for every missed question."
             />
           </div>

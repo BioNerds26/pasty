@@ -1,4 +1,8 @@
-import { paperShort } from "./practice";
+// The mechanical pieces of a revision plan: rank chapters, build a week, name the steps.
+// Which chapter counts as weakest, and what today's task is, are decided in nextStudy.js so that
+// every screen and the mascot give one answer. Do not re-implement those choices here.
+
+import { paperShort } from "./practice.js";
 
 export const MIN_ATTEMPTS = 5; // answers needed on a syllabus before we build a plan
 export const TARGET = 85; // accuracy we want in every chapter for an A*
@@ -36,13 +40,6 @@ export function rankChapters(stats, topics, board) {
   // lowest (adjusted) accuracy first; ties go to the chapter with more evidence
   attempted.sort((a, b) => a.adjusted - b.adjusted || b.attempts - a.attempts);
   return { attempted, untouched };
-}
-
-// Chapters to study this week: weak ones first, then ones not started, then strong ones to fill up.
-export function pickFocus({ attempted, untouched }, size = 4) {
-  const weak = attempted.filter((c) => c.adjusted < 80);
-  const strong = attempted.filter((c) => c.adjusted >= 80);
-  return [...weak, ...untouched, ...strong].slice(0, size);
 }
 
 // One day of the week = one pattern entry. Each board only ever plans its own papers.
@@ -172,13 +169,4 @@ export function buildPlan(focus, board, start = new Date(), scope = null) {
       linkLabel: chapter ? `Practise ${paperShort(stepPaper)}` : "Practise wrong answers",
     };
   });
-}
-
-// Today's tasks = day 1 of the plan (the plan always starts today). Shared by the Revision page and the
-// Dashboard so both read the same source. Returns null until the student has answered MIN_ATTEMPTS questions
-// on this syllabus, or when the syllabus has no chapters.
-export function buildTodayTasks(stats, topics, board, start = new Date(), scope = null) {
-  if (!stats || stats.attempts < MIN_ATTEMPTS) return null;
-  const focus = pickFocus(rankChapters(stats, topics, board));
-  return buildPlan(focus, board, start, scope)[0] ?? null;
 }
