@@ -12,9 +12,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { mascotLine } from "../src/lib/mascot.js";
+import { WEAK_ACCURACY, weakChapterFor } from "../src/lib/mascotWeak.js";
 import { MIN_CHAPTER_EVIDENCE, weakestChapter } from "../src/lib/nextStudy.js";
 
-const facts = readFileSync(new URL("../src/lib/mascotFacts.js", import.meta.url), "utf8");
+// The loader and the rule it asks: the weakest-chapter read lives in mascotWeak.js so it can be
+// tested without a Supabase client, and both files are scanned together.
+const facts = [
+  readFileSync(new URL("../src/lib/mascotFacts.js", import.meta.url), "utf8"),
+  readFileSync(new URL("../src/lib/mascotWeak.js", import.meta.url), "utf8"),
+].join("\n");
 
 const BOARD = "cambridge_0610";
 
@@ -75,4 +81,27 @@ test("a judged chapter comes before a thin one, whatever their scores", () => {
     { title: "Enzymes", attempts: 6, accuracy: 70 },
   ]);
   assert.equal(weakestChapter(stats, topicsOf(stats), BOARD).topic.title, "Enzymes");
+});
+
+// ---------- her own bar for speaking: at 80 per cent or above she says nothing ----------
+
+test("a chapter at exactly 80 per cent is not named, and one at 79 is", () => {
+  const at80 = statsFor([{ title: "Enzymes", attempts: 6, accuracy: 80 }]);
+  assert.equal(weakChapterFor(at80, topicsOf(at80), BOARD), null, "80 per cent is good enough to stay quiet");
+
+  const at79 = statsFor([{ title: "Enzymes", attempts: 6, accuracy: 79 }]);
+  const weak = weakChapterFor(at79, topicsOf(at79), BOARD);
+  assert.equal(weak?.topic?.title, "Enzymes");
+  assert.equal(weak.accuracy, 79, "the number she would say");
+});
+
+test("the bar is on the number she says, so a chapter that reads 80 is quiet", () => {
+  const at795 = statsFor([{ title: "Enzymes", attempts: 6, accuracy: 79.5 }]);
+  assert.equal(weakChapterFor(at795, topicsOf(at795), BOARD), null, "79.5 rounds to 80, so she says nothing");
+});
+
+test("with nothing worth naming she falls back to the questions that were missed", () => {
+  const at90 = statsFor([{ title: "Enzymes", attempts: 6, accuracy: 90 }]);
+  assert.equal(weakChapterFor(at90, topicsOf(at90), BOARD), null);
+  assert.equal(mascotLine({ attempts: 6, weak: null, missed: 0 }), null, "and with nothing missed, silence");
 });
