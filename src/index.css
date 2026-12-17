@@ -62,8 +62,10 @@
      Arabic font the device happened to have, at whatever weights that font shipped: thin Arabic next
      to heavy English inside the same sentence. Cairo sits directly behind Inter, so Latin still comes
      from Inter and Arabic comes from a real Arabic family with the 400-700 weights the app uses. One
-     variable file, about 30KB for the Arabic subset, fetched with the same swap the Latin uses. */
-  --font-sans: "Inter", "Cairo", ui-sans-serif, system-ui, sans-serif;
+     variable file, about 30KB for the Arabic subset, fetched with the same swap the Latin uses.
+     The emoji families are named explicitly at the end: Inter, Cairo and the system stacks ship no
+     emoji glyph, so an emoji used to draw as a .notdef box on a device without one. */
+  --font-sans: "Inter", "Cairo", ui-sans-serif, system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Noto Emoji", sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
