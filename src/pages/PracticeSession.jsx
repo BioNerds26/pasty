@@ -29,6 +29,7 @@ import {
 import { gradeNumericAnswer, hasAnyNumericEntry } from "../lib/numericAnswer";
 import { pointsOf } from "../lib/markScheme";
 import { useAuth } from "../lib/auth";
+import WidthDiag from "../components/WidthDiag";
 import { SESSION_REVIEW_VIDEO_NOTE } from "../lib/copyClaims";
 import { freeNote, useFreeTopics } from "../lib/freeTopics";
 import {
@@ -67,7 +68,7 @@ function Message({ children }) {
 
 export default function PracticeSession() {
   const [params] = useSearchParams();
-  const { user, board, isPro, profile } = useAuth();
+  const { user, board, isPro, profile, isAdmin } = useAuth();
   const yearScope = useYear9Scope(profile);
   const vertical = profile?.practice_layout === "vertical";
   const freeTopics = useFreeTopics(board);
@@ -780,6 +781,7 @@ export default function PracticeSession() {
 
   return (
     <>
+      {(isAdmin || params.get("diag") === "1") && <WidthDiag />}
       <div data-session-column className={vertical ? narrow : column}>{header}</div>
 
       {exam && !submitted && (
