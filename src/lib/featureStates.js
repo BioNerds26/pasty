@@ -67,6 +67,13 @@ export const FEATURE_DEFAULTS = {
       "The Paper 6 experiment: the student changes the temperature, reads the iodine tube and answers a question on his own readings.",
     state: "admins",
   },
+  header_mascot: {
+    key: "header_mascot",
+    name: "Dodo in the header",
+    description:
+      "Dodo walks out from behind the wordmark once, turns to face the student, waves, blinks and hops, then rests. She lives in the header band only, so she never covers the question, the timer or the answer box.",
+    state: "admins",
+  },
   photosynthesis_lab: {
     key: "photosynthesis_lab",
     name: "Virtual lab: photosynthesis and light",

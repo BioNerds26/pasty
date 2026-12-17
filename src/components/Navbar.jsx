@@ -7,6 +7,7 @@ import { usePilot } from "../lib/maintenance";
 import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
 import BrandLogo from "./BrandLogo";
+import MascotOwl from "./MascotOwl";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "./ThemeToggle";
 
@@ -57,12 +58,15 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl print:hidden">
-      <div className={cx(pageWidth(pathname), "grid h-16 grid-cols-2 items-center md:grid-cols-[1fr_auto_1fr]")}>
-        {/* Left: logo */}
-        <Link to="/" className="flex items-center gap-2.5 justify-self-start">
-          <BrandLogo />
-          <span className="text-lg font-semibold tracking-tight">Pasty</span>
-        </Link>
+      <div className={cx(pageWidth(pathname), "relative grid h-16 grid-cols-2 items-center md:grid-cols-[1fr_auto_1fr]")}>
+        {/* Left: logo, and the owl in the same row so it can only ever move inside the header. */}
+        <div className="flex items-center justify-self-start">
+          <Link to="/" className="flex items-center gap-2.5">
+            <BrandLogo />
+            <span className="text-lg font-semibold tracking-tight">Pasty</span>
+          </Link>
+          <MascotOwl />
+        </div>
 
         {/* Center: primary links (desktop) */}
         <nav className="hidden items-center gap-1 rounded-full border border-border/60 bg-card/60 p-1 md:flex">
