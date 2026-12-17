@@ -349,7 +349,7 @@ export default function QuestionCard({
     const graded = gradeLabelDiagram(question, finalAnswers);
     onDraft({ labelAnswers: finalAnswers, labelSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
-    onAnswered(question.id, resultStatus, graded);
+    onAnswered(question.id, resultStatus, graded, { marks: graded.score, max: graded.maxMarks });
     if (guest) return;
     await saveAnswer({
       answer_text: JSON.stringify(finalAnswers),

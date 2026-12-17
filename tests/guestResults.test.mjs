@@ -209,8 +209,8 @@ test("every answer the card reports carries its mark", () => {
   const calls = src.match(/onAnswered\(question\.id,[^;]*\);/g) ?? [];
   assert.equal(
     calls.length,
-    9,
-    "nine places report an answer: mcq, six auto-marked formats, and the two self-mark paths"
+    10,
+    "ten places report an answer: eight auto-marked formats (mcq, tick_table, matching, complete_table, label_diagram, distinct_answers, numeric, comparison) and the two self-mark paths (submitSelfMark, confirmScore)"
   );
   for (const call of calls) {
     assert.match(call, /\{\s*marks[,:].*max:/, `no marks payload in: ${call}`);
