@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Check, Eye, EyeOff, LoaderCircle, Lock, TriangleAlert } from "lucide-react";
 
 import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayout";
+import DodoSays from "../components/DodoSays";
 import { guestAnswerCount, guestBoard } from "../lib/guest";
 import { normalizeRef, readStoredRef, storeRef } from "../lib/referral";
 import { BOARDS, boardLabel } from "../lib/practice";
@@ -18,6 +19,9 @@ import {
 } from "../lib/username";
 
 const YEARS = ["Year 9", "Year 10", "Year 11", "Year 12", "Other"];
+
+// The one thing Dodo says on the first screen: her name, and the question the form is about to ask.
+export const DODO_SIGNUP_LINE = "I'm Dodo. What are you studying?";
 
 // The board to preselect: from the link (/signup?board=...) first, otherwise the one practised as a guest
 function initialBoard(fromLink) {
@@ -241,8 +245,12 @@ export default function Signup() {
             </p>
           ))}
 
+        {/* Dodo's one question. It is the board question the form already asked, plus when the
+            exam is, and it is the only thing she adds: no tour, no second screen, no typing. */}
+        <DodoSays lines={[DODO_SIGNUP_LINE]} />
+
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Exam board</legend>
+          <legend className="text-sm font-medium">What are you studying?</legend>
           <div role="radiogroup" aria-label="Exam board" className="grid gap-3">
             {BOARDS.map((b) => {
               const selected = form.board === b.value;
