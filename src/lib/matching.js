@@ -177,6 +177,43 @@ export function normalizePairs(rawSelection, leftLen = Infinity, rightLen = Infi
   return clean;
 }
 
+// How many links a left box may take. Most papers draw one line from a box; some draw three from a single
+// box ("the boxes on the left show parts of a plant cell"), and the component could not draw those at all.
+// The allowance comes from the scheme, box by box, and it is the same number gradeMatching() allows, so the
+// interface and the marker can never disagree about how many lines a box holds.
+export function leftLinkAllowance(correctPairs, lIdx, oneLinePerLeft = true) {
+  if (!oneLinePerLeft) return Infinity;
+  let drawn = 0;
+  for (const [l] of correctPairs ?? []) if (l === lIdx) drawn += 1;
+  return Math.max(1, drawn);
+}
+
+// The pair list after the student links lIdx to rIdx, or unlinks it when that link is already there.
+// A box already holding its allowance gives up its oldest link to make room for the new one, which is
+// exactly what a one-link box has always done when the student taps a different option.
+export function toggleLink(
+  pairs,
+  lIdx,
+  rIdx,
+  { correctPairs = [], oneLinePerLeft = true, oneLinePerRight = false } = {}
+) {
+  const current = Array.isArray(pairs) ? pairs : [];
+  const exists = current.some(([l, r]) => l === lIdx && r === rIdx);
+
+  let next = current.filter(([l, r]) => !(l === lIdx && r === rIdx));
+  if (oneLinePerRight) next = next.filter(([l, r]) => r !== rIdx);
+  if (exists) return next;
+
+  const allowance = leftLinkAllowance(correctPairs, lIdx, oneLinePerLeft);
+  const held = next.filter(([l]) => l === lIdx);
+  if (Number.isFinite(allowance) && held.length >= allowance) {
+    const drop = new Set(held.slice(0, held.length - allowance + 1).map(([l, r]) => `${l}:${r}`));
+    next = next.filter(([l, r]) => !drop.has(`${l}:${r}`));
+  }
+
+  return [...next, [lIdx, rIdx]];
+}
+
 export function hasAnyLink(selection) {
   return normalizePairs(selection).length > 0;
 }

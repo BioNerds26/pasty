@@ -5,6 +5,7 @@ import {
   hasAnyLink,
   normalizeMatchingOptions,
   normalizePairs,
+  toggleLink,
 } from "../lib/matching";
 import { cx } from "../lib/utils";
 
@@ -94,20 +95,13 @@ export default function MatchingQuestion({
   const connect = useCallback(
     (lIdx, rIdx) => {
       if (locked) return;
-      const exists = pairs.some(([l, r]) => l === lIdx && r === rIdx);
-      let next = pairs.filter(([l, r]) => {
-        if (l === lIdx && r === rIdx) return false;
-        if (oneLinePerLeft && l === lIdx) return false;
-        if (oneLinePerRight && r === rIdx) return false;
-        return true;
-      });
-      if (!exists) {
-        next = [...next, [lIdx, rIdx]];
-      }
+      // A box takes as many lines as the scheme draws from it: one where the paper draws one, three where
+      // it draws three. The rule lives in matching.js so the tests can drive the same function.
+      const next = toggleLink(pairs, lIdx, rIdx, { correctPairs, oneLinePerLeft, oneLinePerRight });
       onChangePairs?.(normalizePairs(next, left.length, right.length));
       setActiveSide(null);
     },
-    [locked, pairs, oneLinePerLeft, oneLinePerRight, onChangePairs, left.length, right.length]
+    [locked, pairs, correctPairs, oneLinePerLeft, oneLinePerRight, onChangePairs, left.length, right.length]
   );
 
   function handleLeftClick(lIdx) {
