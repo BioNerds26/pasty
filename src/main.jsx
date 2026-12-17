@@ -37,8 +37,21 @@ createRoot(document.getElementById("root")).render(
 // Offline support: only in the real (production) site, never while developing.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
+    // updateViaCache: "none" matters as much as the worker itself: without it the browser may
+    // serve sw.js from its HTTP cache for up to 24 hours, so a new worker is never even seen.
+    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {
       // Not critical: Pasty simply works without the offline cache.
     });
+  });
+  // A tab that stays open across a deploy asks for a new worker when it comes back to the
+  // foreground, so the next page load inside it is the deployed build rather than the one it
+  // started with. Nothing here reloads the page under the student: an answer in progress is worth
+  // more than an instant update.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    navigator.serviceWorker
+      .getRegistration()
+      .then((registration) => registration?.update())
+      .catch(() => {});
   });
 }
