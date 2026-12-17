@@ -27,6 +27,27 @@ const GROUP_HEADER = /^\[\[group\s+(.+?)\]\]$/i;
 const LADDER_HEADER = /^\[\[ladder\s+(.+?)\]\]$/i;
 const GROUP_END = /^\[\[end\]\]$/i;
 const AVP_PREFIX = /^\[\[avp\]\]\s*/i;
+
+// A scheme prints a placeholder where any acceptable point earns the mark: a bare "AVP", "AVP e.g.
+// obesity", "any one of: A / B / C", "any other valid point". A student never writes that line, so
+// it must never become a tick box worth a mark. It lands as an open-set point instead: shown,
+// never auto-credited. formatSuggester's OPEN_SET is the same vocabulary; the list lives here so
+// the bulk import and the admin form cannot drift apart.
+const OPEN_SET_POINT =
+  /^(?:avp\b|any (?:one|two|three|four|five|\d+) of\b|any other (?:valid|suitable|reasonable|appropriate)\b|any (?:other )?appropriate\b)/i;
+
+export function isOpenSetPoint(text) {
+  return OPEN_SET_POINT.test(String(text ?? "").replace(/\s+/g, " ").trim());
+}
+
+// The import writes its points back as one text block, so a placeholder has to carry the marker
+// with it: this is the one place a bulk row and a typed row are made to say the same thing.
+export function markOpenSetLines(lines) {
+  return (Array.isArray(lines) ? lines : [])
+    .map((line) => String(line ?? "").trim())
+    .filter(Boolean)
+    .map((line) => (isOpenSetPoint(line) && !AVP_PREFIX.test(line) ? `[[avp]] ${line}` : line));
+}
 // A line that is printed in the scheme but is not something a student writes: a routing step in a
 // key ("Go to 5"), a heading, a worked line. It is kept for reference and is never a point, so it
 // can never be ticked and never counts towards a ladder.
@@ -123,7 +144,7 @@ export function parsePoints(text) {
       const avp = AVP_PREFIX.test(trimmed);
       const body = (avp ? trimmed.replace(AVP_PREFIX, "") : trimmed.replace(BULLET, "")).trim();
       if (!body) return;
-      out.push(avp ? { text: body, avp: true } : body);
+      out.push(avp || isOpenSetPoint(body) ? { text: body, avp: true } : body);
     });
   return out;
 }
@@ -223,7 +244,10 @@ export function markSchemePlan(question) {
     const rawText = textOf(entry);
     if (typeof rawText !== "string" || !rawText.trim()) return;
     const trimmed = rawText.trim();
-    const avp = (entry && typeof entry === "object" && Boolean(entry.avp)) || classifyLine(trimmed).kind === "avp";
+    const avp =
+      (entry && typeof entry === "object" && Boolean(entry.avp)) ||
+      classifyLine(trimmed).kind === "avp" ||
+      isOpenSetPoint(trimmed.replace(AVP_PREFIX, ""));
     const text = trimmed.replace(AVP_PREFIX, "").trim();
     if (!text) return;
     const explicit = entry && typeof entry === "object" && "group" in entry;
