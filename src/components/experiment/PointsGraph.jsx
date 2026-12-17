@@ -1,8 +1,9 @@
 // src/components/experiment/PointsGraph.jsx
 //
 // The graph is drawn from the student's own points as he records them. A "no change" reading is
-// a real point, not a gap: the enzyme was denatured, so there is no time to plot, and it is drawn
-// at the top of the axis as an open circle.
+// a real point, not a gap: the enzyme was denatured, so there was no time to record, and it is
+// drawn on the line for the longest wait the bench allows, as an open circle, with its label
+// saying what it means. A point above the axis would have no value a student could read off it.
 import { NO_CHANGE_SECONDS } from "../../lib/experiments";
 
 const W = 330;
@@ -20,7 +21,8 @@ export default function PointsGraph({ rows }) {
     tempC: row.tempC,
     mean: row.mean,
     noChange: row.mean === null && row.readings.every((r) => r.noChange || r.excluded),
-    y: row.mean === null ? PAD.top : yOf(row.mean),
+    // on the 120 s gridline, inside the plot: the wait was 120 s, and the label carries the rest
+    y: row.mean === null ? yOf(NO_CHANGE_SECONDS) : yOf(row.mean),
     x: xOf(row.tempC),
   }));
 
@@ -28,9 +30,9 @@ export default function PointsGraph({ rows }) {
   const caption =
     "Each point is a reading you recorded" +
     (points.some((p) => p.mean === null)
-      ? ', and the open circle is a "no change" reading, plotted at the top of the axis'
+      ? `, and the open circle sits on the ${NO_CHANGE_SECONDS} s line because the student waited that long and the iodine never cleared: it means "no change", not ${NO_CHANGE_SECONDS} seconds`
       : "") +
-    `. Waited up to ${NO_CHANGE_SECONDS} s.`;
+    ".";
   const yTicks = [0, 30, 60, 90, 120];
   const xTicks = [10, 20, 30, 40, 50, 60];
 
