@@ -1,88 +1,16 @@
 // A cell the matcher rejects gets a second opinion, and nothing else changes.
 //
-// Three things are proved here without a network:
-//   1. The negation guard: a sentence that denies the point is not accepted, however the words
-//      around it are written. An accepted answer that carries the negator itself is exempt.
-//   2. A rejection is escalated, never silently dropped: gradeCompleteTable lists every rejected
+// Two things are proved here without a network:
+//   1. A rejection is escalated, never silently dropped: gradeCompleteTable lists every rejected
 //      free-text cell, and only free-text cells worth marks.
-//   3. One wait per submission: every rejected cell is asked at the same time, the whole table is
+//   2. One wait per submission: every rejected cell is asked at the same time, the whole table is
 //      capped by one budget, and any failure leaves the matcher's verdict exactly as it was.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gradeCompleteTable, isCellAnswerCorrect, matchCellAnswer, negationBlocks } from "../src/lib/completeTable.js";
+import { gradeCompleteTable, isCellAnswerCorrect } from "../src/lib/completeTable.js";
 import { checkRejectedCells } from "../src/lib/secondOpinion.js";
 
-/* ---------------------------------- 1. the negation guard ---------------------------------- */
-
-const rising = { kind: "short", accepted: ["the rate increases"] };
-
-test("a denied point is not accepted", () => {
-  for (const answer of [
-    "the rate does not increase",
-    "the rate does not increase at all",
-    "no increase in the rate",
-    "the rate never increases",
-    "it is not true that the rate increases",
-  ]) {
-    assert.equal(isCellAnswerCorrect(rising, answer), false, answer);
-  }
-});
-
-test("the same point stated plainly is still accepted", () => {
-  assert.equal(isCellAnswerCorrect(rising, "the rate increases"), true);
-});
-
-test("a sentence around the point is escalated, not silently marked wrong", () => {
-  // The matcher compares the whole cell, so extra words are a rejection - and a rejection is
-  // exactly what the second opinion exists for.
-  const graded = gradeCompleteTable(
-    { max_marks: 1, options: { rows: [{ id: "r0", cells: [{ id: "c1", kind: "short", accepted: ["the rate increases"], marks: 1 }] }] } },
-    { c1: "the rate increases as temperature rises" }
-  );
-  assert.deepEqual(graded.secondOpinion.map((c) => c.cellId), ["c1"]);
-});
-
-test("the opposite direction is not accepted", () => {
-  const higher = { kind: "short", accepted: ["higher"] };
-  assert.equal(isCellAnswerCorrect(higher, "lower"), false);
-  assert.equal(isCellAnswerCorrect(higher, "it is lower than before"), false);
-  assert.equal(isCellAnswerCorrect(higher, "higher"), true);
-});
-
-test("an accepted answer that carries the negator itself is exempt", () => {
-  const noNucleus = { kind: "short", accepted: ["no nucleus"] };
-  assert.equal(isCellAnswerCorrect(noNucleus, "no nucleus"), true);
-  // "there is no nucleus" is a rejection for the old reason (extra words), not for a denial:
-  // the guard must not block an answer whose own accepted wording carries the negator.
-  assert.equal(negationBlocks("no nucleus", "there is no nucleus"), false);
-  // and its opposite is still wrong
-  assert.equal(isCellAnswerCorrect(noNucleus, "has a nucleus"), false);
-});
-
-test("a negator far from the matched term does not block a match", () => {
-  // "not" sits outside the four-word window around the term, and the answer is a match.
-  const cell = { kind: "short", accepted: ["thermostat"] };
-  assert.equal(negationBlocks("thermostat", "a thermostat is what we need here, not a bunsen burner"), false);
-  assert.equal(isCellAnswerCorrect(cell, "a thermostat"), true);
-});
-
-test("the reported answer still passes", () => {
-  const enzyme = { kind: "short", accepted: ["thermostatically controlled water-bath", "insulation", "lid"] };
-  assert.equal(isCellAnswerCorrect(enzyme, "thermostat"), true);
-  assert.equal(isCellAnswerCorrect(enzyme, "a thermostat"), true);
-  assert.equal(isCellAnswerCorrect(enzyme, "the thermostat was not used"), false);
-  assert.equal(isCellAnswerCorrect(enzyme, "thermometer"), false);
-});
-
-test("matchCellAnswer reports which accepted answer was matched", () => {
-  const cell = { kind: "short", accepted: ["lid", "thermostat"] };
-  assert.deepEqual(matchCellAnswer(cell, "a thermostat").ok, true);
-  assert.equal(matchCellAnswer(cell, "a thermostat").accepted, "thermostat");
-  assert.equal(matchCellAnswer(cell, "thermometer").ok, false);
-  assert.equal(matchCellAnswer(cell, "no thermostat").ok, false);
-});
-
-/* ------------------------------- 2. rejections are escalated ------------------------------- */
+/* ------------------------------- 1. rejections are escalated ------------------------------- */
 
 const table = {
   id: "q1",
@@ -130,7 +58,7 @@ test("a cell accepted by the second opinion scores, and never more than the cell
   assert.equal(after.isCorrect, true);
 });
 
-/* ---------------------------------- 3. one wait per submission ---------------------------------- */
+/* ---------------------------------- 2. one wait per submission ---------------------------------- */
 
 const cells = ["c1", "c2", "c3", "c4", "c5", "c6"].map((cellId) => ({ cellId, answer: "something", marks: 1 }));
 

@@ -246,69 +246,6 @@ function listAnswersMatch(inputItems, targetItems) {
   return true;
 }
 
-// Words that deny or reverse the point a student has just written. A cell that only looked for
-// the term anywhere in the sentence used to accept "it does not increase" as "increases"; these
-// are checked in the four words before the term that matched.
-const NEGATORS = new Set([
-  "not", "no", "never", "without", "cannot", "cant", "nor", "none", "nothing",
-  "doesnt", "dont", "isnt", "arent", "wasnt", "wont", "fails", "failed", "lack", "lacks",
-]);
-const OPPOSITES = [
-  ["increase", "decrease"], ["increases", "decreases"], ["increased", "decreased"],
-  ["rising", "falling"], ["rises", "falls"], ["rise", "fall"],
-  ["higher", "lower"], ["high", "low"], ["more", "less"], ["faster", "slower"],
-  ["positive", "negative"], ["absorbs", "releases"], ["absorb", "release"],
-  ["gains", "loses"], ["greater", "smaller"], ["larger", "smaller"], ["up", "down"],
-];
-
-function wordsOf(val) {
-  return cleanText(val).split(" ").filter(Boolean);
-}
-
-// True when the student's words deny the accepted point, or state its opposite, close to the term
-// that matched. An accepted answer that carries the negator itself ("no nucleus", "no change") is
-// never blocked by it.
-export function negationBlocks(acceptedAnswer, rawInput) {
-  const accepted = wordsOf(acceptedAnswer);
-  if (!accepted.length || accepted.some((w) => NEGATORS.has(w))) return false;
-  const words = wordsOf(rawInput);
-  if (!words.length) return false;
-
-  // The word to look around is the most distinctive one the scheme accepts, never "the" or "a".
-  const distinctive = accepted
-    .filter((w) => !IGNORED_WORDS.has(w) && w.length >= 3)
-    .sort((a, b) => b.length - a.length)[0] ?? accepted[0];
-  const sameWord = (w, target) =>
-    w === target || (target.length >= 8 && w.startsWith(target)) || (w.length >= 8 && target.startsWith(w));
-
-  let at = words.findIndex((w) => sameWord(w, distinctive));
-  if (at < 0) at = words.findIndex((w) => accepted.some((a) => sameWord(w, a)));
-  if (at < 0) at = 0;
-
-  // Four words either side of the matched word: "no thermostat", "thermostat was not used".
-  const window = words.slice(Math.max(0, at - 4), at + 5);
-  if (window.some((w) => NEGATORS.has(w))) return true;
-
-  for (const [a, b] of OPPOSITES) {
-    if (!accepted.includes(a) && !accepted.includes(b)) continue;
-    const opposite = accepted.includes(a) ? b : a;
-    if (window.includes(opposite)) return true;
-  }
-  return false;
-}
-
-// Which accepted answer, if any, the student's words match, and whether a denial got in the way.
-export function matchCellAnswer(cell, rawInput) {
-  if (!cell.accepted?.length) return { ok: false, blocked: false };
-  for (const accepted of cell.accepted) {
-    if (acceptedMatches(cell, accepted, rawInput)) {
-      if (negationBlocks(accepted, rawInput)) return { ok: false, blocked: true, accepted };
-      return { ok: true, accepted };
-    }
-  }
-  return { ok: false, blocked: false };
-}
-
 function acceptedMatches(cell, accRaw, rawInput) {
   const input = cleanText(rawInput);
   if (!input || !accRaw) return false;
@@ -346,7 +283,7 @@ function acceptedMatches(cell, accRaw, rawInput) {
 
 export function isCellAnswerCorrect(cell, rawInput) {
   if (!cleanText(rawInput) || !cell.accepted?.length) return false;
-  return matchCellAnswer(cell, rawInput).ok;
+  return cell.accepted.some((accRaw) => acceptedMatches(cell, accRaw, rawInput));
 }
 
 export function gradeCompleteTable(question, rawAnswers = {}, options = {}) {
