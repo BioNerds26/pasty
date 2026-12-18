@@ -67,3 +67,14 @@ test("nothing is lost or duplicated on a multi-reference stem", () => {
   const segments = stemSegments(stem, media);
   assert.equal(segments.map((s) => s.text + (s.trailing ?? "")).join(""), stem);
 });
+
+// The caption the chip opens must be the question's own words, not the file name's guess.
+test("a chip opens the image under the name the stem used", async () => {
+  const { chipTarget } = await import("../src/lib/stemSegments.js");
+  const media = { url: "/fig_2.png", label: "Fig. 2", isTable: false };
+  const target = chipTarget({ type: "ref", text: "Fig. 1.2", media });
+  assert.equal(target.label, "Fig. 1.2");
+  assert.equal(target.url, "/fig_2.png");
+  assert.equal(chipTarget({ type: "text", text: "x" }), null);
+  assert.equal(chipTarget({ type: "ref", media }).label, "Fig. 2");
+});

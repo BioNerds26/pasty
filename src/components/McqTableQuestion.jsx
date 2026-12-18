@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleCheck, CircleX } from "lucide-react";
 import { cx } from "../lib/utils";
 import { parseMcqTableOptions } from "../lib/mcqTable";
@@ -14,6 +14,24 @@ export default function McqTableQuestion({
     () => parseMcqTableOptions(question?.options),
     [question?.options]
   );
+
+  // The same measured affordance as the tick table: when the option table is wider than the phone, a
+  // fade and one line say so, and both disappear as soon as they are not needed.
+  const scrollRef = useRef(null);
+  const [moreToScroll, setMoreToScroll] = useState(false);
+  const measureScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setMoreToScroll(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+  };
+  useEffect(() => {
+    measureScroll();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measureScroll);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [headers.length, rows.length]);
 
   const locked = review || (!exam && Boolean(selected));
   const mcqCorrect = selected && selected === question?.correct_option;
@@ -34,11 +52,14 @@ export default function McqTableQuestion({
         </p>
       )}
 
-      <div
-        role="radiogroup"
-        aria-label="Answer options table"
-        className="min-w-0 max-w-full overflow-x-auto [contain:paint] rounded-xl border border-border/60 bg-card"
-      >
+      <div className="relative">
+        <div
+          ref={scrollRef}
+          onScroll={measureScroll}
+          role="radiogroup"
+          aria-label="Answer options table"
+          className="min-w-0 max-w-full overflow-x-auto [contain:paint] rounded-xl border border-border/60 bg-card"
+        >
         <table className="w-full border-collapse text-center text-xs sm:text-base">
           <thead>
             <tr className="border-b border-border/60 bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -125,7 +146,19 @@ export default function McqTableQuestion({
             })}
           </tbody>
         </table>
+        </div>
+        {moreToScroll && (
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-10 rounded-r-xl bg-gradient-to-l from-card via-card/80 to-transparent"
+            aria-hidden="true"
+          />
+        )}
       </div>
+      {moreToScroll && (
+        <p className="text-[11px] text-muted-foreground">
+          More columns to the right: swipe the table sideways.
+        </p>
+      )}
 
       {!exam && (selected || review) && (
         <div
