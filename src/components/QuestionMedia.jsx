@@ -167,7 +167,7 @@ export function InlineImageBox({ item, compactHeight = false, onHide = null }) {
               ? "max-h-none w-[165%] max-w-none sm:w-[140%]"
               : compactHeight
                 ? "max-h-56 w-auto max-w-full"
-                : "h-auto w-full max-w-full"
+                : "h-auto w-full max-w-full max-h-[min(45vh,420px)]"
           )}
         />
       </div>
