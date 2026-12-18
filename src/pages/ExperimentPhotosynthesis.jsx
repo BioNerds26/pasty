@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-import QuestionCard from "../components/QuestionCard";
+import LabAnswerQuestion from "../components/experiment/LabAnswerQuestion";
 import LimitingFactorScene from "../components/experiment/LimitingFactorScene";
 import RateGraph from "../components/experiment/RateGraph";
 import RateTable from "../components/experiment/RateTable";
@@ -61,8 +61,6 @@ export default function ExperimentPhotosynthesis() {
   const [trials, setTrials] = useState([]);
   const [run, setRun] = useState(null);
   const [tapped, setTapped] = useState(null);
-  const [bank, setBank] = useState(null);
-  const [bankError, setBankError] = useState("");
   const [bankResult, setBankResult] = useState(null);
   const [draft, setDraft] = useState({});
   const trialId = useRef(0);
@@ -156,25 +154,6 @@ export default function ExperimentPhotosynthesis() {
     },
   ]);
 
-  // The bank question is read from the same table the practice pages use.
-  useEffect(() => {
-    if (stage !== "question" || bank || bankError) return undefined;
-    let alive = true;
-    supabase
-      .from("questions")
-      .select("*")
-      .eq("id", PHOTO_EXPERIMENT.bankQuestionId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!alive) return;
-        if (error) setBankError(error.message);
-        else if (!data) setBankError("The question bank did not return that question.");
-        else setBank(data);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [stage, bank, bankError]);
 
   const running = run?.stage === "running";
   const reading = run?.stage === "reading";
@@ -327,33 +306,13 @@ export default function ExperimentPhotosynthesis() {
 
       {stage === "question" && (
         <div className="mt-3 space-y-3">
-          <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
-            <p className="text-[12px] leading-snug">
-              The same skill in Cambridge&apos;s words. This is a real Paper 6 question from the bank,{" "}
-              {PHOTO_EXPERIMENT.bankQuestionCode}.
-            </p>
-          </div>
-          {bankError && (
-            <p className="rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
-              The question did not load: {bankError}
-            </p>
-          )}
-          {!bank && !bankError && <p className="text-[12px] text-muted-foreground">Loading the question…</p>}
-          {bank && (
-            <QuestionCard
-              key={bank.id}
-              question={bank}
-              userId={user?.id ?? null}
-              mode="tutor"
-              draft={draft}
-              onDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-              bookmarked={false}
-              onToggleBookmark={noop}
-              onAnswered={(id, result) => setBankResult(result)}
-              isLast
-              onNext={noop}
-            />
-          )}
+          <LabAnswerQuestion
+            anchor={PHOTO_EXPERIMENT.anchor}
+            userId={user?.id ?? null}
+            onMarked={setBankResult}
+            draft={draft}
+            onDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+          />
 
           {bankResult && (
             <div className="rounded-2xl border border-border/60 bg-card p-4">
