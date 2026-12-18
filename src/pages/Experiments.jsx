@@ -48,25 +48,26 @@ function LabCard({ lab }) {
     <li>
       <Link
         to={lab.path}
-        className="block min-w-0 rounded-2xl border border-border/60 bg-card p-4 transition hover:border-primary/60 hover:bg-muted/40 active:scale-[0.995] sm:p-5"
+        className="block min-w-0 overflow-hidden rounded-2xl border border-border/60 bg-card transition hover:border-primary/60 active:scale-[0.995]"
       >
-        <div className="flex items-start gap-3">
-          <span className="flex size-[72px] shrink-0 items-center justify-center rounded-xl border border-border/50 bg-background p-1.5">
-            <LabStill labKey={lab.key} className="h-full w-full" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <h2 className="min-w-0 text-base font-semibold leading-snug tracking-tight">{lab.title}</h2>
-              <ArrowRight className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-            </div>
-            <div className="mt-1.5">
-              <Progress lab={lab} />
-            </div>
-          </div>
+        {/* The bench across the top of the card, fading into it, so the title sits on the card
+            itself rather than on a drawing. */}
+        <div className="relative h-24 overflow-hidden rounded-t-2xl bg-gradient-to-b from-sky-50 to-card">
+          <LabStill labKey={lab.key} className="absolute inset-0 h-full w-full" />
+          <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-card to-transparent" />
         </div>
 
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{lab.promise}</p>
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+        <div className="p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="min-w-0 text-base font-semibold leading-snug tracking-tight">{lab.title}</h2>
+            <ArrowRight className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+          </div>
+          <div className="mt-1.5">
+            <Progress lab={lab} />
+          </div>
+
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{lab.promise}</p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <Clock3 className="size-3.5" aria-hidden="true" />
             {lab.minutes} minutes
@@ -75,6 +76,7 @@ function LabCard({ lab }) {
             <Target className="size-3.5" aria-hidden="true" />
             {lab.skill}
           </span>
+          </div>
         </div>
       </Link>
     </li>
