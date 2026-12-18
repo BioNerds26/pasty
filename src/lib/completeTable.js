@@ -127,6 +127,39 @@ export function normalizeCompleteTableOptions(rawOptions) {
       }))
     : [];
 
+  // Heading cells: the top row of the table, which the paper sometimes asks the student to write
+  // ("headings to include the test and the drink identified"). They are ordinary cells: the same
+  // kinds, the same accepted lists, the same matcher, and they can belong to a group. A row that
+  // declares none is untouched, which is every row that existed before this.
+  const headings = Array.isArray(parsed?.headings)
+    ? parsed.headings.map((cell, hIdx) => {
+        const kind =
+          cell?.kind === "short" || cell?.kind === "choice" || cell?.kind === "symbol"
+            ? cell.kind
+            : "short";
+        const cellId = cell?.id ?? `h${hIdx}`;
+        const label = cell?.label ?? columns[hIdx] ?? `Heading ${hIdx + 1}`;
+        const accepted = Array.isArray(cell?.accepted)
+          ? cell.accepted.map((a) => String(a).trim()).filter(Boolean)
+          : cell?.answer
+            ? [String(cell.answer).trim()]
+            : [];
+        const rawMarks = cell?.marks;
+        const cellMarks = rawMarks === null || rawMarks === undefined || rawMarks === "" ? 1 : Number(rawMarks);
+        return {
+          id: cellId,
+          kind,
+          label,
+          placeholder: cell?.placeholder || (kind === "choice" ? "Tap to choose..." : "Type heading..."),
+          accepted,
+          displayAnswer: String(cell?.displayAnswer ?? accepted[0] ?? ""),
+          choices: Array.isArray(cell?.choices) ? cell.choices : null,
+          strictExact: Boolean(cell?.strictExact),
+          marks: Number.isFinite(cellMarks) && cellMarks >= 0 ? cellMarks : 1,
+        };
+      })
+    : [];
+
   // Linked cells: a group earns its marks only when every cell in it is right, and a cell
   // inside a group earns nothing on its own. A table with no groups scores exactly as before.
   const groups = Array.isArray(parsed?.groups)
@@ -171,13 +204,16 @@ export function normalizeCompleteTableOptions(rawOptions) {
     ? parsed.distinctCellsOnly.map((c) => String(c ?? "").trim()).filter(Boolean)
     : [];
 
-  return { columns, choiceBank, sourceTableImage, rows, groups, distinctCells, distinctAliases, distinctCellsOnly };
+  return { columns, choiceBank, sourceTableImage, headings, rows, groups, distinctCells, distinctAliases, distinctCellsOnly };
 
 }
 
 export function getEditableCells(rawOptions) {
-  const { rows } = normalizeCompleteTableOptions(rawOptions);
-  return rows.flatMap((r) => r.cells.filter((c) => c.kind !== "given"));
+  const { headings, rows } = normalizeCompleteTableOptions(rawOptions);
+  return [
+    ...headings.filter((c) => c.kind !== "given"),
+    ...rows.flatMap((r) => r.cells.filter((c) => c.kind !== "given")),
+  ];
 }
 
 export function hasAnyTableEntry(answers) {
@@ -704,6 +740,13 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
   }
 
   const seenIds = new Set();
+  for (let h = 0; h < table.headings.length; h += 1) {
+    const cell = table.headings[h];
+    if (seenIds.has(cell.id)) {
+      return { ok: false, error: `The heading cell id "${cell.id}" is used twice. Every cell needs its own id.` };
+    }
+    seenIds.add(cell.id);
+  }
   for (let r = 0; r < table.rows.length; r += 1) {
     const row = table.rows[r];
     if (row.cells.length !== table.columns.length) {
@@ -795,6 +838,7 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
     value: {
       columns: table.columns,
       rows: table.rows,
+      ...(table.headings.length ? { headings: table.headings } : {}),
       ...(table.groups.length
         ? {
             // The default mode is left off the saved object, so a row that does not use it is
