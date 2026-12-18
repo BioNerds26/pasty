@@ -36,12 +36,14 @@ import QuestionCard from "../components/QuestionCard";
 import DenatureScene from "../components/experiment/DenatureScene";
 import LabAnswerQuestion from "../components/experiment/LabAnswerQuestion";
 import LabPrediction from "../components/experiment/LabPrediction";
+import DodoSlot from "../components/experiment/DodoSlot";
 import PointsGraph from "../components/experiment/PointsGraph";
 import ResultsTable from "../components/experiment/ResultsTable";
 import { IodineTube, LabHeader, Stopwatch, Thermometer } from "../components/experiment/LabKit";
 import { useAuth } from "../lib/auth";
 import { ENZYME_LAB } from "../features/defs/enzymeLab";
 import { predictionFor, predictionLine } from "../lib/labPrediction";
+import { scriptFor } from "../lib/labScript";
 import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -153,7 +155,7 @@ const STEP_LABELS = ["The promise", "Watch", "Do it", "The question"];
 
 function stepIndex(step) {
   if (step === "promise") return 0;
-  if (step === "watch") return 1;
+  if (step === "watch" || step === "hook") return 1;
   if (step === "question") return 3;
   return 2;
 }
@@ -464,6 +466,16 @@ export default function ExperimentEnzyme() {
             prediction={predictionFor(ENZYME_LAB.key)}
             onChoose={(choiceIndex) => {
               setPredictionChoice(choiceIndex);
+              setStep("hook");
+            }}
+          />
+        )}
+
+        {/* 1c. Dodo's 80-second hook, or the script while the film is being made ----------------- */}
+        {step === "hook" && (
+          <DodoSlot
+            script={scriptFor(ENZYME_LAB.key)}
+            onContinue={() => {
               setStep("watch");
               setBeat(0);
               setWatching(true);
