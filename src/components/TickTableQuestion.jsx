@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, CircleCheck, CircleX, X } from "lucide-react";
 import {
   countTotalTicks,
@@ -19,6 +19,25 @@ export default function TickTableQuestion({
 }) {
   const { statementHeader, columns, onePerRow, maxTicks, rows, tolerance, thresholds, deductWrongTicks } =
     useMemo(() => normalizeTickTableOptions(question?.options), [question?.options]);
+
+  // Is there more table than screen? Measured, not guessed: the hint and the fade only exist when the
+  // table really does extend past the edge, and they go away as soon as it does not.
+  const scrollRef = useRef(null);
+  const [moreToScroll, setMoreToScroll] = useState(false);
+  const measureScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setMoreToScroll(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+  };
+  useEffect(() => {
+    measureScroll();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measureScroll);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [columns.length, rows.length]);
+
 
   // A converted row scores the way its mark scheme does, and 0610 mark schemes state that
   // marks are not deducted for errors. The wording has to match, or the page promises a
@@ -84,7 +103,15 @@ export default function TickTableQuestion({
         </div>
       )}
 
-      <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-card">
+      {/* On a phone a tick table with three long column names cannot fit: the names are the question
+          and must not be shortened. So it scrolls, and it says so, because a column off the screen
+          with no hint is the difference between a hard question and an unanswerable one. */}
+      <div className="relative">
+        <div
+          ref={scrollRef}
+          onScroll={measureScroll}
+          className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-card"
+        >
         <table className="w-full border-collapse text-left text-sm sm:text-base">
           <thead>
             <tr className="border-b border-border/60 bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -112,7 +139,7 @@ export default function TickTableQuestion({
                     isSingleColumn && !locked && "cursor-pointer hover:bg-muted/40"
                   )}
                 >
-                  <td className="px-3 py-3.5 leading-snug text-foreground sm:px-4">{row.text}</td>
+                  <td className="break-words px-3 py-3.5 leading-snug text-foreground sm:px-4">{row.text}</td>
 
                   {columns.map((_, cIdx) => {
                     const isChecked = pickedCols.includes(cIdx);
@@ -185,7 +212,19 @@ export default function TickTableQuestion({
             })}
           </tbody>
         </table>
+        </div>
+        {moreToScroll && (
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-10 rounded-r-xl bg-gradient-to-l from-card via-card/80 to-transparent"
+            aria-hidden="true"
+          />
+        )}
       </div>
+      {moreToScroll && (
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          More columns to the right: swipe the table sideways.
+        </p>
+      )}
 
       {!exam && !submitted && (
         <div className="flex justify-end">
