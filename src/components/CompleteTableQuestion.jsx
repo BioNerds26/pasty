@@ -19,7 +19,7 @@ export default function CompleteTableQuestion({
   onSubmit,
   saving = false,
 }) {
-  const { rows, choiceBank } = useMemo(
+  const { headings, rows, choiceBank } = useMemo(
     () => normalizeCompleteTableOptions(question?.options),
     [question?.options]
   );
@@ -56,6 +56,75 @@ export default function CompleteTableQuestion({
           </button>
         )}
       </div>
+
+      {/* Heading cells: the top row of the table, when the paper asks the student to write it
+          ("headings to include the test and the drink identified"). They are ordinary cells, so
+          they are drawn with the same inputs and marked by the same matcher as any other. A table
+          that declares none draws nothing here, which is every table that existed before this. */}
+      {headings.length > 0 && (
+        <div data-table-headings className="rounded-xl border border-border/60 bg-card p-4">
+          <p className="mb-3 text-xs font-medium text-muted-foreground">
+            Write the headings for your table.
+          </p>
+          <div className={cx("grid gap-3", headings.length > 1 && "sm:grid-cols-2")}>
+            {headings.map((cell) => {
+              const val = answers[cell.id] ?? "";
+              const cellRes = result?.cellResults?.[cell.id];
+              const choices = cell.choices?.length ? cell.choices : choiceBank;
+              const tone = !submitted
+                ? "border-border/70 bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+                : cellRes?.isCorrect
+                  ? "border-emerald-500 bg-emerald-500/10"
+                  : "border-red-500 bg-red-500/10";
+
+              return (
+                <div key={cell.id} className="space-y-1.5">
+                  <label className="block text-xs font-medium text-muted-foreground">{cell.label}</label>
+                  {cell.kind === "choice" && choices.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {choices.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={locked}
+                          aria-pressed={val === opt}
+                          onClick={() => setCellValue(cell.id, val === opt ? "" : opt)}
+                          className={cx(
+                            "rounded-lg border px-3 py-1.5 text-sm transition disabled:cursor-default",
+                            val === opt
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border/70 bg-card hover:border-primary/60"
+                          )}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className={cx("flex items-center gap-2 rounded-xl border px-3 py-2.5 transition", tone)}>
+                      <input
+                        type="text"
+                        value={val}
+                        disabled={locked}
+                        onChange={(e) => setCellValue(cell.id, e.target.value)}
+                        placeholder={cell.placeholder}
+                        autoComplete="off"
+                        className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60 disabled:cursor-default"
+                      />
+                      {submitted &&
+                        (cellRes?.isCorrect ? (
+                          <Check className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <X className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+                        ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="space-y-3">
         {rows.map((row, rIdx) => {
