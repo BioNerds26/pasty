@@ -11,6 +11,7 @@ import { useParentInvite } from "../lib/parentInvite";
 import { normalizeOptions, visiblePapers } from "../lib/practice";
 import { MAX_FETCH, shuffled } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { studentQuestionFilter } from "../lib/questionGuard";
 import { useYear9Scope } from "../lib/useCorePapers";
 import { useStudentStats } from "../lib/useStudentStats";
 import { cx } from "../lib/utils";
@@ -122,13 +123,15 @@ export default function WelcomeChallenge() {
 
     setPhase("loading");
     (async () => {
-      const { data, error } = await supabase
-        .from("questions")
-        .select("*, topic:topics(chapter_number, title)")
-        .eq("board", board)
-        .eq("format", "mcq")
-        .eq("is_published", true)
-        .limit(MAX_FETCH);
+      const { data, error } = await studentQuestionFilter(
+        supabase
+          .from("questions")
+          .select("*, topic:topics(chapter_number, title)")
+          .eq("board", board)
+          .eq("format", "mcq")
+          .eq("is_published", true)
+          .limit(MAX_FETCH)
+      );
       if (!mounted.current) return;
       if (error) return setPhase("error");
       const playable = (data ?? []).filter(isPlayable).filter((q) => !visible || visible.includes(q.paper));

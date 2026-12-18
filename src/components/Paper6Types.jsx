@@ -23,6 +23,7 @@ import { useEffect, useState } from "react";
 import { applyYearRangeFilter } from "../lib/practice";
 import { countByType, PAPER_6, paper6Families } from "../lib/questionTypes";
 import { supabase } from "../lib/supabase";
+import { studentQuestionFilter } from "../lib/questionGuard";
 import { cx } from "../lib/utils";
 
 function countLine(state, count) {
@@ -45,6 +46,7 @@ export default function Paper6Types({ board, yearRange = "recent", onStart }) {
       .eq("is_published", true)
       .eq("board", board)
       .eq("paper", PAPER_6);
+    q = studentQuestionFilter(q);
     q = applyYearRangeFilter(q, yearRange);
     q.then(({ data: rows, error }) => {
       if (cancelled) return;
