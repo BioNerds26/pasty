@@ -303,7 +303,7 @@ export default function MatchingQuestion({
                     }
                   }}
                   className={cx(
-                    "relative flex min-h-13 items-center justify-between gap-2.5 rounded-xl border p-3.5 text-sm transition select-none",
+                    "tap relative flex min-h-13 items-center justify-between gap-2.5 rounded-xl border p-3.5 text-sm transition select-none",
                     locked ? "cursor-default" : "cursor-pointer",
                     cardTone
                   )}
@@ -409,7 +409,7 @@ export default function MatchingQuestion({
                     }
                   }}
                   className={cx(
-                    "relative flex min-h-13 items-center justify-between gap-2.5 rounded-xl border p-3.5 text-sm transition select-none",
+                    "tap relative flex min-h-13 items-center justify-between gap-2.5 rounded-xl border p-3.5 text-sm transition select-none",
                     locked ? "cursor-default" : "cursor-pointer",
                     cardTone
                   )}

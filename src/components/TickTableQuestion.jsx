@@ -163,7 +163,7 @@ export default function TickTableQuestion({
                             toggleCell(row.id, cIdx);
                           }}
                           className={cx(
-                            "mx-auto inline-flex size-8 items-center justify-center rounded-lg border-2 transition disabled:cursor-default",
+                            "tap mx-auto inline-flex size-8 items-center justify-center rounded-lg border-2 transition disabled:cursor-default",
                             boxClass
                           )}
                         >

@@ -12,7 +12,11 @@ import { AuthProvider } from "./lib/auth";
 import { SiteFlagsProvider } from "./lib/maintenance";
 import { ParentInviteProvider } from "./lib/parentInvite";
 import { UpgradeProvider } from "./lib/upgrade";
+import { installTapFeedback } from "./lib/pressFeedback";
 import "./index.css";
+
+// One listener for every surface marked .tap: the depress is CSS, the haptic is this.
+installTapFeedback();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
