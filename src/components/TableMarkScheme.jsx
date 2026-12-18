@@ -29,7 +29,7 @@ export default function TableMarkScheme({ question, className }) {
       )}
 
       {open && (
-        <div className="rounded-xl border border-border/60 bg-muted/40 p-5">
+        <div className="pop-in rounded-xl border border-border/60 bg-muted/40 p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-sm font-semibold">
               Mark scheme{scheme.label ? ` · ${scheme.label}` : ""}
