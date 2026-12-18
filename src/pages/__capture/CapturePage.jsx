@@ -242,12 +242,10 @@ function McqRow({ q }) {
   return <Card question={q} draft={draft} />;
 }
 
+// No -mx-4 here: the app renders the lab inside main's px-4, and cancelling that padding made the
+// capture narrower than the site, which is how a harness artifact got reported as a clipped button.
 function Lab() {
-  return (
-    <div className="-mx-4">
-      <ExperimentEnzyme />
-    </div>
-  );
+  return <ExperimentEnzyme />;
 }
 
 // Fill the empty cells: every cell answered with its accepted answer except the last, which is wrong.
@@ -342,11 +340,7 @@ function Denature() {
 }
 
 function PhotoLab() {
-  return (
-    <div className="-mx-4">
-      <ExperimentPhotosynthesis />
-    </div>
-  );
+  return <ExperimentPhotosynthesis />;
 }
 
 function Guide() {
