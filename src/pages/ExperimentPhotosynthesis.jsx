@@ -32,6 +32,7 @@ import { useAuth } from "../lib/auth";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
 import { predictionFor, predictionLine } from "../lib/labPrediction";
 import { scriptFor } from "../lib/labScript";
+import { hasRunLab, markLabRun } from "../lib/labProgress";
 import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -163,6 +164,12 @@ export default function ExperimentPhotosynthesis() {
   ]);
 
 
+  // The full script opens once he has run the bench at least once, on this device.
+  const unlocked = hasRunLab("photosynthesis_lab") || rows.length > 0;
+  useEffect(() => {
+    if (rows.length > 0) markLabRun("photosynthesis_lab");
+  }, [rows.length]);
+
   const running = run?.stage === "running";
   const reading = run?.stage === "reading";
   const options = reading ? photoCounterChoices(run.bubbles) : [];
@@ -191,7 +198,8 @@ export default function ExperimentPhotosynthesis() {
       {stage === "predict" && <LabBenchBackdrop labKey="photosynthesis_lab" className="mt-6" />}
 
       {stage === "hook" && (
-        <DodoSlot script={scriptFor("photosynthesis_lab")} onContinue={() => setStage("bench")} />
+        <DodoSlot script={scriptFor("photosynthesis_lab")}
+          unlocked={unlocked} onContinue={() => setStage("bench")} />
       )}
       {stage === "hook" && <LabBenchBackdrop labKey="photosynthesis_lab" className="mt-6" />}
 
