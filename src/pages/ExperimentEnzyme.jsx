@@ -45,6 +45,7 @@ import { useAuth } from "../lib/auth";
 import { ENZYME_LAB } from "../features/defs/enzymeLab";
 import { predictionFor, predictionLine } from "../lib/labPrediction";
 import { scriptFor } from "../lib/labScript";
+import { hasRunLab, markLabRun } from "../lib/labProgress";
 import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -249,6 +250,12 @@ export default function ExperimentEnzyme() {
   const trialId = useRef(0);
   const rows = useMemo(() => tableRows(trials), [trials]);
   const optimum = useMemo(() => optimumOf(trials), [trials]);
+  // The full script opens once he has run the bench at least once, on this device.
+  const unlocked = hasRunLab(ENZYME_LAB.key) || rows.length > 0;
+  useEffect(() => {
+    if (rows.length > 0) markLabRun(ENZYME_LAB.key);
+  }, [rows.length]);
+
   const peakLine = rows.length >= 3 ? optimumLine(optimum, trials) : "";
   const readyForQuestion = enoughForQuestion(trials);
 
@@ -478,6 +485,7 @@ export default function ExperimentEnzyme() {
         {step === "hook" && (
           <DodoSlot
             script={scriptFor(ENZYME_LAB.key)}
+            unlocked={unlocked}
             onContinue={() => {
               setStep("watch");
               setBeat(0);

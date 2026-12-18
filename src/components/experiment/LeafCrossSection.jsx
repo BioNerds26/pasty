@@ -90,8 +90,10 @@ export default function LeafCrossSection({ className = "" }) {
       <line x1="30" y1="64" x2="52" y2="57" {...LEADER} />
       <text x="4" y="68" {...LABEL}>chloroplast</text>
 
-      <line x1="196" y1="58" x2="246" y2="46" {...LEADER} />
-      <text x="248" y="44" {...LABEL}>palisade cell</text>
+      {/* the leader comes in below the label, not through it: it used to cross the word and read as
+          "pal|sade cell" */}
+      <line x1="200" y1="62" x2="246" y2="57" {...LEADER} />
+      <text x="248" y="54" {...LABEL}>palisade cell</text>
 
       <line x1="120" y1="126" x2="86" y2="140" {...LEADER} />
       <text x="44" y="144" {...LABEL}>stoma</text>

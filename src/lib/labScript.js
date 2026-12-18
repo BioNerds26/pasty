@@ -46,3 +46,14 @@ export const DODO_SCRIPTS = {
 export function scriptFor(labKey) {
   return DODO_SCRIPTS[labKey] ?? null;
 }
+
+// Which lines of the script a student may see. Before the first run this is the hook's opening line
+// and nothing else: the hook poses the question, and a hook that can be read in full before the bench
+// is not a hook. After the first run the whole script is available.
+export function visibleBeats(script, { unlocked = false, open = false } = {}) {
+  if (!script) return [];
+  // Locked is locked: "open" is the student's own toggle and it only exists once the run has happened,
+  // so it must not be able to unlock the script.
+  if (!unlocked) return script.beats.slice(0, 1);
+  return open ? script.beats : [];
+}

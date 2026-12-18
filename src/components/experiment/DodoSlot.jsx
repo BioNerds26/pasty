@@ -16,10 +16,12 @@
 import { CirclePlay, RotateCcw, SkipForward } from "lucide-react";
 import { useState } from "react";
 
+import { visibleBeats } from "../../lib/labScript";
+
 const secondary =
   "tap inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border/60 bg-transparent px-4 text-sm font-medium transition hover:bg-muted";
 
-export default function DodoSlot({ script, onContinue }) {
+export default function DodoSlot({ script, onContinue, unlocked = false }) {
   const [scriptOpen, setScriptOpen] = useState(!script?.videoUrl);
   if (!script) return null;
 
@@ -40,19 +42,27 @@ export default function DodoSlot({ script, onContinue }) {
       ) : (
         <div className="mt-3 rounded-xl border border-dashed border-border/70 bg-muted/30 p-3">
           <p className="text-[12px] leading-snug text-muted-foreground">
-            The film is not in the slot yet. This is what Dodo says, in the order she says it.
+            {unlocked
+              ? "The film is not in the slot yet. This is what Dodo says, in the order she says it."
+              : "The film is not in the slot yet. This is how it opens."}
           </p>
-          {scriptOpen && (
-            <ol className="mt-2 space-y-2">
-              {script.beats.map((beat) => (
-                <li key={beat.at} className="flex gap-2 text-[12px] leading-snug">
-                  <span className="w-14 shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
-                    {beat.at}
-                  </span>
-                  <span className="min-w-0 flex-1">{beat.line}</span>
-                </li>
-              ))}
-            </ol>
+          {/* Before the first run this is the hook and nothing more: the opening line, which poses
+              the question. The rest opens once the student has run the experiment, because a hook that
+              can be read in full before the bench is not a hook. */}
+          <ol className="mt-2 space-y-2">
+            {visibleBeats(script, { unlocked, open: scriptOpen }).map((beat) => (
+              <li key={beat.at} className="flex gap-2 text-[12px] leading-snug">
+                <span className="w-14 shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+                  {beat.at}
+                </span>
+                <span className="min-w-0 flex-1">{beat.line}</span>
+              </li>
+            ))}
+          </ol>
+          {!unlocked && (
+            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+              The rest of what Dodo says opens after your first run.
+            </p>
           )}
         </div>
       )}
@@ -70,10 +80,12 @@ export default function DodoSlot({ script, onContinue }) {
       )}
 
       <div className="mt-3 flex gap-2">
-        <button type="button" className={secondary} onClick={() => setScriptOpen((open) => !open)}>
-          <RotateCcw className="size-4" aria-hidden="true" />
-          {scriptOpen ? "Hide the script" : "Read the script"}
-        </button>
+        {unlocked ? (
+          <button type="button" className={secondary} onClick={() => setScriptOpen((open) => !open)}>
+            <RotateCcw className="size-4" aria-hidden="true" />
+            {scriptOpen ? "Hide the script" : "Read the script"}
+          </button>
+        ) : null}
         <button
           type="button"
           className="tap inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
