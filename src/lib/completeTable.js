@@ -321,12 +321,45 @@ export function samePolarity(studentAnswer, acceptedAnswer) {
   return true;
 }
 
+// The local form of the polarity guard: a negation only denies the answer when it sits in the same
+// clause, immediately before the word that matched. "no exoskeleton" denies "exoskeletons";
+// "the exoskeleton is present, not absent" does not deny it, because the "not" belongs to another
+// clause. Punctuation is kept as its own token so a comma, a full stop or a dash ends the search.
+const NEG_WINDOW = 3;
+const CLAUSE_BREAK = /^[,;:.!?()\u2013\u2014]$/;
+
+function polarityTokens(text) {
+  const raw = String(text ?? "").toLowerCase().match(/[a-z0-9']+|[.,;:!?()\u2013\u2014]|\S/g) || [];
+  return raw.map((token) => (/n't$/.test(token) ? "not" : token.replace(/'s$/, "")));
+}
+
+function deniedAt(tokens, index) {
+  for (let k = 1; k <= NEG_WINDOW && index - k >= 0; k += 1) {
+    const previous = tokens[index - k];
+    if (CLAUSE_BREAK.test(previous)) return false;
+    if (NEGATION_WORDS.has(previous)) return true;
+  }
+  return false;
+}
+
+// A word the student wrote in a negated form of a word the scheme accepts ("unsaturated" for
+// "saturated"). This is a spelling relation, not a position, so it stays a whole-answer check.
+function negatedFormOfAccepted(rawInput, accRaw) {
+  const student = polarityWords(rawInput);
+  const accepted = polarityWords(accRaw);
+  for (const prefix of NEGATION_PREFIXES) {
+    if (accepted.some((word) => word.length >= 4 && student.includes(prefix + word) && !accepted.includes(prefix + word))) return true;
+    if (student.some((word) => word.length >= 4 && accepted.includes(prefix + word) && !student.includes(prefix + word))) return true;
+  }
+  return false;
+}
+
 function acceptedMatches(cell, accRaw, rawInput) {
   const input = cleanText(rawInput);
   if (!input || !accRaw) return false;
 
-  // A denial is not the answer, however well its words match.
-  if (!samePolarity(rawInput, accRaw)) return false;
+  // A word the student negated with a prefix is not the word the scheme accepts.
+  if (negatedFormOfAccepted(rawInput, accRaw)) return false;
 
   // Cells whose own answers say case matters are compared as written, and exactly: no typo
   // tolerance, because "AA" and "Aa" are one letter apart and mean different genotypes.
@@ -355,8 +388,12 @@ function acceptedMatches(cell, accRaw, rawInput) {
 
     // One word that is the whole start of a word the scheme accepts (thermostat / thermostatically).
     const acceptedWords = (looseTarget || "").split(" ").filter(Boolean);
-    const inputWords = loose.split(" ").filter(Boolean);
-    if (inputWords.some((word) => acceptedWords.some((word2) => stemMatches(word, word2)))) return true;
+    const tokens = polarityTokens(rawInput);
+    if (tokens.some((token, index) =>
+      /^[a-z0-9]+$/.test(token) &&
+      acceptedWords.some((word2) => stemMatches(token, word2)) &&
+      !deniedAt(tokens, index)
+    )) return true;
   }
 
   // تسامح في غلطة إملائية واحدة للكلمات من 5 حروف فأكتر (زي mitochondria / glucose)

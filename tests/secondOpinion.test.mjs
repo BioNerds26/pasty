@@ -140,6 +140,23 @@ test("the answers that must still score, do", () => {
   assert.equal(deny("no antibiotics", "antibiotics"), false, "and the reverse direction is refused too");
 });
 
+test("a negation in another clause does not cost the mark", () => {
+  assert.equal(deny("thermostatically controlled water-bath", "water bath with a thermostat, not a thermometer"), true, "the not belongs to the thermometer");
+  assert.equal(deny("exoskeletons", "the exoskeleton is present, not absent"), true);
+  assert.equal(deny("thermostatically controlled water-bath", "no thermostat"), false, "a denial of the matched word still earns nothing");
+  assert.equal(deny("exoskeletons", "no exoskeleton"), false);
+  assert.equal(deny("generations", "not generation"), false);
+  assert.equal(deny("saturated", "unsaturated"), false, "the prefixed form is still refused");
+});
+
+test("a one-word cell still needs the whole answer, negation or not", () => {
+  // Neither of these ever matched a one-word accepted answer, before the guard or after it: the
+  // comparison is whole-answer, so a sentence is not the word. Pinned here so nobody reads the
+  // guard as the reason they are refused.
+  assert.equal(deny("cellulose", "cellulose, not chitin"), false);
+  assert.equal(deny("cellulose", "the cell wall is not the membrane, it is cellulose"), false);
+});
+
 test("polarity is a comparison, not a reading of meaning", () => {
   assert.equal(samePolarity("muscle contraction", "muscle contraction"), true);
   assert.equal(samePolarity("not muscles contract", "muscle contraction"), false);
