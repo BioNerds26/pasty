@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, CircleCheck, CircleX, X } from "lucide-react";
 import {
+  countGivenTicks,
   countTotalTicks,
   gradeTickTable,
   hasAnyTick,
@@ -44,6 +45,9 @@ export default function TickTableQuestion({
   // deduction the paper does not make.
   const deductsWrongTicks = tolerance !== null || thresholds ? deductWrongTicks : true;
 
+  // Boxes the paper has already ticked for the student, as a worked example.
+  const givenTicks = useMemo(() => countGivenTicks(question?.options), [question?.options]);
+
   const isSingleColumn = columns.length === 1;
   const locked = submitted;
   const totalTicks = countTotalTicks(selection);
@@ -55,6 +59,9 @@ export default function TickTableQuestion({
 
   function toggleCell(rowIdx, colIdx) {
     if (locked) return;
+    // A given box is not the student's to place.
+    const rowForCell = rows.find((r) => r.id === rowIdx);
+    if (rowForCell?.given?.includes(colIdx)) return;
     const currentCols = Array.isArray(selection[rowIdx]) ? selection[rowIdx] : [];
     const exists = currentCols.includes(colIdx);
 
@@ -89,6 +96,9 @@ export default function TickTableQuestion({
         {maxTicks && !submitted && (
           <span>
             Selected: <strong className="text-foreground">{totalTicks}</strong> / {maxTicks}
+            {givenTicks > 0 && (
+              <span className="text-muted-foreground"> · {givenTicks} given on the paper</span>
+            )}
           </span>
         )}
       </div>
@@ -142,8 +152,28 @@ export default function TickTableQuestion({
                   <td className="break-words px-3 py-3.5 leading-snug text-foreground sm:px-4">{row.text}</td>
 
                   {columns.map((_, cIdx) => {
+                    const isGiven = row.given?.includes(cIdx);
                     const isChecked = pickedCols.includes(cIdx);
                     const isTarget = row.correct.includes(cIdx);
+
+                    // Drawn as given, not as ticked by the student: a filled primary box says "you
+                    // did this", and the first thing a student does with one is try to untick it.
+                    if (isGiven) {
+                      return (
+                        <td
+                          key={cIdx}
+                          className="border-l border-border/60 bg-muted/40 px-2 py-3 text-center select-none sm:px-3"
+                        >
+                          <span
+                            role="img"
+                            aria-label={`${row.text} - ${columns[cIdx]}: given on the paper`}
+                            className="mx-auto inline-flex size-8 items-center justify-center rounded-lg border-2 border-border bg-muted text-muted-foreground"
+                          >
+                            <Check className="size-4 stroke-[2.75]" />
+                          </span>
+                        </td>
+                      );
+                    }
 
                     let cellBg = "";
                     let boxClass = isChecked
