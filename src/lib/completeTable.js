@@ -5,7 +5,12 @@ function cleanText(val) {
   return String(val ?? "")
     .toLowerCase()
     .trim()
+    // A full stop between two digits is a decimal point, not punctuation: stripping it made "14"
+    // and "1.4" the same answer, so a student who dropped the point was credited for a value ten
+    // times too big. Every other full stop is still punctuation and still goes.
+    .replace(/(\d)\.(\d)/g, "$1\u0000$2")
     .replace(/[.,;:!?()'"`]/g, "")
+    .replace(/\u0000/g, ".")
     .replace(/\s+/g, " ");
 }
 
