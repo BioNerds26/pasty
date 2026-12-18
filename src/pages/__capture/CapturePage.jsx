@@ -7,6 +7,7 @@
 // The student in the fixture is a placeholder; nothing here is anybody's account.
 
 import { useEffect, useMemo, useState } from "react";
+import LeafCrossSection from "../../components/experiment/LeafCrossSection";
 import { Sparkles } from "lucide-react";
 
 import { GradeResult } from "../../components/AiGraderBox";
@@ -367,7 +368,19 @@ function HubAdmin() {
   );
 }
 
-const SCREENS = { hub: Hub, hubadmin: HubAdmin, photolab: PhotoLab, guide: Guide, denature: Denature, session: Session, examcells: ExamCells, mcqtable: McqTable, stems: Stems, fullstop: FullStop, marking: Marking, tick: TickTable, match: Matching, mcq: Mcq, lab: Lab, cells: Cells };
+function Leaf() {
+  return (
+    <div className="rounded-xl border border-border/60 bg-white p-2">
+      <p className="text-[11px] leading-snug text-muted-foreground">
+        What is doing the counting: the chloroplasts in the top layer of the leaf. The bubbles you
+        counted are what comes out of the stoma at the bottom.
+      </p>
+      <LeafCrossSection className="mt-1" />
+    </div>
+  );
+}
+
+const SCREENS = { hub: Hub, hubadmin: HubAdmin, photolab: PhotoLab, guide: Guide, denature: Denature, session: Session, examcells: ExamCells, mcqtable: McqTable, stems: Stems, fullstop: FullStop, marking: Marking, tick: TickTable, match: Matching, mcq: Mcq, lab: Lab, cells: Cells, leaf: Leaf };
 
 export default function CapturePage({ name }) {
   const Screen = SCREENS[name];
