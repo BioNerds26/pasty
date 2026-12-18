@@ -48,7 +48,7 @@ function LabCard({ lab }) {
     <li>
       <Link
         to={lab.path}
-        className="block min-w-0 overflow-hidden rounded-2xl border border-border/60 bg-card transition hover:border-primary/60 active:scale-[0.995]"
+        className="tap block min-w-0 overflow-hidden rounded-2xl border border-border/60 bg-card transition hover:border-primary/60"
       >
         {/* The bench across the top of the card, fading into it, so the title sits on the card
             itself rather than on a drawing. */}

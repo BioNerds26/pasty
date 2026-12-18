@@ -19,6 +19,12 @@ export const EXPERIMENT = {
   id: "enzyme-temperature",
   title: "Enzyme and temperature",
   path: "/experiments/enzyme-temperature",
+  // The one question this experiment ends in. A lab with no anchor ends at its results with a plain
+  // line saying so, rather than in an empty step.
+  anchor: {
+    questionId: "58bc63f7-a856-483e-9239-2129703b105c",
+    code: "0610/61 May/June 2022 Q1(a)(vi)",
+  },
   bankQuestionId: "58bc63f7-a856-483e-9239-2129703b105c",
   bankQuestionCode: "0610/61 May/June 2022 Q1(a)(vi)",
 };

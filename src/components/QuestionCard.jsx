@@ -590,7 +590,7 @@ export default function QuestionCard({
           </div>
 
           {mode === "tutor" && hintOpen && (
-            <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+            <div className="pop-in mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
               <p className="mb-1 flex items-center gap-1.5 font-semibold">
                 <Lightbulb className="size-4" /> Hint
               </p>
@@ -635,7 +635,7 @@ export default function QuestionCard({
                       disabled={review || (!exam && Boolean(selected))}
                       onClick={() => chooseOption(key)}
                       className={cx(
-                        "flex w-full items-center gap-3 rounded-xl border p-4 text-left text-sm transition disabled:cursor-default sm:text-base",
+                        "tap flex w-full items-center gap-3 rounded-xl border p-4 text-left text-sm transition disabled:cursor-default sm:text-base",
                         OPTION_STYLES[state]
                       )}
                     >
@@ -802,7 +802,7 @@ export default function QuestionCard({
               {!exam && revealed && (
                 <>
                   {checklist ? (
-                    <div className="rounded-xl border border-border/60 bg-muted/40 p-5">
+                    <div className="pop-in rounded-xl border border-border/60 bg-muted/40 p-5">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="text-sm font-semibold">Mark scheme</h3>
                         <p className="text-xs text-muted-foreground">
@@ -864,7 +864,7 @@ export default function QuestionCard({
                       </ul>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-border/60 bg-muted/40 p-5">
+                    <div className="pop-in rounded-xl border border-border/60 bg-muted/40 p-5">
                       <h3 className="text-sm font-semibold">Mark scheme</h3>
                       <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">
                         <KeywordText

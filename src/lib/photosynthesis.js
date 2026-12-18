@@ -23,6 +23,10 @@ export const PHOTO_EXPERIMENT = {
   path: "/experiments/photosynthesis",
   // 0610/62 Oct/Nov 2020 Q2(b)(i): 309 bubbles in three minutes at 120 cm, so 103 bubbles per
   // minute. It is the same skill the bench has just made the student do, in Cambridge's words.
+  anchor: {
+    questionId: "ce158d22-159f-4341-8c43-9c9408fd71b4",
+    code: "0610/62 Oct/Nov 2020 Q2(b)(i)",
+  },
   bankQuestionId: "ce158d22-159f-4341-8c43-9c9408fd71b4",
   bankQuestionCode: "0610/62 Oct/Nov 2020 Q2(b)(i)",
 };

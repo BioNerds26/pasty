@@ -76,7 +76,7 @@ export default function MobileBottomNav() {
             to={to}
             className={({ isActive }) =>
               cx(
-                "flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors active:bg-muted/60",
+                "tap flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors active:bg-muted/60",
                 isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
               )
             }

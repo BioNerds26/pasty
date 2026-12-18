@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { ANSWER_SELECT } from "./answerSelect";
 
 const PAGE = 1000;
 const MAX_ROWS = 5000;
@@ -13,9 +14,7 @@ export async function fetchAnswers(board) {
   for (let from = 0; from < MAX_ROWS; from += PAGE) {
     const { data, error } = await supabase
       .from("user_answers")
-      .select(
-        "id, question_id, selected_option, is_correct, marks_awarded, attempted_at, question:questions(board, paper, topic_id, max_marks)"
-      )
+      .select(ANSWER_SELECT)
       .order("attempted_at", { ascending: false })
       .range(from, from + PAGE - 1);
     if (error) throw error;
