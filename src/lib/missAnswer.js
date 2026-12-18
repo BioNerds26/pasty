@@ -67,7 +67,14 @@ export function missAnswer(question) {
   if (format === "tick_table") {
     const o = normalizeTickTableOptions(question?.options);
     const rows = o.rows
-      .map((r) => ({ text: r.text, ticked: r.correct.map((i) => o.columns[i]).filter(Boolean) }))
+      .map((r) => ({
+        text: r.text,
+        // Given boxes are not the student's to place, so they are not something they missed.
+        ticked: r.correct
+          .filter((i) => !(r.given ?? []).includes(i))
+          .map((i) => o.columns[i])
+          .filter(Boolean),
+      }))
       .filter((r) => r.text);
     if (rows.length > 0 && rows.some((r) => r.ticked.length > 0)) {
       return { kind: "ticks", columns: o.columns, rows };

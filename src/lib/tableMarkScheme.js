@@ -41,12 +41,17 @@ function tickTableScheme(question) {
   const { rows, columns } = normalizeTickTableOptions(question?.options);
   const lines = rows
     .filter((row) => row.text)
-    .map((row) => ({
-      label: row.text,
-      accepted: row.correct.length
-        ? row.correct.map((col) => columns[col] ?? `column ${col + 1}`)
-        : [NO_TICK],
-    }));
+    .map((row) => {
+      // A box the paper prints already ticked is not part of the answer the student is being marked
+      // on, so the reveal must not print it as one.
+      const marked = row.correct.filter((col) => !(row.given ?? []).includes(col));
+      return {
+        label: row.text,
+        accepted: marked.length
+          ? marked.map((col) => columns[col] ?? `column ${col + 1}`)
+          : [NO_TICK],
+      };
+    });
   return lines.length ? { format: "tick_table", lines } : null;
 }
 

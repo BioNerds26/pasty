@@ -66,10 +66,19 @@ export function normalizeTickTableOptions(rawOptions) {
         } else if (r?.correct === true) {
           correctCols = [0];
         }
+        // Cells the paper prints already ticked as a worked example. They are not part of the
+        // student's answer: the box is drawn ticked and cannot be tapped, and it is never in
+        // `correct`, so a student cannot earn or lose a mark on one. The complete table format has
+        // carried the same idea as a cell of kind "given" for months; this is that idea, here.
+        const givenRaw = Array.isArray(r?.given) ? r.given : [];
+        const givenCols = givenRaw
+          .map(Number)
+          .filter((n) => Number.isInteger(n) && n >= 0 && n < columns.length);
         return {
           id: idx,
           text: String(r?.text ?? "").trim(),
           correct: Array.from(new Set(correctCols)).sort((a, b) => a - b),
+          given: Array.from(new Set(givenCols)).sort((a, b) => a - b),
         };
       })
     : [];
@@ -111,7 +120,17 @@ function ladderScore(credited, thresholds, maxMarks) {
 export function gradeTickTable(question, rawSelection = {}) {
   const { columns, rows, scoringMode, tolerance, deductWrongTicks, thresholds } =
     normalizeTickTableOptions(question?.options);
-  const selection = rawSelection && typeof rawSelection === "object" ? rawSelection : {};
+  // A given box is not the student's to place, so it cannot be a false positive. An answer saved
+  // before a row gained its given cells would otherwise start scoring as wrong the moment the data
+  // is set, which is a nasty way for a fix to arrive.
+  const raw = rawSelection && typeof rawSelection === "object" ? rawSelection : {};
+  const selection = {};
+  Object.entries(raw).forEach(([key, cols]) => {
+    const given = rows.find((row) => String(row.id) === String(key))?.given ?? [];
+    if (!Array.isArray(cols)) return;
+    const kept = cols.filter((c) => !given.includes(Number(c)));
+    if (kept.length) selection[key] = kept;
+  });
   const maxMarks = Number(question?.max_marks) || 1;
 
   if (scoringMode === "per_row") {
@@ -276,4 +295,10 @@ export function gradeTickTable(question, rawSelection = {}) {
     falsePositives,
     missedCount: Math.max(0, totalTargetTicks - truePositives),
   };
+}
+// How many boxes the paper has already ticked for the student. The counter says so out loud: a
+// student counting ten boxes on the paper and seeing a budget of eight will think the site is broken.
+export function countGivenTicks(rawOptions) {
+  const { rows } = normalizeTickTableOptions(rawOptions);
+  return rows.reduce((sum, row) => sum + (row.given?.length ?? 0), 0);
 }
