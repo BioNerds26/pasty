@@ -69,7 +69,7 @@ export default function McqTableQuestion({
       <div
         role="radiogroup"
         aria-label="Answer options table"
-        className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-card"
+        className="min-w-0 max-w-full overflow-x-auto [contain:paint] rounded-xl border border-border/60 bg-card"
       >
         <table className="w-full border-collapse text-center text-xs sm:text-base">
           <thead>
