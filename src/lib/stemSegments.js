@@ -101,3 +101,11 @@ export function stemSegments(text, media = []) {
   }
   return segments;
 }
+
+// What a chip opens. The caption must be the words the question uses, not what the file happens to be
+// called: a stem that says "shown in Fig. 1.2" was opening an image captioned "Fig. 2" because the
+// label was inferred from the file name. The stem is the question; the file name is an accident.
+export function chipTarget(segment) {
+  if (!segment?.media) return null;
+  return { ...segment.media, label: segment.text || segment.media.label };
+}

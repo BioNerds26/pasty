@@ -11,6 +11,7 @@ import {
   cleanStemBreaks,
   inferMediaLabel,
   normalizeMediaList,
+  chipTarget,
   stemSegments,
 } from "../lib/stemSegments";
 
@@ -37,7 +38,7 @@ export function RichStemText({ text, media = [], onSelectMedia, className }) {
           <span key={idx} className="whitespace-nowrap">
             <button
               type="button"
-              onClick={() => onSelectMedia(segment.media)}
+              onClick={() => onSelectMedia(chipTarget(segment))}
               className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[0.92em] font-semibold text-primary transition hover:bg-primary/20"
             >
               <ImageIcon className="size-3.5 shrink-0" />
