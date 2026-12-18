@@ -21,6 +21,7 @@ import LabPrediction from "../components/experiment/LabPrediction";
 import DodoSlot from "../components/experiment/DodoSlot";
 import LabBenchBackdrop from "../components/experiment/LabBenchBackdrop";
 import LimitingFactorScene from "../components/experiment/LimitingFactorScene";
+import LeafCrossSection from "../components/experiment/LeafCrossSection";
 import RateGraph from "../components/experiment/RateGraph";
 import RateTable from "../components/experiment/RateTable";
 import { ShowMeBar, ShowMeHowButton, useShowMeHow } from "../components/experiment/ShowMeHow";
@@ -311,6 +312,15 @@ export default function ExperimentPhotosynthesis() {
                 <p className="text-[12px] leading-snug text-emerald-900">{plateauLine}</p>
                 <div className="mt-1">
                   <LimitingFactorScene limited />
+                </div>
+                {/* The step between counting bubbles and knowing why light matters: the bubbles are
+                    this drawing's output. Shown once the plateau appears, when the question is live. */}
+                <div className="mt-2 rounded-xl border border-border/60 bg-white p-2">
+                  <p className="text-[11px] leading-snug text-muted-foreground">
+                    What is doing the counting: the chloroplasts in the top layer of the leaf. The
+                    bubbles you counted are what comes out of the stoma at the bottom.
+                  </p>
+                  <LeafCrossSection className="mt-1" />
                 </div>
               </div>
             )}
