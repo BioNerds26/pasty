@@ -37,6 +37,7 @@ import DenatureScene from "../components/experiment/DenatureScene";
 import LabAnswerQuestion from "../components/experiment/LabAnswerQuestion";
 import LabPrediction from "../components/experiment/LabPrediction";
 import DodoSlot from "../components/experiment/DodoSlot";
+import LabBenchBackdrop from "../components/experiment/LabBenchBackdrop";
 import PointsGraph from "../components/experiment/PointsGraph";
 import ResultsTable from "../components/experiment/ResultsTable";
 import { IodineTube, LabHeader, Stopwatch, Thermometer } from "../components/experiment/LabKit";
@@ -458,6 +459,7 @@ export default function ExperimentEnzyme() {
             </button>
           </div>
         )}
+        {step === "promise" && <LabBenchBackdrop labKey={ENZYME_LAB.key} className="mt-6" />}
 
         {/* 2. Watch ---------------------------------------------------------------------------- */}
         {/* 1b. The opening beat: one guess, fifteen seconds, not marked ------------------------ */}
@@ -470,6 +472,7 @@ export default function ExperimentEnzyme() {
             }}
           />
         )}
+        {step === "predict" && <LabBenchBackdrop labKey={ENZYME_LAB.key} className="mt-6" />}
 
         {/* 1c. Dodo's 80-second hook, or the script while the film is being made ----------------- */}
         {step === "hook" && (
@@ -482,6 +485,7 @@ export default function ExperimentEnzyme() {
             }}
           />
         )}
+        {step === "hook" && <LabBenchBackdrop labKey={ENZYME_LAB.key} className="mt-6" />}
 
         {step === "watch" && (
           <div className="space-y-3">
