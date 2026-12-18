@@ -41,6 +41,36 @@ export default function FigureViewer({ item, onClose }) {
     setSize({ vw: sr.width, vh: sr.height, iw: img.clientWidth, ih: img.clientHeight });
   }, []);
 
+  // Safari's own pinch. iOS does not reliably deliver two-finger pointer events to a page that has
+  // not asked for them, and the browser's page zoom would fight the figure anyway, so the viewer
+  // listens for the gesture events Safari does send and does the scaling itself. Without this, a
+  // student who pinches gets nothing at all, and someone who pinches and gets nothing does not go
+  // looking for a button.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return undefined;
+    let base = 1;
+    const onStart = (e) => {
+      base = scale;
+      e.preventDefault();
+    };
+    const onChange = (e) => {
+      e.preventDefault();
+      const next = clampScale(base * e.scale);
+      setScale(next);
+      setPan((p) => clampPan({ x: p.x, y: p.y, scale: next, ...size }));
+    };
+    const onEnd = (e) => e.preventDefault();
+    stage.addEventListener("gesturestart", onStart);
+    stage.addEventListener("gesturechange", onChange);
+    stage.addEventListener("gestureend", onEnd);
+    return () => {
+      stage.removeEventListener("gesturestart", onStart);
+      stage.removeEventListener("gesturechange", onChange);
+      stage.removeEventListener("gestureend", onEnd);
+    };
+  }, [scale, size]);
+
   useEffect(() => {
     if (!item) return undefined;
     const previous = document.body.style.overflow;
