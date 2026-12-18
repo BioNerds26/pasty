@@ -185,12 +185,12 @@ function Progress({ step, onRestart }) {
   const at = stepIndex(step);
   return (
     <div className="flex items-center justify-between gap-2">
-      <ol className="flex min-w-0 items-center gap-1.5" aria-label="Progress">
+      <ol className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden" aria-label="Progress">
         {STEP_LABELS.map((label, i) => (
-          <li key={label} className="flex items-center gap-1.5">
+          <li key={label} className={cx("flex items-center gap-1.5", i === at ? "min-w-0" : "shrink-0")}>
             <span
               className={cx(
-                "flex size-5 items-center justify-center rounded-full text-[10px] font-semibold",
+                "flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
                 i < at && "bg-emerald-500 text-white",
                 i === at && "bg-primary text-primary-foreground",
                 i > at && "border border-border bg-card text-muted-foreground"

@@ -17,7 +17,7 @@ import { CirclePlay, RotateCcw, SkipForward } from "lucide-react";
 import { useState } from "react";
 
 const secondary =
-  "tap inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-border/60 bg-transparent px-4 text-sm font-medium transition hover:bg-muted";
+  "tap inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border/60 bg-transparent px-4 text-sm font-medium transition hover:bg-muted";
 
 export default function DodoSlot({ script, onContinue }) {
   const [scriptOpen, setScriptOpen] = useState(!script?.videoUrl);
@@ -76,7 +76,7 @@ export default function DodoSlot({ script, onContinue }) {
         </button>
         <button
           type="button"
-          className="tap inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+          className="tap inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
           onClick={onContinue}
         >
           <SkipForward className="size-4" aria-hidden="true" />
