@@ -17,6 +17,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import LabAnswerQuestion from "../components/experiment/LabAnswerQuestion";
+import LabPrediction from "../components/experiment/LabPrediction";
+import DodoSlot from "../components/experiment/DodoSlot";
 import LimitingFactorScene from "../components/experiment/LimitingFactorScene";
 import RateGraph from "../components/experiment/RateGraph";
 import RateTable from "../components/experiment/RateTable";
@@ -26,6 +28,8 @@ import { LabHeader } from "../components/experiment/LabKit";
 import InTestingBadge from "../components/InTestingBadge";
 import { useAuth } from "../lib/auth";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
+import { predictionFor, predictionLine } from "../lib/labPrediction";
+import { scriptFor } from "../lib/labScript";
 import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -56,7 +60,9 @@ const noop = () => {};
 
 export default function ExperimentPhotosynthesis() {
   const { user } = useAuth();
-  const [stage, setStage] = useState("bench");
+  // The same opening beat as the enzyme lab: one unmarked guess, then Dodo, then the bench.
+  const [stage, setStage] = useState("predict");
+  const [predictionChoice, setPredictionChoice] = useState(null);
   const [distance, setDistance] = useState(DISTANCES[0]);
   const [trials, setTrials] = useState([]);
   const [run, setRun] = useState(null);
@@ -170,6 +176,20 @@ export default function ExperimentPhotosynthesis() {
       />
 
       <LabHeader title="Photosynthesis and light" constants={PHOTO_CONSTANTS} />
+
+      {stage === "predict" && (
+        <LabPrediction
+          prediction={predictionFor("photosynthesis_lab")}
+          onChoose={(choiceIndex) => {
+            setPredictionChoice(choiceIndex);
+            setStage("hook");
+          }}
+        />
+      )}
+
+      {stage === "hook" && (
+        <DodoSlot script={scriptFor("photosynthesis_lab")} onContinue={() => setStage("bench")} />
+      )}
 
       {stage === "bench" && (
         <div className="mt-3 space-y-3">
@@ -316,6 +336,11 @@ export default function ExperimentPhotosynthesis() {
 
           {bankResult && (
             <div className="rounded-2xl border border-border/60 bg-card p-4">
+              {predictionLine("photosynthesis_lab", predictionChoice) && (
+                <p className="mb-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-[12px] leading-snug">
+                  {predictionLine("photosynthesis_lab", predictionChoice)}
+                </p>
+              )}
               <p className="text-[13px] leading-snug text-muted-foreground">
                 Your own table said the same thing: the count is not the rate, and dividing by three
                 minutes is what turns bubbles into bubbles per minute.
