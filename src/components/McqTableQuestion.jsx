@@ -1,39 +1,7 @@
 import { useMemo } from "react";
 import { CircleCheck, CircleX } from "lucide-react";
 import { cx } from "../lib/utils";
-
-const ROW_KEYS = ["A", "B", "C", "D"];
-
-function parseTableOptions(rawOptions) {
-  let obj = rawOptions;
-  if (typeof obj === "string") {
-    try {
-      obj = JSON.parse(obj);
-    } catch {
-      obj = {};
-    }
-  }
-  obj = obj && typeof obj === "object" ? obj : {};
-  const headers = Array.isArray(obj.headers) ? obj.headers : [];
-  const rows = ROW_KEYS.map((key) => ({
-    key,
-    cells: Array.isArray(obj[key]) ? obj[key] : [],
-  })).filter((r) => r.cells.length > 0);
-
-  const colCount = Math.max(
-    headers.length,
-    ...rows.map((r) => r.cells.length),
-    0
-  );
-
-  const normalizedHeaders = Array.from({ length: colCount }, (_, i) => headers[i] ?? "");
-  const normalizedRows = rows.map((r) => ({
-    key: r.key,
-    cells: Array.from({ length: colCount }, (_, i) => r.cells[i] ?? ""),
-  }));
-
-  return { headers: normalizedHeaders, rows: normalizedRows };
-}
+import { parseMcqTableOptions } from "../lib/mcqTable";
 
 export default function McqTableQuestion({
   question,
@@ -43,7 +11,7 @@ export default function McqTableQuestion({
   review = false,
 }) {
   const { headers, rows } = useMemo(
-    () => parseTableOptions(question?.options),
+    () => parseMcqTableOptions(question?.options),
     [question?.options]
   );
 

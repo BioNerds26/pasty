@@ -40,6 +40,7 @@ import MatchingQuestion from "./MatchingQuestion";
 import McqTableQuestion from "./McqTableQuestion";
 import { InlineMediaViewer, normalizeMediaList, RichStemText } from "./QuestionMedia";
 import ReportModal from "./ReportModal";
+import TableMarkScheme from "./TableMarkScheme";
 import TickTableQuestion from "./TickTableQuestion";
 import VideoPanel from "./VideoPanel";
 
@@ -949,6 +950,13 @@ export default function QuestionCard({
                 </>
               )}
             </div>
+          )}
+
+          {/* The tables are marked on the spot, so the mark scheme is what turns a wrong answer into a
+              lesson. It is a button until pressed, it reads the same options the marker reads, and it
+              never renders in an exam. */}
+          {!exam && submitted && (isMcqTable || isTickTable || isMatching || isCompleteTable) && (
+            <TableMarkScheme question={question} />
           )}
 
           {saving && (
