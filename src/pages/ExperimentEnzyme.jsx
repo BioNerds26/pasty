@@ -35,11 +35,13 @@ import InTestingBadge from "../components/InTestingBadge";
 import QuestionCard from "../components/QuestionCard";
 import DenatureScene from "../components/experiment/DenatureScene";
 import LabAnswerQuestion from "../components/experiment/LabAnswerQuestion";
+import LabPrediction from "../components/experiment/LabPrediction";
 import PointsGraph from "../components/experiment/PointsGraph";
 import ResultsTable from "../components/experiment/ResultsTable";
 import { IodineTube, LabHeader, Stopwatch, Thermometer } from "../components/experiment/LabKit";
 import { useAuth } from "../lib/auth";
 import { ENZYME_LAB } from "../features/defs/enzymeLab";
+import { predictionFor, predictionLine } from "../lib/labPrediction";
 import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
@@ -215,6 +217,9 @@ function Progress({ step, onRestart }) {
 export default function ExperimentEnzyme() {
   const { user } = useAuth();
   const [step, setStep] = useState("promise");
+  // What he guessed before the bench. Kept for the results line and nothing else: the running lab
+  // never asks whether it was right.
+  const [predictionChoice, setPredictionChoice] = useState(null);
   const [line, setLine] = useState("");
   const [ordering, setOrdering] = useState(false);
 
@@ -438,11 +443,7 @@ export default function ExperimentEnzyme() {
             <button
               type="button"
               className={cx(primaryButton, "mt-3")}
-              onClick={() => {
-                setStep("watch");
-                setBeat(0);
-                setWatching(true);
-              }}
+              onClick={() => setStep("predict")}
             >
               Start <ArrowRight className="size-4" aria-hidden="true" />
             </button>
@@ -457,6 +458,19 @@ export default function ExperimentEnzyme() {
         )}
 
         {/* 2. Watch ---------------------------------------------------------------------------- */}
+        {/* 1b. The opening beat: one guess, fifteen seconds, not marked ------------------------ */}
+        {step === "predict" && (
+          <LabPrediction
+            prediction={predictionFor(ENZYME_LAB.key)}
+            onChoose={(choiceIndex) => {
+              setPredictionChoice(choiceIndex);
+              setStep("watch");
+              setBeat(0);
+              setWatching(true);
+            }}
+          />
+        )}
+
         {step === "watch" && (
           <div className="space-y-3">
             <div className="rounded-2xl border border-border/60 bg-card p-3">
@@ -813,6 +827,11 @@ export default function ExperimentEnzyme() {
 
             {bankResult && (
               <div className="rounded-2xl border border-border/60 bg-card p-4">
+                {predictionLine(ENZYME_LAB.key, predictionChoice) && (
+                  <p className="mb-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-[12px] leading-snug">
+                    {predictionLine(ENZYME_LAB.key, predictionChoice)}
+                  </p>
+                )}
                 <p className="text-[13px] leading-snug text-muted-foreground">
                   Your own graph said the same thing: one temperature gave the shortest time, and
                   above it the enzyme stopped working altogether.
