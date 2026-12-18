@@ -135,10 +135,17 @@ export function normalizeCompleteTableOptions(rawOptions) {
           ? g.cells.map((c) => String(c ?? "").trim()).filter(Boolean)
           : [];
         const marks = Number(g?.marks);
+        // How a group earns. "correct" is the original and the default: every cell in it must be
+        // right. "complete" is the paper's other kind of mark, the one that pays for recording a
+        // value in every cell of a set whether or not each value is right ("records the full set of
+        // values" beside "all values correct" are two separate printed marks). A row that does not
+        // ask for it scores exactly as before, because the absent value reads as "correct".
+        const mode = g?.mode === "complete" ? "complete" : "correct";
         return {
           id: String(g?.id ?? `group_${i}`),
           cells,
           marks: Number.isFinite(marks) && marks >= 0 ? marks : null,
+          mode,
         };
       })
     : [];
@@ -478,10 +485,19 @@ export function gradeCompleteTable(question, rawAnswers = {}, options = {}) {
       groupResults[group.id] = { isCorrect: false, earned: 0, marks: 0, error: true };
       continue;
     }
-    const ok = group.cells.every((id) => cellResults[id]?.isCorrect);
-    groupResults[group.id] = { isCorrect: ok, earned: ok ? group.marks : 0, marks: group.marks };
+    const allCorrect = group.cells.every((id) => cellResults[id]?.isCorrect);
+    // A completeness group pays for a value in every cell, right or wrong, but it is not "correct"
+    // unless every value is right: the question's own isCorrect still has to mean what it says.
+    const filled = group.cells.every((id) => String(cellResults[id]?.userValue ?? "").trim().length > 0);
+    const paid = group.mode === "complete" ? filled : allCorrect;
+    groupResults[group.id] = {
+      isCorrect: allCorrect,
+      earned: paid ? group.marks : 0,
+      marks: group.marks,
+      ...(group.mode === "complete" ? { mode: "complete", filled } : {}),
+    };
     totalRaw += group.marks;
-    if (ok) earnedRaw += group.marks;
+    if (paid) earnedRaw += group.marks;
   }
 
   if (groupErrors.length) {
@@ -725,6 +741,7 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
   }
 
   const editableIds = new Set(editable.map((c) => c.id));
+  const rawGroups = Array.isArray(raw.groups) ? raw.groups : [];
   const groupedIds = new Set();
   for (const group of table.groups) {
     if (!group.cells.length) {
@@ -741,6 +758,13 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
     }
     if (group.marks === null) {
       return { ok: false, error: `The group "${group.id}" needs a number of marks.` };
+    }
+    const rawMode = rawGroups.find((g) => String(g?.id ?? "") === group.id)?.mode;
+    if (rawMode != null && rawMode !== "correct" && rawMode !== "complete") {
+      return {
+        ok: false,
+        error: `The group "${group.id}" has mode ${JSON.stringify(rawMode)}. Use "correct" (every cell right) or "complete" (every cell filled).`,
+      };
     }
   }
 
@@ -771,7 +795,17 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
     value: {
       columns: table.columns,
       rows: table.rows,
-      ...(table.groups.length ? { groups: table.groups } : {}),
+      ...(table.groups.length
+        ? {
+            // The default mode is left off the saved object, so a row that does not use it is
+            // written back exactly as it was found.
+            groups: table.groups.map((g) =>
+              g.mode === "complete"
+                ? { id: g.id, cells: g.cells, marks: g.marks, mode: g.mode }
+                : { id: g.id, cells: g.cells, marks: g.marks }
+            ),
+          }
+        : {}),
       ...(table.distinctCells.length ? { distinctCells: table.distinctCells } : {}),
       ...(table.distinctCellsOnly.length ? { distinctCellsOnly: table.distinctCellsOnly } : {}),
       ...(Object.keys(table.distinctAliases).length ? { distinctAliases: table.distinctAliases } : {}),
