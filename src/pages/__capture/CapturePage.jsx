@@ -6,7 +6,7 @@
 // signing in. The question text, options and mark scheme in fixtures.js are real rows from the question bank.
 // The student in the fixture is a placeholder; nothing here is anybody's account.
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
 
 import { GradeResult } from "../../components/AiGraderBox";
@@ -14,10 +14,75 @@ import MobileBottomNav from "../../components/MobileBottomNav";
 import Navbar from "../../components/Navbar";
 import QuestionCard from "../../components/QuestionCard";
 import ExperimentEnzyme from "../ExperimentEnzyme";
+import PracticeSession from "../PracticeSession";
 import { AuthContext } from "../../lib/auth";
 import { normalizeMatchingOptions } from "../../lib/matching";
 import { normalizeTickTableOptions } from "../../lib/tickTable";
 import { QUESTIONS } from "./fixtures";
+import { supabase } from "../../lib/supabase";
+import { FULLSTOP_ROWS } from "./fixtures-fullstop";
+import { STEM_ROWS } from "./fixtures-stems";
+import { MCQTABLE_ROWS } from "./fixtures-mcqtable";
+import DenatureScene from "../../components/experiment/DenatureScene";
+import ExperimentPhotosynthesis from "../ExperimentPhotosynthesis";
+import FirstRunGuide from "../../components/experiment/FirstRunGuide";
+import LimitingFactorScene from "../../components/experiment/LimitingFactorScene";
+import Experiments from "../Experiments";
+import { normalizeMediaList, RichStemText } from "../../components/QuestionMedia";
+
+
+// A capture renders TODAY'S row, not a copy of an old one.
+//
+// A fixture is a snapshot, and a snapshot of a question is evidence about a file rather than about
+// the site: a stem fixed in the database at 07:33 still showed its old text in a capture taken at
+// 10:00, and that capture was nearly reported as a regression. So every screen below asks the live
+// table for the row by its source code, and the page prints the row's own updated_at, so a
+// screenshot carries the date of the data it shows. The fixture is only a fallback for the seconds
+// before the fetch lands, and if it is used the stamp says so.
+function useLiveRow(sourceCode, fallback) {
+  const [row, setRow] = useState(fallback ?? null);
+  const [stamp, setStamp] = useState({ live: false, updatedAt: null, error: "" });
+  useEffect(() => {
+    let alive = true;
+    supabase
+      .from("questions")
+      .select("*")
+      .eq("source_code", sourceCode)
+      .eq("is_published", true)
+      .limit(1)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) return setStamp({ live: false, updatedAt: null, error: error.message });
+        if (!data) return setStamp({ live: false, updatedAt: null, error: "not in the live table" });
+        setRow(data);
+        setStamp({ live: true, updatedAt: data.updated_at, error: "" });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sourceCode]);
+  return { row, stamp };
+}
+
+function LiveStamp({ sourceCode, stamp }) {
+  return (
+    <p className="mb-3 rounded-lg border border-amber-300/70 bg-amber-50 px-2.5 py-1.5 font-mono text-[10px] leading-snug text-amber-900">
+      {sourceCode} · {stamp.live ? `live row, updated_at ${stamp.updatedAt}` : `FIXTURE FALLBACK${stamp.error ? ` (${stamp.error})` : ""}`}
+    </p>
+  );
+}
+
+function Live({ sourceCode, children }) {
+  const fallback = Object.values(QUESTIONS).find((q) => q.source_code === sourceCode) ?? null;
+  const { row, stamp } = useLiveRow(sourceCode, fallback);
+  return (
+    <div>
+      <LiveStamp sourceCode={sourceCode} stamp={stamp} />
+      {row ? children(row) : <p className="text-sm text-muted-foreground">Loading the live row…</p>}
+    </div>
+  );
+}
 
 const USER = { id: "00000000-0000-0000-0000-000000000000", email: "fixture@example.invalid" };
 const PROFILE = {
@@ -69,7 +134,14 @@ const WRITTEN_RESULT = {
 };
 
 function Marking() {
-  const q = QUESTIONS.written;
+  return (
+    <Live sourceCode="0610_m22_32_q2_c">
+      {(q) => <MarkingRow q={q} />}
+    </Live>
+  );
+}
+
+function MarkingRow({ q }) {
   return (
     <div className="mx-auto max-w-lg">
       <section dir="rtl" lang="ar" className="rounded-xl border border-border/60 bg-card p-4">
@@ -104,7 +176,14 @@ function Card({ question, draft }) {
 
 // Two of the three rows right, the third ticked in the wrong column.
 function TickTable() {
-  const q = QUESTIONS.tick;
+  return (
+    <Live sourceCode="0610_s19_31_q2a">
+      {(q) => <TickTableRow q={q} />}
+    </Live>
+  );
+}
+
+function TickTableRow({ q }) {
   const draft = useMemo(() => {
     const { rows, columns } = normalizeTickTableOptions(q.options);
     const selection = {};
@@ -119,7 +198,14 @@ function TickTable() {
 
 // One pair wrong: the first pair points at the other right-hand box.
 function Matching() {
-  const q = QUESTIONS.match;
+  return (
+    <Live sourceCode="0610_m16_32_q1_all">
+      {(q) => <MatchingRow q={q} />}
+    </Live>
+  );
+}
+
+function MatchingRow({ q }) {
   const draft = useMemo(() => {
     const { correctPairs } = normalizeMatchingOptions(q.options);
     const pairs = correctPairs.map((p) => [...p]);
@@ -137,7 +223,14 @@ function Matching() {
 
 // A wrong option picked on the multiple-choice table.
 function Mcq() {
-  const q = QUESTIONS.mcq;
+  return (
+    <Live sourceCode="0610_w24_22_q3">
+      {(q) => <McqRow q={q} />}
+    </Live>
+  );
+}
+
+function McqRow({ q }) {
   const draft = useMemo(() => {
     const raw = q.options || {};
     const letters = Array.isArray(raw)
@@ -159,7 +252,14 @@ function Lab() {
 
 // Fill the empty cells: every cell answered with its accepted answer except the last, which is wrong.
 function Cells() {
-  const q = QUESTIONS.cells;
+  return (
+    <Live sourceCode="0610_s21_31_q1">
+      {(q) => <CellsRow q={q} />}
+    </Live>
+  );
+}
+
+function CellsRow({ q }) {
   const draft = useMemo(() => {
     const rows = q.options?.rows ?? [];
     const answers = {};
@@ -173,7 +273,107 @@ function Cells() {
   return <Card question={q} draft={draft} />;
 }
 
-const SCREENS = { marking: Marking, tick: TickTable, match: Matching, mcq: Mcq, lab: Lab, cells: Cells };
+function Stems() {
+  return (
+    <div className="space-y-4">
+      {STEM_ROWS.map((q) => (
+        <div key={q.id} data-scan-row={q.source_code} style={{ width: 320 }}>
+          <RichStemText
+            text={q.stem}
+            media={normalizeMediaList(q.stem_image_urls)}
+            onSelectMedia={() => {}}
+            className="text-base leading-relaxed"
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FullStop() {
+  const i = Number(new URLSearchParams(window.location.search).get("i") || 0);
+  const q = FULLSTOP_ROWS[i] ?? FULLSTOP_ROWS[0];
+  return <Card question={q} />;
+}
+
+function McqTable() {
+  return (
+    <Live sourceCode="0610_w21_21_q3">
+      {(q) => <McqTableRow q={q} />}
+    </Live>
+  );
+}
+
+function McqTableRow({ q }) {
+  const draft = useMemo(() => {
+    const letters = ["A", "B", "C", "D"].filter((k) => Array.isArray(q.options?.[k]));
+    const wrong = letters.find((l) => l !== q.correct_option) ?? letters[0];
+    return { selected: wrong };
+  }, [q]);
+  return <Card question={q} draft={draft} />;
+}
+
+function ExamCells() {
+  const q = QUESTIONS.cells;
+  return (
+    <div className="mx-auto max-w-lg">
+      <QuestionCard question={q} mode="exam" draft={{}} onDraft={noop} onAnswered={noop} onNext={noop} />
+    </div>
+  );
+}
+
+function Session() {
+  return (
+    <PracticeSession />
+  );
+}
+
+function Denature() {
+  return (
+    <div className="space-y-3">
+      <div className="w-full rounded-xl border border-rose-300/70 bg-rose-50 p-2">
+        <DenatureScene denatured />
+      </div>
+      <div className="w-full rounded-xl border border-border bg-card p-2">
+        <DenatureScene denatured={false} />
+      </div>
+    </div>
+  );
+}
+
+function PhotoLab() {
+  return (
+    <div className="-mx-4">
+      <ExperimentPhotosynthesis />
+    </div>
+  );
+}
+
+function Guide() {
+  return (
+    <div className="space-y-3">
+      <FirstRunGuide open onClose={noop} />
+      <div className="rounded-xl border border-border bg-card p-2">
+        <LimitingFactorScene limited />
+      </div>
+    </div>
+  );
+}
+
+function Hub() {
+  return <Experiments />;
+}
+
+// The two labs start at Admins only, so the hub is shown here as an admin sees it.
+function HubAdmin() {
+  return (
+    <AuthContext.Provider value={{ ...AUTH, isAdmin: true, profile: { ...PROFILE, is_admin: true } }}>
+      <Experiments />
+    </AuthContext.Provider>
+  );
+}
+
+const SCREENS = { hub: Hub, hubadmin: HubAdmin, photolab: PhotoLab, guide: Guide, denature: Denature, session: Session, examcells: ExamCells, mcqtable: McqTable, stems: Stems, fullstop: FullStop, marking: Marking, tick: TickTable, match: Matching, mcq: Mcq, lab: Lab, cells: Cells };
 
 export default function CapturePage({ name }) {
   const Screen = SCREENS[name];
