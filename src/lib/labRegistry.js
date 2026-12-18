@@ -1,0 +1,40 @@
+// src/lib/labRegistry.js
+//
+// The Lab as one list: every experiment, what it promises, how long it takes, the Paper 6 skill it
+// drills, the bank question it ends in, and the switch that opens it. The hub page
+// (src/pages/Experiments.jsx) reads this, so adding an experiment is one entry here plus its
+// definition file, not another page.
+//
+// A lab is not permission: each entry names the feature key that switches it, and the hub asks that
+// switch before it draws the card.
+import { ENZYME_LAB } from "../features/defs/enzymeLab.js";
+import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab.js";
+import { EXPERIMENT } from "./experiments.js";
+import { PHOTO_EXPERIMENT } from "./photosynthesis.js";
+
+export const LAB_REGISTRY = [
+  {
+    key: ENZYME_LAB.key,
+    path: EXPERIMENT.path,
+    title: EXPERIMENT.title,
+    promise: "Set the water bath, time the iodine, and see why 60 °C stops it.",
+    still: "enzyme",
+    minutes: 10,
+    skill: "Variables, and a rate from your own readings",
+    anchor: EXPERIMENT.bankQuestionCode,
+  },
+  {
+    key: PHOTOSYNTHESIS_LAB.key,
+    path: PHOTO_EXPERIMENT.path,
+    title: PHOTO_EXPERIMENT.title,
+    promise: "Move the lamp, count the bubbles, and find where the rate stops rising.",
+    still: "photosynthesis",
+    minutes: 10,
+    skill: "Counting over time, and a limiting factor",
+    anchor: PHOTO_EXPERIMENT.bankQuestionCode,
+  },
+];
+
+export function labByKey(key) {
+  return LAB_REGISTRY.find((lab) => lab.key === key) ?? null;
+}
