@@ -59,13 +59,15 @@ export function RichStemText({ text, media = [], onSelectMedia, className }) {
 }
 
 /** صندوق عرض الصورة جوه السؤال نفسه مع Zoom داخلي ومعالجة نظيفة لأخطاء التحميل */
+import FigureViewer from "./FigureViewer";
+
 export function InlineImageBox({ item, compactHeight = false, onHide = null }) {
-  const [zoomed, setZoomed] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    setZoomed(false);
+    setViewerOpen(false);
     setFailed(false);
     setRetryKey(0);
   }, [item?.url]);
@@ -114,27 +116,36 @@ export function InlineImageBox({ item, compactHeight = false, onHide = null }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border/70 bg-white">
       <div className="relative p-2 sm:p-3">
-        <img
-          src={src}
-          alt={item.label}
-          loading="lazy"
-          onError={() => {
-            console.warn("[Pasty] Image failed to load:", item.url);
-            setFailed(true);
-          }}
-          className={cx(
-            "mx-auto object-contain transition-all duration-200",
-            zoomed
-              ? "max-h-none w-[165%] max-w-none sm:w-[140%]"
-              : compactHeight
-                ? "max-h-56 w-auto max-w-full"
-                : "h-auto w-full max-w-full max-h-[min(45vh,420px)]"
-          )}
-        />
+        {/* Tapping the figure opens it full screen. Before this the card carried a zoom state that
+            nothing ever set, so a portrait diagram was stuck at about 235 px wide on a phone and the
+            grid the answer is read off was unreadable. */}
+        <button
+          type="button"
+          onClick={() => setViewerOpen(true)}
+          aria-label={`Open ${item.label} full screen`}
+          className="tap block w-full cursor-zoom-in"
+        >
+          <img
+            src={src}
+            alt={item.label}
+            loading="lazy"
+            onError={() => {
+              console.warn("[Pasty] Image failed to load:", item.url);
+              setFailed(true);
+            }}
+            className={cx(
+              "mx-auto object-contain",
+              compactHeight ? "max-h-56 w-auto max-w-full" : "h-auto w-full max-w-full max-h-[min(45vh,420px)]"
+            )}
+          />
+        </button>
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-border/50 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">{item.label}</span>
+        <span className="font-medium text-foreground">
+          {item.label}
+          <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">tap to zoom</span>
+        </span>
         <div className="flex items-center gap-1">
           {onHide && (
             <button
@@ -147,6 +158,8 @@ export function InlineImageBox({ item, compactHeight = false, onHide = null }) {
           )}
         </div>
       </div>
+
+      {viewerOpen && <FigureViewer item={{ ...item, url: src }} onClose={() => setViewerOpen(false)} />}
     </div>
   );
 }
