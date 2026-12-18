@@ -231,8 +231,6 @@ export default function ExperimentEnzyme() {
   const [tapped, setTapped] = useState(null);
 
   // screen 4
-  const [bank, setBank] = useState(null);
-  const [bankError, setBankError] = useState("");
   const [bankResult, setBankResult] = useState(null);
   const [draft, setDraft] = useState({});
 
@@ -317,26 +315,6 @@ export default function ExperimentEnzyme() {
     [run, record]
   );
 
-  // The exam question is read from the same table the practice pages use, so the wording and the
-  // accepted answers are Cambridge's, not ours.
-  useEffect(() => {
-    if (step !== "question" || bank || bankError) return undefined;
-    let alive = true;
-    supabase
-      .from("questions")
-      .select("*")
-      .eq("id", EXPERIMENT.bankQuestionId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!alive) return;
-        if (error) setBankError(error.message);
-        else if (!data) setBankError("The question bank did not return that question.");
-        else setBank(data);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [step, bank, bankError]);
 
   function restart() {
     setStep("promise");
