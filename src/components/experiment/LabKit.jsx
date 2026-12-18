@@ -93,9 +93,10 @@ export function IodineTube({ runKey = "", cleared = false, ms = 3200 }) {
             transitionDuration: `${showClear ? ms : 0}ms`,
           }}
         />
-        {/* the meniscus and a glass highlight, so the tube reads as a tube and not a bar */}
-        <div className="absolute inset-x-0 top-[25%] h-px bg-black/10" />
-        <div className="absolute inset-y-2 left-1.5 w-1 rounded-full bg-white/35" />
+        {/* The surface of the liquid, and a glass highlight that fades out. A solid white bar down
+            the whole tube read as a rendering fault rather than as glass. */}
+        <div className="absolute inset-x-0 top-[26%] h-px bg-black/15" />
+        <div className="absolute left-1.5 top-3 h-[46%] w-1.5 rounded-full bg-gradient-to-b from-white/55 to-white/5" />
       </div>
       <p className="text-[11px] font-medium text-muted-foreground">tube: starch + iodine</p>
     </div>
@@ -105,8 +106,16 @@ export function IodineTube({ runKey = "", cleared = false, ms = 3200 }) {
 // A thermometer the student reads himself. The scale is 0-100 °C with a line every 10 °C and a
 // number every 20 °C.
 export function Thermometer({ valueC = 40, height = 204 }) {
+  // The glass runs from the top of the stem into the bulb, and the red column stays inside it: the
+  // first version drew the column past the end of the glass, so a red bar hung below the tube, and
+  // the bulb sat on top of the zero label.
   const top = 14;
-  const bottom = height - 34;
+  const bulbR = 10;
+  const glassBottom = height - 24;
+  // The glass bulb is the semicircle the stem ends in, so the red bulb is drawn on that same centre
+  // and never pokes out below the glass.
+  const bulbCy = glassBottom;
+  const bottom = glassBottom - 10;
   const yOf = (v) => bottom - (v / 100) * (bottom - top);
   const ticks = [];
   for (let v = 0; v <= 100; v += 10) {
@@ -119,22 +128,20 @@ export function Thermometer({ valueC = 40, height = 204 }) {
       width="104"
       height={height}
       role="img"
-      aria-label={`Thermometer showing the water bath`}
+      aria-label={`Thermometer showing the water bath at ${valueC} degrees Celsius`}
       className="shrink-0"
     >
-      <rect x="30" y="8" width="18" height={height - 46} rx="9" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.5" />
-      <rect x="35" y={yOf(valueC)} width="8" height={bottom + 8 - yOf(valueC)} rx="4" fill="#dc2626" />
-      <circle cx="39" cy={bottom + 14} r="13" fill="#dc2626" stroke="#cbd5e1" strokeWidth="1.5" />
+      <path
+        d={`M30 17 a9 9 0 0 1 18 0 v${glassBottom - 17} a${bulbR} ${bulbR} 0 0 1 -18 0 z`}
+        fill="#ffffff"
+        stroke="#cbd5e1"
+        strokeWidth="1.5"
+      />
+      <rect x="35" y={yOf(valueC)} width="8" height={glassBottom - yOf(valueC)} rx="4" fill="#dc2626" />
+      <circle cx="39" cy={bulbCy} r={bulbR - 2} fill="#dc2626" />
       {ticks.map((t) => (
         <g key={t.v}>
-          <line
-            x1="48"
-            x2={t.major ? 58 : 53}
-            y1={t.y}
-            y2={t.y}
-            stroke="#94a3b8"
-            strokeWidth={t.major ? 1.6 : 1}
-          />
+          <line x1="48" x2={t.major ? 58 : 53} y1={t.y} y2={t.y} stroke="#94a3b8" strokeWidth={t.major ? 1.6 : 1} />
           {t.major && (
             <text x="62" y={t.y + 3.5} fontSize="9" fill="#64748b">
               {t.v}
@@ -142,7 +149,7 @@ export function Thermometer({ valueC = 40, height = 204 }) {
           )}
         </g>
       ))}
-      <text x="39" y={height - 4} fontSize="9" fill="#64748b" textAnchor="middle">
+      <text x="39" y={height - 2} fontSize="8" fill="#64748b" textAnchor="middle">
         °C
       </text>
     </svg>

@@ -36,9 +36,16 @@ export function PhotoBench({ distanceCm = 120, running = false, cleared = false 
       {/* the bench */}
       <line x1="18" y1="124" x2="322" y2="124" stroke="#cbd5e1" strokeWidth="2" />
 
-      {/* the beaker of water and the plant in it */}
-      <rect x={PLANT_X - 30} y="52" width="60" height="72" rx="6" fill="#eaf1ff" stroke="#94a3b8" strokeWidth="1.5" />
-      <line x1={PLANT_X - 30} y1="62" x2={PLANT_X + 30} y2="62" stroke="#bfdbfe" strokeWidth="2" />
+      {/* The beaker: glass, then the water only up to its own surface. The first version filled the
+          whole beaker the same pale blue and drew a line near the top, which read as a lid rather
+          than as water. */}
+      <rect x={PLANT_X - 30} y="52" width="60" height="72" rx="6" fill="#ffffff" stroke="#94a3b8" strokeWidth="1.5" />
+      <path
+        d={`M${PLANT_X - 30} 62 h60 v56 a6 6 0 0 1 -6 6 h-48 a6 6 0 0 1 -6 -6 z`}
+        fill="#dbeafe"
+        opacity="0.85"
+      />
+      <line x1={PLANT_X - 30} y1="62" x2={PLANT_X + 30} y2="62" stroke="#93c5fd" strokeWidth="2" />
       {[0, 1, 2, 3].map((i) => (
         <line
           key={`leaf-${i}`}
