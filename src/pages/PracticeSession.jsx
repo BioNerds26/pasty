@@ -43,6 +43,7 @@ import {
 } from "../lib/practice";
 import { arrangeGroups, buildSet, limitFromParam, MAX_FETCH, parseTopicIds } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { studentQuestionFilter } from "../lib/questionGuard";
 import { gradeMatching, hasAnyLink } from "../lib/matching";
 import { gradeTickTable, hasAnyTick } from "../lib/tickTable";
 import { useYear9Scope } from "../lib/useCorePapers";
@@ -227,6 +228,8 @@ export default function PracticeSession() {
         .select("*, topic:topics(chapter_number, title)")
         .eq("is_published", true)
         .eq("board", board);
+
+      q = studentQuestionFilter(q);
 
       if (mode === "past") {
         q = q.eq("paper", paper).eq("year", Number(year)).eq("session", sessionParam);

@@ -37,6 +37,7 @@ import {
 import { isPaper6, PAPER_6 } from "../lib/questionTypes";
 import { SET_SIZES } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { studentQuestionFilter } from "../lib/questionGuard";
 import { useYear9Scope } from "../lib/useCorePapers";
 import { cx } from "../lib/utils";
 
@@ -169,6 +170,7 @@ function Classified({ board, isPro, onStart, onLocked }) {
       .eq("board", board)
       .eq("is_published", true)
       .in("topic_id", idsKey.split(",").map(Number));
+    q = studentQuestionFilter(q);
     q = applyPaperFilter(q, values);
     q = applyYearRangeFilter(q, yearRange);
     q.then(({ count: n, error }) => {

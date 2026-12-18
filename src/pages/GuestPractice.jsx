@@ -14,6 +14,7 @@ import { BOARD_CONFIG, BOARDS, normalizeOptions, paperShort, sessionLabel } from
 import { withOneRetry } from "../lib/retry";
 import { MAX_FETCH, shuffled } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
+import { studentQuestionFilter } from "../lib/questionGuard";
 import { cx } from "../lib/utils";
 
 const primaryButton =
@@ -255,12 +256,12 @@ function GuestSession({ board }) {
         // are retried; after two failures the error is returned and handled exactly as before.
         const { data, error } = await withOneRetry(
           async () => {
-            const result = await supabase
+            const result = await studentQuestionFilter(supabase
               .from("questions")
               .select("*, topic:topics(chapter_number, title)")
               .eq("board", board)
               .eq("is_published", true)
-              .limit(MAX_FETCH);
+              .limit(MAX_FETCH));
             if (result?.error) throw result.error;
             return result;
           },
