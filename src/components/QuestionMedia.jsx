@@ -7,61 +7,16 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { cx } from "../lib/utils";
+import {
+  cleanStemBreaks,
+  inferMediaLabel,
+  normalizeMediaList,
+  stemSegments,
+} from "../lib/stemSegments";
 
-const REF_REGEX = /\b((?:Fig(?:ure)?\.?|Table)\s*\d+(?:\.\d+)?)\b/gi;
-
-export function cleanStemBreaks(text) {
-  return String(text ?? "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-export function inferMediaLabel(url, index = 0) {
-  const str = String(url || "");
-  const fig = str.match(/fig(?:ure)?[_-]?(\d+)(?:[_-](\d+))?/i);
-  if (fig) return fig[2] ? `Fig. ${fig[1]}.${fig[2]}` : `Fig. ${fig[1]}`;
-  const tbl = str.match(/table[_-]?(\d+)(?:[_-](\d+))?/i);
-  if (tbl) return tbl[2] ? `Table ${tbl[1]}.${tbl[2]}` : `Table ${tbl[1]}`;
-  return index === 0 ? "Diagram" : `Figure ${index + 1}`;
-}
-
-export function normalizeMediaList(urls = [], excludeUrl = null) {
-  const unique = Array.from(new Set((urls || []).filter(Boolean))).filter(
-    (u) => !excludeUrl || u !== excludeUrl
-  );
-  return unique.map((url, idx) => ({
-    url,
-    label: inferMediaLabel(url, idx),
-    isTable: /table/i.test(url),
-  }));
-}
-
-function findMatchingMedia(part, media) {
-  if (!media?.length) return null;
-  const wantsTable = /^table/i.test(part);
-  const digits = part.match(/\d+(?:\.\d+)?/)?.[0] || "";
-  const major = digits.split(".")[0];
-
-  const pool = media.filter((m) => (wantsTable ? m.isTable : !m.isTable));
-  if (!pool.length) return null;
-
-  const exact = pool.find(
-    (m) =>
-      digits &&
-      (m.label.includes(digits) ||
-        m.url.includes(digits.replace(".", "_")) ||
-        m.url.includes(digits))
-  );
-  if (exact) return exact;
-
-  const majorMatch = pool.find((m) => major && m.label.includes(major));
-  if (majorMatch) return majorMatch;
-
-  if (!wantsTable && pool.length === 1) return pool[0];
-
-  return null;
-}
+// The stem's split into plain text and figure chips lives in src/lib/stemSegments.js, where it can
+// be tested without a browser. Re-exported here because every caller already imports it from here.
+export { cleanStemBreaks, inferMediaLabel, normalizeMediaList };
 
 /** يحوّل <br> لسطر جديد وأي Fig./Table موجودة صورتها فعلاً لزرار يفتحها جوه السؤال */
 export function RichStemText({ text, media = [], onSelectMedia, className }) {
@@ -72,26 +27,25 @@ export function RichStemText({ text, media = [], onSelectMedia, className }) {
     return <p className={cx("whitespace-pre-wrap", className)}>{cleaned}</p>;
   }
 
-  const parts = cleaned.split(REF_REGEX);
   return (
     <p className={cx("whitespace-pre-wrap", className)}>
-      {parts.map((part, idx) => {
-        if (idx % 2 === 1) {
-          const matched = findMatchingMedia(part, media);
-          if (!matched) return <span key={idx}>{part}</span>;
-          return (
+      {stemSegments(text, media).map((segment, idx) => {
+        if (segment.type === "text") return <span key={idx}>{segment.text}</span>;
+        // The chip and the punctuation that follows it are one unbreakable piece: a full stop that
+        // wraps on its own reads as a stray mark at the start of the next line.
+        return (
+          <span key={idx} className="whitespace-nowrap">
             <button
-              key={idx}
               type="button"
-              onClick={() => onSelectMedia(matched)}
+              onClick={() => onSelectMedia(segment.media)}
               className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[0.92em] font-semibold text-primary transition hover:bg-primary/20"
             >
               <ImageIcon className="size-3.5 shrink-0" />
-              {part}
+              {segment.text}
             </button>
-          );
-        }
-        return <span key={idx}>{part}</span>;
+            {segment.trailing}
+          </span>
+        );
       })}
     </p>
   );
