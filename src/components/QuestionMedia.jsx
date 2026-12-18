@@ -35,16 +35,22 @@ export function RichStemText({ text, media = [], onSelectMedia, className }) {
         // The chip and the punctuation that follows it are one unbreakable piece: a full stop that
         // wraps on its own reads as a stray mark at the start of the next line.
         return (
-          <span key={idx} className="whitespace-nowrap">
+          <span key={idx} className="inline-flex items-baseline whitespace-nowrap">
+            {/* The pill sits ON the sentence's baseline, with no right margin, so the full stop that
+                follows belongs to the sentence: it starts immediately after the pill and shares its
+                baseline instead of floating in a gap beside it. */}
             <button
               type="button"
               onClick={() => onSelectMedia(chipTarget(segment))}
-              className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[0.92em] font-semibold text-primary transition hover:bg-primary/20"
+              className="relative ml-0.5 mr-0 inline-flex items-baseline rounded-md bg-primary/10 py-0.5 pl-6 pr-1.5 text-[0.92em] font-semibold leading-none text-primary transition hover:bg-primary/20"
             >
-              <ImageIcon className="size-3.5 shrink-0" />
+              {/* The icon is positioned out of the flex row on purpose: as a flex item it has no
+                  baseline, so it defined the pill's baseline and lifted the label off the sentence's
+                  baseline, leaving the full stop that follows sitting lower than the chip. */}
+              <ImageIcon className="absolute left-1.5 top-1/2 size-3.5 -translate-y-1/2" />
               {segment.text}
             </button>
-            {segment.trailing}
+            {segment.trailing ? <span>{segment.trailing}</span> : null}
           </span>
         );
       })}
