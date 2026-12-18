@@ -34,6 +34,7 @@ import {
 import InTestingBadge from "../components/InTestingBadge";
 import QuestionCard from "../components/QuestionCard";
 import DenatureScene from "../components/experiment/DenatureScene";
+import LabAnswerQuestion from "../components/experiment/LabAnswerQuestion";
 import PointsGraph from "../components/experiment/PointsGraph";
 import ResultsTable from "../components/experiment/ResultsTable";
 import { IodineTube, LabHeader, Stopwatch, Thermometer } from "../components/experiment/LabKit";
@@ -824,33 +825,13 @@ export default function ExperimentEnzyme() {
         {/* 4. The exam question ---------------------------------------------------------------- */}
         {step === "question" && (
           <div className="space-y-3">
-            <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
-              <p className="text-[12px] leading-snug">
-                The same skill in Cambridge&apos;s words. This is a real Paper 6 question from the
-                bank, {EXPERIMENT.bankQuestionCode}.
-              </p>
-            </div>
-            {bankError && (
-              <p className="rounded-xl border border-amber-400/70 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
-                The question did not load: {bankError}
-              </p>
-            )}
-            {!bank && !bankError && <p className="text-[12px] text-muted-foreground">Loading the question…</p>}
-            {bank && (
-              <QuestionCard
-                key={bank.id}
-                question={bank}
-                userId={user?.id ?? null}
-                mode="tutor"
-                draft={draft}
-                onDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-                bookmarked={false}
-                onToggleBookmark={noop}
-                onAnswered={(id, result) => setBankResult(result)}
-                isLast
-                onNext={noop}
-              />
-            )}
+            <LabAnswerQuestion
+              anchor={EXPERIMENT.anchor}
+              userId={user?.id ?? null}
+              onMarked={setBankResult}
+              draft={draft}
+              onDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+            />
 
             {bankResult && (
               <div className="rounded-2xl border border-border/60 bg-card p-4">

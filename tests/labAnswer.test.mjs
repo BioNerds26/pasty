@@ -59,3 +59,12 @@ test("marks are clamped to the question's own maximum", () => {
   assert.equal(labAnswerRow({ userId: USER, question: ANCHOR, marks: -3 }).marks_awarded, 0);
   assert.equal(labAnswerRow({ userId: USER, question: ANCHOR, marks: 0 }).is_correct, false);
 });
+
+test("both labs declare the anchor question they end in", async () => {
+  const { EXPERIMENT } = await import("../src/lib/experiments.js");
+  const { PHOTO_EXPERIMENT } = await import("../src/lib/photosynthesis.js");
+  for (const lab of [EXPERIMENT, PHOTO_EXPERIMENT]) {
+    assert.match(lab.anchor?.questionId ?? "", /^[0-9a-f-]{36}$/, `${lab.id} has no anchor id`);
+    assert.ok(String(lab.anchor?.code ?? "").includes("0610"), `${lab.id} has no anchor code`);
+  }
+});
