@@ -11,7 +11,9 @@
 export const REF_REGEX = /\b((?:Fig(?:ure)?\.?|Table)\s*\d+(?:\.\d+)?)\b/gi;
 
 // Full stops, commas and closing brackets that follow a reference, up to a few characters.
-const TRAILING_PUNCTUATION = /^[.,;:!?)\]}]{1,3}/;
+// A space before the punctuation is part of the same defect: "Fig. 4.3 ." is how the stem was
+// stored, and leaving that space behind puts a gap between the chip and the full stop.
+const TRAILING_PUNCTUATION = /^\s*[.,;:!?)\]}]{1,3}/;
 
 export function cleanStemBreaks(text) {
   return String(text ?? "")
