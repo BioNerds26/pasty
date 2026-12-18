@@ -19,6 +19,7 @@ import { Link } from "react-router-dom";
 import LabAnswerQuestion from "../components/experiment/LabAnswerQuestion";
 import LabPrediction from "../components/experiment/LabPrediction";
 import DodoSlot from "../components/experiment/DodoSlot";
+import LabBenchBackdrop from "../components/experiment/LabBenchBackdrop";
 import LimitingFactorScene from "../components/experiment/LimitingFactorScene";
 import RateGraph from "../components/experiment/RateGraph";
 import RateTable from "../components/experiment/RateTable";
@@ -186,10 +187,12 @@ export default function ExperimentPhotosynthesis() {
           }}
         />
       )}
+      {stage === "predict" && <LabBenchBackdrop labKey="photosynthesis_lab" className="mt-6" />}
 
       {stage === "hook" && (
         <DodoSlot script={scriptFor("photosynthesis_lab")} onContinue={() => setStage("bench")} />
       )}
+      {stage === "hook" && <LabBenchBackdrop labKey="photosynthesis_lab" className="mt-6" />}
 
       {stage === "bench" && (
         <div className="mt-3 space-y-3">
