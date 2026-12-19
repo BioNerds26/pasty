@@ -188,6 +188,31 @@ export function normalizeCompleteTableOptions(rawOptions) {
       })
     : [];
 
+  // Paired cells: two or more cells that only mean something together. Each cell is matched by its
+  // own accepted list as usual, and then the unit is credited only if the set of answers is one of
+  // the accepted combinations. Marked separately, a student who writes the right reagent beside the
+  // wrong result is paid for both; the paper would give him nothing. A row that declares no pairs is
+  // untouched, which is every row that existed before this.
+  const pairs = Array.isArray(parsed?.pairs)
+    ? parsed.pairs.map((p, i) => {
+        const cells = Array.isArray(p?.cells)
+          ? p.cells.map((c) => String(c ?? "").trim()).filter(Boolean)
+          : [];
+        const marks = Number(p?.marks);
+        const combinations = Array.isArray(p?.combinations)
+          ? p.combinations
+              .filter((combo) => Array.isArray(combo) && combo.length === cells.length)
+              .map((combo) => combo.map((a) => String(a ?? "").trim()))
+          : [];
+        return {
+          id: String(p?.id ?? `pair_${i}`),
+          cells,
+          marks: Number.isFinite(marks) && marks >= 0 ? marks : null,
+          combinations,
+        };
+      })
+    : [];
+
   // Opt-in: cells named here must all hold different answers. A repeat earns once.
   const distinctCells = Array.isArray(parsed?.distinctCells)
     ? parsed.distinctCells.map((c) => String(c ?? "").trim()).filter(Boolean)
@@ -209,7 +234,7 @@ export function normalizeCompleteTableOptions(rawOptions) {
     ? parsed.distinctCellsOnly.map((c) => String(c ?? "").trim()).filter(Boolean)
     : [];
 
-  return { columns, choiceBank, sourceTableImage, headings, rows, groups, distinctCells, distinctAliases, distinctCellsOnly };
+  return { columns, choiceBank, sourceTableImage, headings, rows, groups, pairs, distinctCells, distinctAliases, distinctCellsOnly };
 
 }
 
@@ -468,7 +493,9 @@ export function gradeCompleteTable(question, rawAnswers = {}, options = {}) {
   const answers = rawAnswers && typeof rawAnswers === "object" ? rawAnswers : {};
   const maxMarks = Number(question?.max_marks) || editable.length || 1;
 
-  const groupedIds = new Set(groups.flatMap((g) => g.cells));
+  const { pairs } = normalizeCompleteTableOptions(question?.options);
+  // A paired cell earns nothing on its own, exactly like a grouped one: its marks belong to the unit.
+  const groupedIds = new Set([...groups.flatMap((g) => g.cells), ...pairs.flatMap((p) => p.cells)]);
   const editableIds = new Set(editable.map((c) => c.id));
   const cellResults = {};
   const groupResults = {};
@@ -539,6 +566,45 @@ export function gradeCompleteTable(question, rawAnswers = {}, options = {}) {
     };
     totalRaw += group.marks;
     if (paid) earnedRaw += group.marks;
+  }
+
+  const pairResults = {};
+  const pairErrors = [];
+  for (const pair of pairs) {
+    const missing = pair.cells.filter((id) => !editableIds.has(id));
+    if (!pair.cells.length || missing.length || pair.marks === null) {
+      pairErrors.push(
+        !pair.cells.length
+          ? `Pair "${pair.id}" has no cells.`
+          : missing.length
+            ? `Pair "${pair.id}" refers to ${missing.join(", ")}, which is not an editable cell in this table.`
+            : `Pair "${pair.id}" needs a number of marks.`
+      );
+      pairResults[pair.id] = { isCorrect: false, earned: 0, marks: 0, error: true };
+      continue;
+    }
+    // The combination rule, over answers the ordinary matcher has already judged per cell: a
+    // combination is satisfied when every cell in it credits that cell's own accepted list. No
+    // second matcher.
+    const cellById = new Map(editable.map((c) => [c.id, c]));
+    const satisfied = pair.combinations.find((combo) =>
+      combo.every((entry, idx) => {
+        const cell = cellById.get(pair.cells[idx]);
+        return cell ? isCellAnswerCorrect({ ...cell, accepted: [entry] }, answers[cell.id]) : false;
+      })
+    );
+    const ok = Boolean(satisfied);
+    pairResults[pair.id] = {
+      isCorrect: ok,
+      earned: ok ? pair.marks : 0,
+      marks: pair.marks,
+      matched: satisfied ?? null,
+    };
+    totalRaw += pair.marks;
+    if (ok) earnedRaw += pair.marks;
+  }
+  if (pairErrors.length) {
+    console.error("complete_table: unusable pair definition", pairErrors);
   }
 
   if (groupErrors.length) {
@@ -671,9 +737,10 @@ export function gradeCompleteTable(question, rawAnswers = {}, options = {}) {
     score,
     maxMarks,
     isCorrect:
-      markedCells.length + groups.length > 0 &&
+      markedCells.length + groups.length + pairs.length > 0 &&
       correctMarkedCells === markedCells.length &&
       groups.every((g) => groupResults[g.id]?.isCorrect) &&
+      pairs.every((p) => pairResults[p.id]?.isCorrect) &&
       duplicateCells.length === 0,
 
     correctCells,
@@ -682,6 +749,8 @@ export function gradeCompleteTable(question, rawAnswers = {}, options = {}) {
     totalMarkedCells: markedCells.length,
     groups: groupResults,
     groupErrors,
+    pairs: pairResults,
+    pairErrors,
     duplicateCells,
     distinctProblems,
 
@@ -726,6 +795,22 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
         return {
           ok: false,
           error: `Row ${r + 1}, cell ${c + 1}: kind must be "given", "short" or "choice" (found ${JSON.stringify(kind)}).`,
+        };
+      }
+    }
+  }
+
+  // A combination whose length does not match its pair would be dropped by normalisation, which
+  // would then report "no combinations" and send the author looking in the wrong place.
+  const rawPairs = Array.isArray(raw.pairs) ? raw.pairs : [];
+  for (let i = 0; i < rawPairs.length; i += 1) {
+    const cells = Array.isArray(rawPairs[i]?.cells) ? rawPairs[i].cells : [];
+    const combos = Array.isArray(rawPairs[i]?.combinations) ? rawPairs[i].combinations : [];
+    for (const combo of combos) {
+      if (Array.isArray(combo) && cells.length && combo.length !== cells.length) {
+        return {
+          ok: false,
+          error: `Pair ${i + 1}: a combination has ${combo.length} entries but the pair has ${cells.length} cells. Every combination needs one entry per cell.`,
         };
       }
     }
@@ -816,6 +901,41 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
     }
   }
 
+  for (const pair of table.pairs) {
+    if (!pair.cells.length) {
+      return { ok: false, error: `The pair "${pair.id}" names no cells.` };
+    }
+    if (pair.marks === null) {
+      return { ok: false, error: `The pair "${pair.id}" needs a number of marks.` };
+    }
+    for (const id of pair.cells) {
+      if (!editableIds.has(id)) {
+        return {
+          ok: false,
+          error: `The pair "${pair.id}" names "${id}", which is not a fill-in cell in this table.`,
+        };
+      }
+      groupedIds.add(id);
+    }
+    if (!pair.combinations.length) {
+      return {
+        ok: false,
+        error: `The pair "${pair.id}" has no accepted combinations. List them as arrays, one entry per cell, e.g. [["benedict's", "blue"]].`,
+      };
+    }
+    for (const combo of pair.combinations) {
+      if (combo.length !== pair.cells.length) {
+        return {
+          ok: false,
+          error: `A combination on the pair "${pair.id}" has ${combo.length} entries but the pair has ${pair.cells.length} cells.`,
+        };
+      }
+      if (combo.some((entry) => !entry)) {
+        return { ok: false, error: `A combination on the pair "${pair.id}" has an empty entry.` };
+      }
+    }
+  }
+
   for (const list of [table.distinctCells, table.distinctCellsOnly]) {
     for (const id of list) {
       if (!editableIds.has(id)) {
@@ -829,7 +949,8 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
   if (cap > 0) {
     const cellMarks = editable.filter((c) => !groupedIds.has(c.id)).reduce((sum, c) => sum + c.marks, 0);
     const groupMarks = table.groups.reduce((sum, g) => sum + g.marks, 0);
-    const total = cellMarks + groupMarks;
+    const pairMarks = table.pairs.reduce((sum, p) => sum + (p.marks ?? 0), 0);
+    const total = cellMarks + groupMarks + pairMarks;
     if (total + EPSILON < cap) {
       return {
         ok: false,
@@ -844,6 +965,7 @@ export function validateCompleteTableOptions(rawOptions, { maxMarks = 0 } = {}) 
       columns: table.columns,
       rows: table.rows,
       ...(table.headings.length ? { headings: table.headings } : {}),
+      ...(table.pairs.length ? { pairs: table.pairs } : {}),
       ...(table.groups.length
         ? {
             // The default mode is left off the saved object, so a row that does not use it is
