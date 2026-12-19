@@ -567,7 +567,7 @@ function PastPapers({ board, exam, onStart, scope = null }) {
           >
             {sessions.map((s) => (
               <option key={s.value} value={s.value}>
-                {s.label}
+                {s.retired ? `${s.label} (retired)` : s.label}
               </option>
             ))}
           </select>
@@ -591,6 +591,12 @@ function PastPapers({ board, exam, onStart, scope = null }) {
           </div>
         )}
       </div>
+
+      {sessions.find((s) => s.value === session)?.retired && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          {sessions.find((s) => s.value === session).retiredNote}
+        </p>
+      )}
 
       {exam && hasVariants && !variant && (
         <p className="text-xs text-muted-foreground">

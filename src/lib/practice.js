@@ -72,7 +72,10 @@ export const BOARD_CONFIG = {
     blurb: "Paper 1B and Paper 2B",
     hasVariants: false,
     sessions: [
-      { value: "jan", label: "January" },
+      // January is a retired series for Edexcel: the last sitting was January 2023, and Pearson
+      // replaced it with November. The questions are still good practice and still on the current
+      // specification, so they stay in the picker, labelled for what they are rather than hidden.
+      { value: "jan", label: "January", retired: true, retiredNote: "Retired series: Edexcel's last January sitting was 2023. Good practice, but not the exam you will sit." },
       { value: "may_jun", label: "May/June" },
       { value: "oct_nov", label: "Oct/Nov" },
     ],
