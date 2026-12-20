@@ -15,7 +15,14 @@ import { parseMcqTableOptions } from "./mcqTable.js";
 
 const NO_TICK = "no tick in any column";
 
-function completeTableScheme(question) {
+// A column heading that only says where the student writes ("your answer") is accurate once they have
+// written something and wrong before they have: a panel opened before the table is checked must not
+// say "group 1: your answer" to a student who has answered nothing. The heading is dropped in that
+// state and the row is named on its own. A real heading ("function", "name of tree") is kept, because
+// it says which part of the row the line is about rather than what the student has done.
+const WRITE_HERE_HEADING = /^(?:type\s+)?your\s+answers?$/i;
+
+function completeTableScheme(question, { answered = true } = {}) {
   const { rows } = normalizeCompleteTableOptions(question?.options);
   const lines = [];
   rows.forEach((row, rIdx) => {
@@ -31,7 +38,11 @@ function completeTableScheme(question) {
         .map((a) => String(a ?? "").trim())
         .filter(Boolean);
       if (!accepted.length) continue;
-      lines.push({ label: `${rowName}: ${cell.label}`, accepted });
+      const label =
+        !answered && WRITE_HERE_HEADING.test(String(cell.label ?? "").trim())
+          ? rowName
+          : `${rowName}: ${cell.label}`;
+      lines.push({ label, accepted });
     }
   });
   return lines.length ? { format: "complete_table", lines } : null;
@@ -94,11 +105,13 @@ const BUILDERS = {
 
 export const TABLE_SCHEME_FORMATS = Object.keys(BUILDERS);
 
-export function tableMarkScheme(question) {
+// `answered` is the one thing the panel's wording depends on: false while the student has not
+// submitted, so a heading that describes their answer is not printed over an empty answer.
+export function tableMarkScheme(question, { answered = true } = {}) {
   const build = BUILDERS[question?.format];
   if (!build) return null;
   try {
-    return build(question);
+    return build(question, { answered });
   } catch {
     // A row whose options are malformed shows no panel rather than a wrong one.
     return null;

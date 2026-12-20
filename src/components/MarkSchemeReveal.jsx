@@ -1,18 +1,23 @@
-// src/components/TableMarkScheme.jsx
+// src/components/MarkSchemeReveal.jsx
 //
-// The Reveal Mark Scheme the table formats never had. It stays a button until a student presses it,
-// and the panel underneath lists the answers the marking accepts, read from the same options the
-// marker reads (src/lib/tableMarkScheme.js). Nothing here renders during an exam: QuestionCard only
-// draws it once the table has been marked, and never in exam mode.
+// Reveal Mark Scheme, for every format that has a scheme to reveal.
+//
+// It stays a button until the student presses it, and the panel underneath lists the answers the
+// marking accepts, read from the same options the marker reads (src/lib/revealScheme.js). Nothing
+// here renders during an exam, and nothing here records anything: pressing it opens a panel and
+// touches no answer, so the question counts as attempted exactly as it did before.
+//
+// It sits below the answer area on purpose. That is where it already stood once a table had been
+// checked, so revealing before the check does not move the controls above it.
 import { useMemo, useState } from "react";
 import { Eye } from "lucide-react";
 
-import { tableMarkScheme } from "../lib/tableMarkScheme";
+import { revealScheme } from "../lib/revealScheme";
 import { cx } from "../lib/utils";
 
-export default function TableMarkScheme({ question, className }) {
+export default function MarkSchemeReveal({ question, answered = true, className }) {
   const [open, setOpen] = useState(false);
-  const scheme = useMemo(() => tableMarkScheme(question), [question]);
+  const scheme = useMemo(() => revealScheme(question, { answered }), [question, answered]);
   if (!scheme) return null;
 
   return (
@@ -44,7 +49,7 @@ export default function TableMarkScheme({ question, className }) {
               >
                 <span className="font-medium">{line.label}</span>
                 <span className="mx-1.5 text-muted-foreground">→</span>
-                <span>{line.accepted.join(" / ")}</span>
+                <span className="break-words">{line.accepted.join(" / ")}</span>
               </li>
             ))}
           </ul>

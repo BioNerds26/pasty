@@ -123,3 +123,46 @@ test("a format with no table, or options that are not there, gives no panel", ()
   assert.equal(tableMarkScheme({ format: "matching", options: { left: [], right: [] } }), null);
   assert.equal(tableMarkScheme(null), null);
 });
+
+test("before the table is checked, a heading that only says where the student writes is dropped", () => {
+  const question = {
+    format: "complete_table",
+    options: {
+      columns: ["group", "your answer"],
+      rows: [
+        {
+          id: "row_0",
+          cells: [
+            { id: "g", kind: "given", text: "group 1" },
+            { id: "a", kind: "short", accepted: ["crustaceans", "insects"] },
+          ],
+        },
+      ],
+    },
+  };
+  // Before answering, "group 1: your answer" describes an answer nobody has given.
+  assert.equal(tableMarkScheme(question, { answered: false }).lines[0].label, "group 1");
+  // After answering it is accurate, and the wording stays exactly as it was.
+  assert.equal(tableMarkScheme(question).lines[0].label, "group 1: your answer");
+  assert.equal(tableMarkScheme(question, { answered: true }).lines[0].label, "group 1: your answer");
+});
+
+test("a real column heading is kept in both states, because it names the part of the row", () => {
+  const question = {
+    format: "complete_table",
+    options: {
+      columns: ["structure", "function"],
+      rows: [
+        {
+          id: "row_0",
+          cells: [
+            { id: "g", kind: "given", text: "cell wall" },
+            { id: "a", kind: "short", accepted: ["support"] },
+          ],
+        },
+      ],
+    },
+  };
+  assert.equal(tableMarkScheme(question, { answered: false }).lines[0].label, "cell wall: function");
+  assert.equal(tableMarkScheme(question).lines[0].label, "cell wall: function");
+});

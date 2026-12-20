@@ -12,7 +12,7 @@
 //   "prompt": "Name the structures labelled A, B, C and D."   // optional
 // }
 
-import { isCellAnswerCorrect } from "./completeTable";
+import { isCellAnswerCorrect } from "./completeTable.js";
 
 export function normalizeLabelDiagramOptions(rawOptions) {
   let parsed = rawOptions;

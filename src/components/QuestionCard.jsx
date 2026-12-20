@@ -40,7 +40,7 @@ import MatchingQuestion from "./MatchingQuestion";
 import McqTableQuestion from "./McqTableQuestion";
 import { InlineMediaViewer, normalizeMediaList, RichStemText } from "./QuestionMedia";
 import ReportModal from "./ReportModal";
-import TableMarkScheme from "./TableMarkScheme";
+import MarkSchemeReveal from "./MarkSchemeReveal";
 import TickTableQuestion from "./TickTableQuestion";
 import VideoPanel from "./VideoPanel";
 
@@ -655,6 +655,8 @@ export default function QuestionCard({
                 })}
               </div>
 
+              {/* A single choice gets no reveal: the student finds out the moment they pick, so there
+                  is nothing to open first and no button here. */}
               {!exam && (selected || review) && (
                 <div
                   role="status"
@@ -806,7 +808,8 @@ export default function QuestionCard({
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="text-sm font-semibold">Mark scheme</h3>
                         <p className="text-xs text-muted-foreground">
-                          Tick each point you made. You can award at most {cap} {cap === 1 ? "mark" : "marks"}
+                          {answerText.trim() ? "Tick each point you made." : "Tick each point your answer needs."} You
+                          can award at most {cap} {cap === 1 ? "mark" : "marks"}
                           {scheme.groups.some((g) => g.cap !== null)
                             ? ", and no more than a group allows from that group"
                             : ""}
@@ -952,12 +955,12 @@ export default function QuestionCard({
             </div>
           )}
 
-          {/* The tables are marked on the spot, so the mark scheme is what turns a wrong answer into a
-              lesson. It is a button until pressed, it reads the same options the marker reads, and it
-              never renders in an exam. */}
-          {!exam && submitted && (isMcqTable || isTickTable || isMatching || isCompleteTable) && (
-            <TableMarkScheme question={question} />
-          )}
+          {/* Every format that has a scheme to reveal gets the same button, before the answer is
+              written as well as after: a student who would rather read the answers than write one
+              presses it, and the question still counts as attempted because nothing here is saved.
+              It renders nothing for a format whose scheme is somewhere else (written's tick-list,
+              mcq's status line) and nothing for a row with no answers to show. */}
+          {!exam && <MarkSchemeReveal question={question} answered={submitted} />}
 
           {saving && (
             <p className="mt-4 inline-flex items-center gap-2 text-xs text-muted-foreground">
