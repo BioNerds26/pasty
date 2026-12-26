@@ -16,12 +16,18 @@
 // class of error the word-matching could not see: questions that mention an enzyme in passing ("proteins
 // are used to make enzymes", "catalase is a protein, state the test for protein") are food-test questions,
 // and ten of them had landed on the enzyme lab. They are food tests now.
+//
+// Two more batches were read line by line. All 17 enzyme links: one was wrong (a starch suspension used as
+// an indicator in a vitamin C investigation) and moved. Ten food tests: none moved, though 32 of them
+// centre on vitamin C, which the lab does not teach; they stay because the reagent is iodine, the one the
+// lab teaches, and no student leaves them with the wrong reagent in his head. Ten osmosis links: none
+// moved.
 
 export const LAB_OF_CODE = {
   // Enzyme and temperature: 26 questions
   "0610_m16_62_q1_i": "enzyme_lab",
   "0610_m26_62_q1_b": "enzyme_lab",
-  "0610_w22_61_q1_aii": "enzyme_lab",
+  "0610_w22_61_q1_aii": "food_tests_lab",
   "0610_s17_61_q1_aii": "food_tests_lab",
   "0610_s17_61_q1_aiii": "food_tests_lab",
   "0610_s17_61_q1_aiv": "food_tests_lab",

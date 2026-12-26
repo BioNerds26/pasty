@@ -29,9 +29,9 @@ test("every mapped lab is a lab this build declares and opens", () => {
 });
 
 test("the counts are the ones the map document states", () => {
-  assert.deepEqual(labCounts(), { enzyme_lab: 17, food_tests_lab: 146, osmosis_lab: 39 });
+  assert.deepEqual(labCounts(), { enzyme_lab: 16, food_tests_lab: 147, osmosis_lab: 39 });
   assert.equal(Object.keys(LAB_OF_CODE).length, 202);
-  assert.equal(codesForLab("enzyme_lab").length, 17);
+  assert.equal(codesForLab("enzyme_lab").length, 16);
   assert.equal(codesForLab("transpiration_lab").length, 0, "nothing in the bank describes the potometer");
 });
 

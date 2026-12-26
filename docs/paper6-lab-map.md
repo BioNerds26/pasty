@@ -16,8 +16,8 @@ should be confirmed before it is wired.
 
 | Lab | Questions | Wired today |
 | --- | --- | --- |
-| enzyme | 17 | yes, id in code |
-| food tests | 146 | yes, id in code |
+| enzyme | 16 | yes, id in code |
+| food tests | 147 | yes, id in code |
 | osmosis | 39 | yes, id in code |
 | photosynthesis | 0 | id in code, but that row is not published |
 | transpiration | 0 | no |
@@ -56,6 +56,19 @@ lab: questions that mention an enzyme in passing are not enzyme investigations. 
 body to make enzymes, estimate the protein concentration in two solutions" is a Biuret question.
 "Catalase is a protein, state the test for protein" is a Biuret question. Ten of those had landed on the
 enzyme lab and are now food tests. The counts above are after that correction.
+
+After that correction three more batches were read line by line:
+
+| Batch | Read | Moved | What moved |
+| --- | --- | --- | --- |
+| All enzyme links | 17 | 1 | a starch suspension used as an indicator in a vitamin C investigation, now food tests |
+| Food tests, spread sample | 10 | 0 | — |
+| Osmosis, spread sample | 10 | 0 | — |
+
+The food tests sample is worth a note: 32 of the 147 questions there centre on **vitamin C**, which this
+lab does not teach. They stay, because the reagent in them is iodine, the one the lab teaches, and a
+student cannot come away with the wrong reagent in his head. If the owner would rather the lab's own
+questions were only the four it shows, those 32 are the set to remove, and it is one edit.
 
 Two distinctions the map keeps, and a reader should know them:
 
