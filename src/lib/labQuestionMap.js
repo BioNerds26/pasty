@@ -11,27 +11,32 @@
 // with the lab whose apparatus and method its stem describes. Word-matching first, then a read by eye of
 // every lab's sample; two false positives were taken out by hand. It is a first pass, not a line-by-line
 // review of 442 questions, and `docs/paper6-lab-map.md` says the same thing.
+//
+// A sample of ten links was then opened one by one. All ten went to the right lab, and the pass found a
+// class of error the word-matching could not see: questions that mention an enzyme in passing ("proteins
+// are used to make enzymes", "catalase is a protein, state the test for protein") are food-test questions,
+// and ten of them had landed on the enzyme lab. They are food tests now.
 
 export const LAB_OF_CODE = {
   // Enzyme and temperature: 26 questions
   "0610_m16_62_q1_i": "enzyme_lab",
   "0610_m26_62_q1_b": "enzyme_lab",
   "0610_w22_61_q1_aii": "enzyme_lab",
-  "0610_s17_61_q1_aii": "enzyme_lab",
-  "0610_s17_61_q1_aiii": "enzyme_lab",
-  "0610_s17_61_q1_aiv": "enzyme_lab",
-  "0610_s17_61_q1_av": "enzyme_lab",
-  "0610_s17_61_q1_avi": "enzyme_lab",
-  "0610_s17_61_q1_bi": "enzyme_lab",
-  "0610_s17_61_q1_bii": "enzyme_lab",
+  "0610_s17_61_q1_aii": "food_tests_lab",
+  "0610_s17_61_q1_aiii": "food_tests_lab",
+  "0610_s17_61_q1_aiv": "food_tests_lab",
+  "0610_s17_61_q1_av": "food_tests_lab",
+  "0610_s17_61_q1_avi": "food_tests_lab",
+  "0610_s17_61_q1_bi": "food_tests_lab",
+  "0610_s17_61_q1_bii": "food_tests_lab",
   "0610_s19_63_q1_ci": "enzyme_lab",
   "0610_s19_63_q1_cii": "enzyme_lab",
   "0610_s19_63_q1_ciii": "enzyme_lab",
   "0610_s19_63_q1_civ": "enzyme_lab",
   "0610_s19_63_q1_cvi": "enzyme_lab",
   "0610_s19_63_q1_cvii": "enzyme_lab",
-  "0610_s20_62_q1_bi": "enzyme_lab",
-  "0610_s21_62_q1_d": "enzyme_lab",
+  "0610_s20_62_q1_bi": "food_tests_lab",
+  "0610_s21_62_q1_d": "food_tests_lab",
   "0610_w16_63_q1_i": "enzyme_lab",
   "0610_w17_62_q1_aiii": "enzyme_lab",
   "0610_w18_63_q1_e": "enzyme_lab",
@@ -40,7 +45,7 @@ export const LAB_OF_CODE = {
   "0610_w19_62_q1_e": "enzyme_lab",
   "0610_w19_62_q1_f": "enzyme_lab",
   "0610_w19_62_q1_g": "enzyme_lab",
-  "0610_w25_61_q3_b": "enzyme_lab",
+  "0610_w25_61_q3_b": "food_tests_lab",
   // Food tests: 135 questions
   "0610_m17_62_q2_di": "food_tests_lab",
   "0610_m17_62_q2_dii": "food_tests_lab",

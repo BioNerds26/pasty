@@ -16,8 +16,8 @@ should be confirmed before it is wired.
 
 | Lab | Questions | Wired today |
 | --- | --- | --- |
-| enzyme | 27 | yes, id in code |
-| food tests | 136 | yes, id in code |
+| enzyme | 17 | yes, id in code |
+| food tests | 146 | yes, id in code |
 | osmosis | 39 | yes, id in code |
 | photosynthesis | 0 | id in code, but that row is not published |
 | transpiration | 0 | no |
@@ -47,6 +47,25 @@ Two more findings worth acting on:
   not have. Sending a student from a DCPIP question to a lab with iodine, Benedict's, Biuret and ethanol
   would teach him the wrong reagent. The remaining ones ask about molecules or about variables, not about
   a test.
+
+## The sample review, and what it found
+
+Ten links were opened one by one: five food tests and five osmosis. All ten went to the lab the question
+is about. The pass also found a class of error the word-matching could not see, and it was in the enzyme
+lab: questions that mention an enzyme in passing are not enzyme investigations. "Proteins are used in the
+body to make enzymes, estimate the protein concentration in two solutions" is a Biuret question.
+"Catalase is a protein, state the test for protein" is a Biuret question. Ten of those had landed on the
+enzyme lab and are now food tests. The counts above are after that correction.
+
+Two distinctions the map keeps, and a reader should know them:
+
+- Enzyme links are investigations of enzyme activity, but not all of them use amylase and iodine: six use
+  pepsin on albumen with acid as the variable. The lab teaches the shape of an enzyme investigation, and
+  those questions share the shape.
+- Eleven of the 39 osmosis links use dialysis tubing as a model cell rather than potato or carrot tissue.
+  The lab teaches osmosis with potato cylinders, so those links are at the level of the concept, not the
+  apparatus. If that distinction matters to the owner, those eleven are listed by code in the map file's
+  own comments and can be dropped with one edit.
 
 ## A seventh lab, suggested and not built
 
