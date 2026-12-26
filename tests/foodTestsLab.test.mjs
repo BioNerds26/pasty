@@ -21,6 +21,8 @@ import {
   colourFor,
   conclusionFor,
   controlClean,
+  controlComplete,
+  controlCount,
   controlRan,
   enoughForQuestion,
   findingsFor,
@@ -139,6 +141,30 @@ test("the four food samples cover the four nutrients one each, and the control h
   assert.deepEqual(counts, { starch: 1, sugar: 1, protein: 1, lipid: 1 });
 });
 
+test("the grid reads down the samples, A then B then C, whatever order he tapped", () => {
+  const tapped = [
+    { id: "1", sampleId: "D", testId: "ethanol", colour: "milky white" },
+    { id: "2", sampleId: "C", testId: "benedict", colour: "brick-red" },
+    { id: "3", sampleId: "A", testId: "iodine", colour: "blue-black" },
+    { id: "4", sampleId: "E", testId: "biuret", colour: "blue" },
+    { id: "5", sampleId: "B", testId: "biuret", colour: "purple" },
+  ];
+  assert.deepEqual(
+    gridRows(tapped).map((r) => r.sampleId),
+    ["A", "B", "C", "D", "E"],
+    "the table has to read A, B, C, D, E"
+  );
+  const twoOnOne = [
+    { id: "1", sampleId: "B", testId: "ethanol", colour: "clear" },
+    { id: "2", sampleId: "B", testId: "iodine", colour: "yellow-brown" },
+  ];
+  assert.deepEqual(
+    gridRows(twoOnOne).map((r) => r.testId),
+    ["iodine", "ethanol"],
+    "inside a sample the tests follow the teaching order"
+  );
+});
+
 test("the colour before is the reagent's own colour, which is the negative colour", () => {
   for (const t of TESTS) {
     assert.equal(t.before, t.negative, `${t.id}: before and negative should be the same colour`);
@@ -149,12 +175,19 @@ test("the colour before is the reagent's own colour, which is the negative colou
   assert.equal(rows[0].colour, "brick-red");
 });
 
-test("the control reads negative on every reagent, and says so only when it was run", () => {
+test("the control reads negative on every reagent, and its verdict waits for all four", () => {
   const water = TESTS.map((t, i) => ({ id: String(i), sampleId: "E", testId: t.id, colour: t.negative }));
   assert.equal(controlRan([]), false);
+  assert.equal(controlComplete([]), false);
+  const one = [water[1]];
+  assert.equal(controlCount(one), 1);
+  assert.equal(controlComplete(one), false, "one reagent is not the control");
+  assert.equal(controlClean(one), false, "a half-run control cannot claim it held");
   assert.equal(controlRan(water), true);
+  assert.equal(controlComplete(water), true);
   assert.equal(controlClean(water), true);
   const bad = [...water.slice(1), { id: "x", sampleId: "E", testId: "iodine", colour: "blue-black" }];
+  assert.equal(controlComplete(bad), true);
   assert.equal(controlClean(bad), false, "a positive reading on water is not a clean control");
   for (const t of TESTS) {
     assert.equal(colourFor("E", t.id), t.negative, `water with ${t.id}`);

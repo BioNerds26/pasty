@@ -22,6 +22,10 @@ rule, with the reasons, is in `docs/lab-language-rule.md`.
 | Biuret | Biuret solution | protein | blue | purple | blue | no |
 | Ethanol | ethanol, then water | lipid | clear | milky white (emulsion) | clear | no |
 
+Rows read down the samples, A then B then C then D then E, and within a sample in the order the
+tests are taught, whatever order the student tapped them in. A table that reads A, C, B is a fault in
+the reading even when every cell is right, and a teacher reading it aloud stops at it.
+
 The grid records two colours per row, before and after, and the page shows the reagent's own colour in
 the tube while the test is running. The colour before is the same as the negative colour in all four
 tests, which is the whole reason a colour that does not change means absent rather than "the test did
@@ -41,6 +45,10 @@ iodine on a food that contains no starch, or does it accept "brown" and "orange-
 | C | glucose solution | no | yes | no | no |
 | D | cooking oil | no | no | no | yes |
 | E | distilled water (control) | no | no | no | no |
+
+The control's verdict is spoken only when all four reagents have been run on E. A control run with one
+reagent says so, by name, and claims nothing about the other three: a half-run control that sounds
+complete is more misleading than no control.
 
 The control is the owner's decision, taken 26 December: without it a student cannot tell whether the
 colour he saw came from the sample or from the reagent. The lab says so on the page: the colour the

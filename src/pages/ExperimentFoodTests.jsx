@@ -37,6 +37,8 @@ import {
   SAMPLE_TRUTH,
   TESTS,
   controlClean,
+  controlComplete,
+  controlCount,
   controlRan,
   colourChoices,
   colourFor,
@@ -332,9 +334,11 @@ export default function ExperimentFoodTests() {
               </p>
               {controlRan(results) && (
                 <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                  {controlClean(results)
-                    ? "Your control held: the reagents gave their own colour on water and nothing more, so the colours on the other samples came from the samples."
-                    : "One of the control tests did not give the reagent's own colour. Check that reading: a colour on water means something else was in the tube."}
+                  {!controlComplete(results)
+                    ? `Your control has been run with ${controlCount(results)} of ${TESTS.length} reagents so far. The control only speaks for a reagent it was run with.`
+                    : controlClean(results)
+                      ? "Your control held: all four reagents gave their own colour on water and nothing more, so the colours on the other samples came from the samples."
+                      : "One of the control tests did not give the reagent's own colour. Check that reading: a colour on water means something else was in the tube."}
                 </p>
               )}
             </div>

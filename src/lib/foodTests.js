@@ -147,9 +147,19 @@ export function isSettled(testId, colour) {
   return Boolean(test) && (colour === test.positive || colour === test.negative);
 }
 
-// One row per (sample, test), in the order the student ran them. The grid builds itself from this.
+// One row per (sample, test). Rows read down the samples, A then B then C, and within a sample in the
+// order the tests are taught. The student ran them in whatever order he tapped, but the table he
+// reads back has to look like a table: A, C, B is a fault in the reading even when every cell is right.
+const TEST_ORDER = ["iodine", "benedict", "biuret", "ethanol"];
+
 export function gridRows(results = []) {
-  return results.map((r) => {
+  const ordered = [...results].sort((a, b) => {
+    if (a.sampleId !== b.sampleId) return String(a.sampleId).localeCompare(String(b.sampleId));
+    const ai = TEST_ORDER.indexOf(a.testId);
+    const bi = TEST_ORDER.indexOf(b.testId);
+    return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+  });
+  return ordered.map((r) => {
     const test = testById(r.testId);
     return {
       ...r,
@@ -202,12 +212,22 @@ export function identificationCheck(results = [], sampleId, nutrient) {
 
 // What the control proves, once it has been run with every reagent: the reagents give their own
 // colour on water and nothing more, so a colour on a sample came from the sample.
-export const controlRan = (results = []) => results.some((r) => r.sampleId === "E");
+//
+// A control run with one reagent out of four proves nothing about the other three, and saying "the
+// reagents gave their own colour on water" from one tube is worse than saying nothing, because it
+// sounds like the whole control held. So the count comes out separately from the verdict.
+export const controlCount = (results = []) =>
+  TESTS.filter((test) => results.some((r) => r.sampleId === "E" && r.testId === test.id)).length;
+
+export const controlRan = (results = []) => controlCount(results) > 0;
+
+export const controlComplete = (results = []) => controlCount(results) === TESTS.length;
 
 export const controlClean = (results = []) =>
+  controlComplete(results) &&
   TESTS.every((test) => {
     const run = results.find((r) => r.sampleId === "E" && r.testId === test.id);
-    return !run || run.colour === test.negative;
+    return Boolean(run) && run.colour === test.negative;
   });
 
 // The paper's question needs the four tests seen at least once: that is what makes the grid a
