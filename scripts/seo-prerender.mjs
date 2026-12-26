@@ -21,7 +21,13 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY;
 const SITE = process.env.SITE_ORIGIN || "https://pasty.site";
 const OUT = "dist";
-const PAGE_SIZE = 1000;
+// 500 keeps each page of rows cheap enough to answer well inside Supabase's statement timeout.
+const PAGE_SIZE = 500;
+
+// A single 57014 statement timeout during a build used to drop every question page while the deploy
+// still reported success. Retry a slow or failed read before giving up.
+const RETRIES = 4;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // qa_status values that mean "reviewed and fit to show". Everything else on a published row reads as
 // not signed off yet: pending, ch1_image_review, hidden_old_pending_new_set_signoff,
@@ -84,10 +90,22 @@ const headers = { apikey: SUPABASE_KEY };
 // alone is enough for the anon role.
 if (SUPABASE_KEY.startsWith("eyJ")) headers.Authorization = `Bearer ${SUPABASE_KEY}`;
 
-async function api(path) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers });
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-  return res.json();
+async function api(path, attempt = 1) {
+  let failure;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers });
+    if (res.ok) return await res.json();
+    failure = new Error(`${res.status} ${await res.text()}`);
+  } catch (error) {
+    failure = error;
+  }
+  if (attempt < RETRIES) {
+    const wait = 2000 * attempt;
+    log(`read failed (${failure.message.slice(0, 120)}), retrying in ${wait / 1000}s [${attempt}/${RETRIES - 1}]`);
+    await sleep(wait);
+    return api(path, attempt + 1);
+  }
+  throw failure;
 }
 
 // ---------- text helpers ----------
