@@ -1,0 +1,72 @@
+# Which Paper 6 questions each lab serves
+
+A map, not a wiring. Nothing here has been attached to a lab; the content agent wires it.
+
+## How it was built
+
+Every published Paper 6 question page on pasty.site was read (442 pages, from the sitemap), and each
+one was put with the lab whose apparatus and method its stem describes. The first pass matched on words;
+every lab's sample was then read by eye, and two false positives were moved to the unassigned list
+(a mushroom-variable question that mentions light intensity, and a germination question about starch).
+
+**This is a first pass with samples checked, not a line-by-line review of 442 questions.** Each entry
+should be confirmed before it is wired.
+
+## The numbers
+
+| Lab | Questions | Wired today |
+| --- | --- | --- |
+| enzyme | 26 | yes, id in code |
+| food tests | 135 | yes, id in code |
+| osmosis | 39 | yes, id in code |
+| photosynthesis | 0 | id in code, but that row is not published |
+| transpiration | 0 | no |
+| respiration | 0 | no |
+| no lab yet | 243 | — |
+
+The bank holds 442 published Paper 6 questions and covers four topics: Biological molecules 207,
+Movement into and out of cells 179, Characteristics and classification 35, Organisation 6.
+
+## What this means
+
+The photosynthesis lab carries an anchor id, but the row behind it (0610/w20/62 Q2(b)(i)) is not
+published, so in practice it links to nothing either.
+
+Three of the six labs have nothing to link to, and the reason is the bank, not the labs: there is no
+photosynthesis question, no potometer question and no respiration-apparatus question in it at all.
+A lab that no question points at is a lab a student reaches only if he browses to the Lab page.
+
+Two more findings worth acting on:
+
+- The 136 unassigned 'Movement into and out of cells' questions are mostly diffusion, surface area and
+  membrane questions. They are the natural material for a seventh lab (diffusion), not for osmosis.
+- 59 unassigned Biological molecules questions are the ones that ask about the tests indirectly or about
+  molecules rather than reagents. They are the easiest to wire to the food tests lab after review.
+
+## enzyme (26)
+
+`0610_m16_62_q1_i`, `0610_m26_62_q1_b`, `0610_s17_61_q1_aii`, `0610_s17_61_q1_aiii`, `0610_s17_61_q1_aiv`, `0610_s17_61_q1_av`, `0610_s17_61_q1_avi`, `0610_s17_61_q1_bi`, `0610_s17_61_q1_bii`, `0610_s19_63_q1_ci`, `0610_s19_63_q1_cii`, `0610_s19_63_q1_ciii`, `0610_s19_63_q1_civ`, `0610_s19_63_q1_cvi`, `0610_s19_63_q1_cvii`, `0610_s20_62_q1_bi`, `0610_s21_62_q1_d`, `0610_w16_63_q1_i`, `0610_w17_62_q1_aiii`, `0610_w18_63_q1_e`, `0610_w19_62_q1_c`, `0610_w19_62_q1_dii`, `0610_w19_62_q1_e`, `0610_w19_62_q1_f`, `0610_w19_62_q1_g`, `0610_w25_61_q3_b`
+
+## food tests (135)
+
+`0610_m17_62_q2_di`, `0610_m17_62_q2_diii`, `0610_m20_62_q2_d`, `0610_m21_62_q1_c`, `0610_m21_62_q1_e`, `0610_m22_62_q1_d`, `0610_m23_62_q2_ai`, `0610_m23_62_q2_aii`, `0610_m23_62_q2_aiii`, `0610_m24_62_q1_biii`, `0610_m25_62_q1_aii`, `0610_m25_62_q1_c`, `0610_m26_62_q2_bi`, `0610_s16_62_q1_ai`, `0610_s16_62_q1_aii`, `0610_s16_62_q1_b`, `0610_s16_62_q1_ci`, `0610_s16_62_q1_cii`, `0610_s16_62_q1_d`, `0610_s16_62_q1_ei`, `0610_s16_62_q1_eii`, `0610_s16_62_q1_f`, `0610_s17_63_q1_a`, `0610_s17_63_q1_b`, `0610_s17_63_q1_d`, `0610_s17_63_q1_eii`, `0610_s17_63_q1_eiii`, `0610_s18_61_q1_f`, `0610_s18_61_q1_g`, `0610_s18_62_q1_di`, `0610_s18_62_q1_dii`, `0610_s19_63_q1_a`, `0610_s19_63_q1_bi`, `0610_s19_63_q1_bii`, `0610_s20_61_q1_ci`, `0610_s20_61_q1_cii`, `0610_s20_62_q1_aii`, `0610_s20_63_q2_a`, `0610_s21_61_q1_ci`, `0610_s21_62_q2_d`, `0610_s21_63_q1_c`, `0610_s22_61_q1_b`, `0610_s22_62_q2_d`, `0610_s22_63_q2_biii`, `0610_s23_61_q1_c`, `0610_s23_62_q2_c`, `0610_s23_63_q1_ai`, `0610_s23_63_q1_aii`, `0610_s23_63_q1_aiii`, `0610_s23_63_q1_bii`, `0610_s23_63_q1_biii`, `0610_s24_61_q3_bi`, `0610_s24_61_q3_bii`, `0610_s24_62_q2_b`, `0610_s25_63_q1_ci`, `0610_s25_63_q2_c`, `0610_s26_61_q3_aii`, `0610_s26_61_q3_c`, `0610_s26_62_q1_ai`, `0610_s26_62_q1_aii`, `0610_s26_62_q1_aiii`, `0610_s26_62_q1_aiv`, `0610_s26_62_q1_av`, `0610_s26_62_q1_avi`, `0610_s26_62_q1_avii`, `0610_s26_62_q1_bi`, `0610_s26_62_q1_bii`, `0610_s26_62_q1_biii`, `0610_s26_62_q1_biv`, `0610_s26_62_q1_bv`, `0610_s26_63_q1_b`, `0610_s26_63_q2_bii`, `0610_w16_62_q1_ci`, `0610_w16_62_q1_cii`, `0610_w17_63_q1_ai`, `0610_w17_63_q1_aii`, `0610_w17_63_q1_aiii`, `0610_w17_63_q1_aiv`, `0610_w17_63_q1_av`, `0610_w17_63_q1_avi`, `0610_w17_63_q1_b`, `0610_w17_63_q1_c`, `0610_w17_63_q1_d`, `0610_w17_63_q1_e`, `0610_w17_63_q1_f`, `0610_w18_61_q1_bi`, `0610_w18_61_q1_bii`, `0610_w18_61_q1_ci`, `0610_w18_61_q1_cii`, `0610_w18_61_q1_ciii`, `0610_w18_61_q1_d`, `0610_w18_62_q1_h`, `0610_w18_62_q2_ei`, `0610_w18_62_q2_eii`, `0610_w19_61_q1_d`, `0610_w19_62_q1_a`, `0610_w19_62_q1_b`, `0610_w19_62_q1_di`, `0610_w19_63_q2_di`, `0610_w19_63_q2_dii`, `0610_w20_61_q1_c`, `0610_w20_62_q1_c`, `0610_w20_63_q1_avi`, `0610_w21_61_q1_ai`, `0610_w21_61_q1_aii`, `0610_w21_61_q1_aiii`, `0610_w21_61_q1_aiv`, `0610_w21_61_q1_c`, `0610_w21_62_q2_biv`, `0610_w21_63_q1_ci`, `0610_w21_63_q1_cii`, `0610_w22_61_q1_ai`, `0610_w22_61_q1_aiii`, `0610_w22_61_q1_aiv`, `0610_w22_61_q1_avi`, `0610_w22_61_q1_bi`, `0610_w22_61_q1_biii`, `0610_w22_61_q1_biv`, `0610_w22_61_q1_bv`, `0610_w22_62_q2_c`, `0610_w23_61_q2_ei`, `0610_w23_61_q2_eii`, `0610_w23_62_q2_b`, `0610_w23_62_q3_d`, `0610_w23_63_q1_bi`, `0610_w23_63_q1_bii`, `0610_w24_61_q1_c`, `0610_w24_61_q3_e`, `0610_w24_62_q1_ei`, `0610_w24_62_q1_eii`, `0610_w24_63_q1_aix`, `0610_w25_62_q1_di`, `0610_w25_62_q1_dii`, `0610_w25_63_q1_h`, `sample`
+
+## osmosis (39)
+
+`0610_m21_62_q1_ai`, `0610_m21_62_q1_aii`, `0610_m21_62_q1_aiii`, `0610_m21_62_q1_aiv`, `0610_m21_62_q1_av`, `0610_m21_62_q1_avi`, `0610_m21_62_q1_b`, `0610_m21_62_q1_di`, `0610_m21_62_q1_diii`, `0610_m21_62_q1_div`, `0610_m21_62_q1_dv`, `0610_m24_62_q2_b`, `0610_s20_62_q2_aii`, `0610_s20_62_q2_bi`, `0610_s20_62_q2_bii`, `0610_s21_61_q1_aiii`, `0610_s21_61_q1_b`, `0610_s22_62_q1_b`, `0610_s22_63_q1_aiv`, `0610_s22_63_q1_ci`, `0610_s22_63_q1_cii`, `0610_s22_63_q1_ciii`, `0610_s22_63_q1_cv`, `0610_s23_61_q2_bi`, `0610_s23_61_q2_bvi`, `0610_s25_61_q1_b`, `0610_s25_62_q1_av`, `0610_s26_63_q1_ai`, `0610_s26_63_q1_aii`, `0610_s26_63_q1_aiii`, `0610_s26_63_q1_aiv`, `0610_s26_63_q1_av`, `0610_s26_63_q1_avi`, `0610_s26_63_q1_avii`, `0610_s26_63_q1_aviii`, `0610_w21_63_q1_d`, `0610_w24_61_q1_aiii`, `0610_w24_61_q1_bii`, `0610_w24_61_q1_biii`
+
+## photosynthesis (0)
+
+No published Paper 6 question in the bank describes this experiment.
+
+## transpiration (0)
+
+No published Paper 6 question in the bank describes this experiment.
+
+## respiration (0)
+
+No published Paper 6 question in the bank describes this experiment.
+
+## Unassigned (243)
+
+`0610_m17_62_q2_dii`, `0610_m20_62_q1_ai`, `0610_m20_62_q1_aii`, `0610_m20_62_q1_aiii`, `0610_m20_62_q1_aiv`, `0610_m20_62_q1_av`, `0610_m20_62_q1_bi`, `0610_m20_62_q1_bii`, `0610_m20_62_q1_biii`, `0610_m20_62_q1_biv`, `0610_m20_62_q1_bv`, `0610_m20_62_q1_bvi`, `0610_m21_62_q2_aii`, `0610_m22_62_q1_aii`, `0610_m22_62_q1_aiii`, `0610_m22_62_q1_aiv`, `0610_m22_62_q1_av`, `0610_m22_62_q1_avi`, `0610_m22_62_q1_avii`, `0610_m22_62_q1_b`, `0610_m22_62_q2_a`, `0610_m22_62_q2_bi`, `0610_m22_62_q2_bii`, `0610_m22_62_q2_c`, `0610_m23_62_q1_ai`, `0610_m23_62_q1_aii`, `0610_m23_62_q1_aiii`, `0610_m23_62_q1_aiv`, `0610_m23_62_q1_av`, `0610_m23_62_q1_avi`, `0610_m23_62_q1_avii`, `0610_m23_62_q1_bi`, `0610_m23_62_q1_bii`, `0610_m23_62_q1_biii`, `0610_m23_62_q2_b`, `0610_m24_62_q1_bii`, `0610_m24_62_q2_ai`, `0610_m24_62_q2_aii`, `0610_m25_62_q1_ai`, `0610_m25_62_q1_aiii`, `0610_m25_62_q1_av`, `0610_s17_61_q2_ai`, `0610_s17_61_q2_aii`, `0610_s17_61_q2_aiii`, `0610_s17_61_q2_aiv`, `0610_s17_63_q1_ei`, `0610_s17_63_q1_f`, `0610_s18_61_q2_bii`, `0610_s18_62_q2_aii`, `0610_s18_63_q1_ai`, `0610_s18_63_q1_aii`, `0610_s18_63_q1_aiii`, `0610_s18_63_q1_b`, `0610_s18_63_q1_c`, `0610_s18_63_q1_di`, `0610_s18_63_q1_dii`, `0610_s18_63_q1_e`, `0610_s18_63_q2_a`, `0610_s18_63_q2_b`, `0610_s18_63_q2_d`, `0610_s19_61_q1_ai`, `0610_s19_61_q1_aii`, `0610_s19_61_q1_aiii`, `0610_s19_61_q1_aiv`, `0610_s19_61_q1_av`, `0610_s19_61_q1_bi`, `0610_s19_61_q1_bii`, `0610_s19_61_q1_c`, `0610_s19_62_q2_c`, `0610_s19_63_q1_cv`, `0610_s20_61_q1_ai`, `0610_s20_61_q1_aii`, `0610_s20_61_q1_aiii`, `0610_s20_61_q1_aiv`, `0610_s20_61_q1_av`, `0610_s20_61_q1_bi`, `0610_s20_61_q1_bii`, `0610_s20_62_q1_ai`, `0610_s20_62_q1_aiii`, `0610_s20_62_q1_aiv`, `0610_s20_62_q1_av`, `0610_s20_62_q2_ai`, `0610_s20_62_q2_biii`, `0610_s20_62_q2_biv`, `0610_s20_62_q2_ci`, `0610_s20_62_q2_cii`, `0610_s20_62_q2_ciii`, `0610_s20_63_q1_ai`, `0610_s20_63_q1_aii`, `0610_s20_63_q1_aiii`, `0610_s20_63_q1_aiv`, `0610_s20_63_q1_av`, `0610_s20_63_q1_avi`, `0610_s20_63_q1_bi`, `0610_s20_63_q1_bii`, `0610_s21_61_q1_ai`, `0610_s21_61_q1_aii`, `0610_s21_61_q1_aiv`, `0610_s21_61_q1_av`, `0610_s21_61_q1_avi`, `0610_s21_61_q1_cii`, `0610_s21_61_q1_ciii`, `0610_s21_63_q1_ai`, `0610_s21_63_q1_aii`, `0610_s21_63_q1_aiii`, `0610_s21_63_q1_aiv`, `0610_s21_63_q1_av`, `0610_s21_63_q1_avi`, `0610_s21_63_q1_avii`, `0610_s21_63_q1_b`, `0610_s22_62_q1_ai`, `0610_s22_62_q1_aii`, `0610_s22_62_q1_aiii`, `0610_s22_62_q1_aiv`, `0610_s22_62_q1_av`, `0610_s22_62_q1_avi`, `0610_s22_62_q1_avii`, `0610_s22_62_q1_aviii`, `0610_s22_63_q1_ai`, `0610_s22_63_q1_aii`, `0610_s22_63_q1_aiii`, `0610_s22_63_q1_bi`, `0610_s22_63_q1_bii`, `0610_s22_63_q1_civ`, `0610_s22_63_q1_cvi`, `0610_s23_61_q2_bii`, `0610_s23_61_q2_biii`, `0610_s23_61_q2_biv`, `0610_s23_61_q2_bv`, `0610_s23_61_q2_bvii`, `0610_s23_63_q1_bi`, `0610_s23_63_q1_biv`, `0610_s23_63_q2_ai`, `0610_s23_63_q2_aii`, `0610_s23_63_q2_aiii`, `0610_s23_63_q2_aiv`, `0610_s23_63_q2_av`, `0610_s23_63_q2_avi`, `0610_s23_63_q2_avii`, `0610_s23_63_q2_bi`, `0610_s23_63_q2_bii`, `0610_s23_63_q2_biii`, `0610_s24_61_q1_ai`, `0610_s24_61_q1_aii`, `0610_s24_61_q1_aiii`, `0610_s24_61_q1_bi`, `0610_s24_61_q1_bii`, `0610_s24_61_q1_biii`, `0610_s24_62_q1_ai`, `0610_s24_62_q1_aii`, `0610_s24_62_q1_aiii`, `0610_s24_62_q1_aiv`, `0610_s24_62_q1_av`, `0610_s24_62_q1_avi`, `0610_s24_62_q1_avii`, `0610_s24_62_q1_aviii`, `0610_s24_62_q1_bi`, `0610_s24_62_q1_bii`, `0610_s24_62_q1_biii`, `0610_s24_62_q1_biv`, `0610_s24_63_q1_b`, `0610_s25_61_q1_aii`, `0610_s25_61_q1_aiii`, `0610_s25_61_q1_aiv`, `0610_s25_61_q1_av`, `0610_s25_61_q2_ai`, `0610_s25_61_q2_bi`, `0610_s25_61_q2_bii`, `0610_s25_61_q2_ci`, `0610_s25_61_q2_cii`, `0610_s25_61_q2_ciii`, `0610_s25_62_q1_ai`, `0610_s25_62_q1_aii`, `0610_s25_62_q1_aiii`, `0610_s25_62_q1_aiv`, `0610_s25_62_q1_avi`, `0610_s25_62_q1_avii`, `0610_s25_62_q1_aviii`, `0610_s25_62_q1_b`, `0610_s25_62_q1_ci`, `0610_s25_62_q1_cii`, `0610_s25_62_q1_ciii`, `0610_s25_63_q1_cii`, `0610_s26_61_q1_ai`, `0610_s26_61_q1_aii`, `0610_s26_61_q1_aiii`, `0610_s26_61_q1_aiv`, `0610_s26_61_q1_av`, `0610_s26_61_q1_avi`, `0610_s26_61_q1_avii`, `0610_s26_61_q1_bi`, `0610_s26_61_q1_bii`, `0610_s26_61_q3_ai`, `0610_s26_62_q1_ci`, `0610_s26_62_q1_cii`, `0610_s26_62_q1_ciii`, `0610_w16_63_q2_ai`, `0610_w16_63_q2_aii`, `0610_w16_63_q2_b`, `0610_w18_61_q1_ai`, `0610_w18_61_q1_aii`, `0610_w18_61_q1_aiii`, `0610_w18_61_q1_ei`, `0610_w18_61_q1_eii`, `0610_w18_61_q1_eiii`, `0610_w18_61_q1_eiv`, `0610_w18_62_q1_f`, `0610_w18_63_q2_ci`, `0610_w18_63_q2_cii`, `0610_w20_62_q2_aii`, `0610_w21_61_q1_b`, `0610_w22_61_q1_aii`, `0610_w22_61_q1_av`, `0610_w22_61_q1_bii`, `0610_w22_63_q3_ai`, `0610_w22_63_q3_aii`, `0610_w22_63_q3_bi`, `0610_w22_63_q3_bii`, `0610_w22_63_q3_biii`, `0610_w22_63_q3_biv`, `0610_w22_63_q3_bv`, `0610_w22_63_q3_bvi`, `0610_w22_63_q3_c`, `0610_w23_61_q1_ci`, `0610_w23_61_q1_cii`, `0610_w23_61_q2_a`, `0610_w24_61_q1_ai`, `0610_w24_61_q1_aii`, `0610_w24_61_q1_bi`, `0610_w24_61_q1_biv`, `0610_w24_61_q1_bv`, `0610_w24_61_q1_bvi`, `0610_w24_61_q3_di`, `0610_w24_61_q3_dii`, `0610_w24_61_q3_diii`, `0610_w24_62_q1_b`, `0610_w25_61_q1_ei`, `0610_w25_61_q1_eii`, `0610_w25_62_q3_aii`, `0610_w25_62_q3_aiii`, `0610_w25_63_q3_ai`, `0610_w25_63_q3_aii`, `0610_w25_63_q3_b`
