@@ -17,12 +17,12 @@ should be confirmed before it is wired.
 | Lab | Questions | Wired today |
 | --- | --- | --- |
 | enzyme | 16 | yes, id in code |
-| food tests | 144 | yes, id in code |
+| food tests | 143 | yes, id in code |
 | osmosis | 39 | yes, id in code |
 | photosynthesis | 0 | id in code, but that row is not published |
 | transpiration | 0 | no |
 | respiration | 0 | no |
-| no lab yet | 243 | — |
+| no lab yet | 244 | — |
 
 The bank holds 442 published Paper 6 questions and covers four topics: Biological molecules 207,
 Movement into and out of cells 179, Characteristics and classification 35, Organisation 6.
@@ -78,7 +78,19 @@ Of those four:
 - One mentions DCPIP only in its explanation; its answer is the name of a drink, not a reagent, so it
   stays.
 
-That is why food tests went from 147 to 144.
+That is why food tests went from 147 to 143: three from the DCPIP pass, and one more found by the screen
+described below.
+
+## The screen over every link
+
+Every one of the 199 links was then read the same way: the mark scheme first, asking what reagent or
+concept the answer requires. 31 came back flagged and all 31 were read by eye. Five are sub-parts of
+enzyme investigations whose own answer happens to be a food test (the shared stem is the enzyme
+experiment), and they stay where they are. One was a vitamin C plan whose mark scheme says "add DCPIP",
+and it is out. The rest were the osmosis sub-parts my first screen could not read from the mark scheme
+alone: tables, values, variables, all part of osmosis investigations, all kept.
+
+Final: 198 links. Enzyme 16, food tests 143, osmosis 39.
 
 Two distinctions the map keeps, and a reader should know them:
 

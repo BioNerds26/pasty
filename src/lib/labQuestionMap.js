@@ -28,6 +28,11 @@
 // teaches. Three of those four have DCPIP in the answer itself, so they are out: a student cannot find
 // DCPIP on this bench. The fourth (protein and vitamin C in seaweed) asks for Biuret as well, and it is out
 // too, because half the marks are for a reagent the lab does not have.
+//
+// The rest of the map was then screened the same way: every link's mark scheme read for the reagent or the
+// concept it asks for. 31 came back flagged. All 31 were read by eye. Five of them are sub-parts of enzyme
+// investigations whose own answer is a food test, and they stay with their investigation. One more was a
+// vitamin C plan whose answer says "add DCPIP", and it is out.
 
 export const LAB_OF_CODE = {
   // Enzyme and temperature: 26 questions
@@ -142,7 +147,6 @@ export const LAB_OF_CODE = {
   "0610_w17_63_q1_b": "food_tests_lab",
   "0610_w17_63_q1_c": "food_tests_lab",
   "0610_w17_63_q1_d": "food_tests_lab",
-  "0610_w17_63_q1_e": "food_tests_lab",
   "0610_w17_63_q1_f": "food_tests_lab",
   "0610_w18_61_q1_bi": "food_tests_lab",
   "0610_w18_61_q1_bii": "food_tests_lab",
