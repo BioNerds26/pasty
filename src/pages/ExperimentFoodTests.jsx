@@ -1,6 +1,8 @@
 // src/pages/ExperimentFoodTests.jsx
 //
-// The food tests lab: four samples, four reagents, and a grid whose last column is the conclusion.
+// The food tests lab: four samples and a water control, four reagents, and a grid whose last column is
+// the conclusion. Every row records two colours, before and after the reagent acts, because the
+// colour that does not change is evidence too.
 //
 // This is the lab that is not a graph. The student's work is choosing a test, reading a colour, and
 // saying what the colour means, which is what the paper's food-test questions actually ask. The
@@ -34,6 +36,8 @@ import {
   SAMPLES,
   SAMPLE_TRUTH,
   TESTS,
+  controlClean,
+  controlRan,
   colourChoices,
   colourFor,
   conclusionFor,
@@ -85,6 +89,7 @@ export default function ExperimentFoodTests() {
         id: `f${resultId.current}`,
         sampleId: r.sampleId,
         testId: r.testId,
+        before: testById(r.testId)?.before ?? "",
         colour: r.colour,
       },
     ]);
@@ -211,12 +216,16 @@ export default function ExperimentFoodTests() {
                 <p className="mt-2.5 text-[12px] font-medium">
                   2. Choose the sample to test with {test?.reagent}.
                 </p>
+                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                  Sample E is distilled water: the control. It holds no food, so the colour the reagent
+                  gives on E is the colour the reagent gives on its own.
+                </p>
                 {test?.needsHeat && (
                   <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                     <Flame className="size-3" aria-hidden="true" /> This test needs the water bath.
                   </p>
                 )}
-                <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                <div className="mt-1.5 grid grid-cols-5 gap-1.5">
                   {SAMPLES.map((s) => (
                     <button
                       key={s.id}
@@ -310,7 +319,9 @@ export default function ExperimentFoodTests() {
                         ? "not tested yet"
                         : found.length
                           ? `contains ${found.join(", ")}`
-                          : "none of the four found so far"}
+                          : f.control
+                            ? "no nutrient, as it should be: this is the control"
+                            : "none of the four found so far"}
                     </li>
                   );
                 })}
@@ -319,6 +330,13 @@ export default function ExperimentFoodTests() {
                 This is built only from the tests you ran. A sample you have not tested is not a sample
                 that contains nothing.
               </p>
+              {controlRan(results) && (
+                <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                  {controlClean(results)
+                    ? "Your control held: the reagents gave their own colour on water and nothing more, so the colours on the other samples came from the samples."
+                    : "One of the control tests did not give the reagent's own colour. Check that reading: a colour on water means something else was in the tube."}
+                </p>
+              )}
             </div>
           )}
 

@@ -28,7 +28,10 @@ export function colourHex(name) {
 }
 
 export default function FoodTestBench({ test, sample, colour = null, running = false, heating = false }) {
-  const fill = colour ? colourHex(colour) : "#f1f5f9";
+  // Before the reading is taken, the tube holds the reagent at its own colour: blue Benedict's on a
+  // sample with no reducing sugar stays blue, and that is the point of showing it.
+  const shown = colour ?? (running ? test?.before : null);
+  const fill = shown ? colourHex(shown) : "#f1f5f9";
   return (
     <svg viewBox="0 0 300 200" className="w-full" role="img" aria-label={`${test?.name ?? "Test"} on sample ${sample ?? ""}`}>
       {/* the water bath, only when the test needs one */}
@@ -65,9 +68,9 @@ export default function FoodTestBench({ test, sample, colour = null, running = f
           {test?.needsHeat && heating ? "heating…" : "working…"}
         </text>
       )}
-      {colour && (
+      {shown && (
         <text x="116" y="176" textAnchor="middle" className="fill-slate-600 text-[10px] font-medium">
-          {colour}
+          {shown}
         </text>
       )}
     </svg>

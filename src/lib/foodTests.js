@@ -11,6 +11,12 @@
 //
 // The colours are the ones Cambridge's mark schemes accept, and the samples are chosen so that every
 // conclusion is reached by evidence rather than by guessing which food is which.
+//
+// Every test records two colours, not one: the colour of the reagent in the tube before anything
+// happens, and the colour after. The first is what tells the student the reagent is working; the
+// second is what tells him what the sample holds. One column loses half the science, and the before
+// colour is also the negative colour, which is why "it stayed blue" means absent rather than "the
+// test failed".
 
 export const FOOD_EXPERIMENT = {
   id: "food-tests",
@@ -25,13 +31,15 @@ export const FOOD_EXPERIMENT = {
   bankQuestionCode: "0610/61 May/June 2022 Q1(b)",
 };
 
-// The four samples on the rack. Named by letter, the way the paper names them, so the student reads
-// evidence rather than recognising a food.
+// The samples on the rack. Named by letter, the way the paper names them, so the student reads
+// evidence rather than recognising a food. The fifth is distilled water: the control, because
+// without it a colour on a sample does not say whether it came from the sample or from the reagent.
 export const SAMPLES = [
   { id: "A", label: "Sample A" },
   { id: "B", label: "Sample B" },
   { id: "C", label: "Sample C" },
   { id: "D", label: "Sample D" },
+  { id: "E", label: "Sample E", control: true },
 ];
 
 // What each sample actually is. The page never shows this before the end: it is the answer.
@@ -43,6 +51,7 @@ export const SAMPLE_TRUTH = {
   // paper's four unknowns look like.
   C: { food: "glucose solution", starch: false, sugar: true, protein: false, lipid: false },
   D: { food: "cooking oil", starch: false, sugar: false, protein: false, lipid: true },
+  E: { food: "distilled water", control: true, starch: false, sugar: false, protein: false, lipid: false },
 };
 
 // The four tests, with the reagent and, where it matters, what the test needs besides the reagent.
@@ -53,6 +62,7 @@ export const TESTS = [
     reagent: "iodine solution",
     nutrient: "starch",
     needsHeat: false,
+    before: "yellow-brown",
     positive: "blue-black",
     negative: "yellow-brown",
     method: "Add iodine solution to the sample.",
@@ -63,6 +73,7 @@ export const TESTS = [
     reagent: "Benedict's solution",
     nutrient: "reducing sugar",
     needsHeat: true,
+    before: "blue",
     positive: "brick-red",
     negative: "blue",
     method: "Add Benedict's solution and heat in a water bath at 60-80 °C.",
@@ -73,6 +84,7 @@ export const TESTS = [
     reagent: "Biuret solution",
     nutrient: "protein",
     needsHeat: false,
+    before: "blue",
     positive: "purple",
     negative: "blue",
     method: "Add Biuret solution to the sample.",
@@ -83,6 +95,7 @@ export const TESTS = [
     reagent: "ethanol and water",
     nutrient: "lipid",
     needsHeat: false,
+    before: "clear",
     positive: "milky white",
     negative: "clear",
     method: "Add ethanol, shake, then pour into water.",
@@ -141,6 +154,7 @@ export function gridRows(results = []) {
     return {
       ...r,
       testName: test?.name ?? r.testId,
+      before: r.before ?? test?.before ?? "",
       conclusion: conclusionFor(r.testId, r.colour),
     };
   });
@@ -185,6 +199,16 @@ export function identificationCheck(results = [], sampleId, nutrient) {
     colour: run.colour,
   };
 }
+
+// What the control proves, once it has been run with every reagent: the reagents give their own
+// colour on water and nothing more, so a colour on a sample came from the sample.
+export const controlRan = (results = []) => results.some((r) => r.sampleId === "E");
+
+export const controlClean = (results = []) =>
+  TESTS.every((test) => {
+    const run = results.find((r) => r.sampleId === "E" && r.testId === test.id);
+    return !run || run.colour === test.negative;
+  });
 
 // The paper's question needs the four tests seen at least once: that is what makes the grid a
 // results table rather than one row.

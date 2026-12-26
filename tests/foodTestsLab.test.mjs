@@ -20,6 +20,8 @@ import {
   colourChoices,
   colourFor,
   conclusionFor,
+  controlClean,
+  controlRan,
   enoughForQuestion,
   findingsFor,
   gridRows,
@@ -35,8 +37,13 @@ import { explanationFor, scriptFor } from "../src/lib/labScript.js";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 
-test("four samples, four tests, and each test names its reagent and its nutrient", () => {
-  assert.equal(SAMPLES.length, 4);
+test("four food samples and a water control, four tests, and each test names its reagent", () => {
+  assert.equal(SAMPLES.length, 5);
+  assert.deepEqual(
+    SAMPLES.filter((s) => !s.control).map((s) => s.id),
+    ["A", "B", "C", "D"]
+  );
+  assert.equal(SAMPLES.filter((s) => s.control).length, 1, "one control, and it is water");
   assert.equal(TESTS.length, 4);
   assert.deepEqual(
     TESTS.map((t) => t.nutrient).sort(),
@@ -46,6 +53,7 @@ test("four samples, four tests, and each test names its reagent and its nutrient
     assert.ok(t.reagent.length > 3, `${t.id} has no reagent`);
     assert.ok(t.positive && t.negative, `${t.id} does not say what positive and negative look like`);
     assert.ok(t.method.length > 10, `${t.id} has no method line`);
+    assert.ok(t.before, `${t.id} does not say what the reagent looks like before it reacts`);
   }
   assert.equal(testById("benedict").needsHeat, true, "Benedict's needs the water bath");
   assert.equal(testById("iodine").needsHeat, false);
@@ -114,15 +122,43 @@ test("the summary is built from the tests the student ran, not from the truth", 
   assert.equal(c.tested, 4);
 });
 
-test("the four samples cover the four nutrients one each, so no sample is a mixture", () => {
+test("the four food samples cover the four nutrients one each, and the control holds none", () => {
   const counts = { starch: 0, sugar: 0, protein: 0, lipid: 0 };
-  for (const sample of SAMPLES) {
+  const control = SAMPLE_TRUTH.E;
+  assert.equal(
+    [control.starch, control.sugar, control.protein, control.lipid].filter(Boolean).length,
+    0,
+    "the control must hold no nutrient"
+  );
+  for (const sample of SAMPLES.filter((s) => !s.control)) {
     const truth = SAMPLE_TRUTH[sample.id];
     const positives = Object.keys(counts).filter((key) => truth[key]);
     assert.equal(positives.length, 1, `sample ${sample.id} should hold one nutrient, holds ${positives.join("+")}`);
     counts[positives[0]] += 1;
   }
   assert.deepEqual(counts, { starch: 1, sugar: 1, protein: 1, lipid: 1 });
+});
+
+test("the colour before is the reagent's own colour, which is the negative colour", () => {
+  for (const t of TESTS) {
+    assert.equal(t.before, t.negative, `${t.id}: before and negative should be the same colour`);
+    assert.notEqual(t.before, t.positive, `${t.id}: before cannot be the positive colour`);
+  }
+  const rows = gridRows([{ id: "1", sampleId: "A", testId: "benedict", colour: "brick-red" }]);
+  assert.equal(rows[0].before, "blue", "the grid must carry the before colour");
+  assert.equal(rows[0].colour, "brick-red");
+});
+
+test("the control reads negative on every reagent, and says so only when it was run", () => {
+  const water = TESTS.map((t, i) => ({ id: String(i), sampleId: "E", testId: t.id, colour: t.negative }));
+  assert.equal(controlRan([]), false);
+  assert.equal(controlRan(water), true);
+  assert.equal(controlClean(water), true);
+  const bad = [...water.slice(1), { id: "x", sampleId: "E", testId: "iodine", colour: "blue-black" }];
+  assert.equal(controlClean(bad), false, "a positive reading on water is not a clean control");
+  for (const t of TESTS) {
+    assert.equal(colourFor("E", t.id), t.negative, `water with ${t.id}`);
+  }
 });
 
 test("four tests make the grid a results table", () => {

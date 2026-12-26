@@ -15,12 +15,17 @@ rule, with the reasons, is in `docs/lab-language-rule.md`.
 
 ## 1. The four tests and their reagents
 
-| Test | Reagent | Nutrient | Positive | Negative | Needs heat |
-| --- | --- | --- | --- | --- | --- |
-| Iodine | iodine solution | starch | blue-black | yellow-brown | no |
-| Benedict's | Benedict's solution | reducing sugar | brick-red | blue | yes, water bath 60-80 °C |
-| Biuret | Biuret solution | protein | purple | blue | no |
-| Ethanol | ethanol, then water | lipid | milky white (emulsion) | clear | no |
+| Test | Reagent | Nutrient | Before (reagent's own colour) | Positive | Negative | Needs heat |
+| --- | --- | --- | --- | --- | --- | --- |
+| Iodine | iodine solution | starch | yellow-brown | blue-black | yellow-brown | no |
+| Benedict's | Benedict's solution | reducing sugar | blue | brick-red | blue | yes, water bath 60-80 °C |
+| Biuret | Biuret solution | protein | blue | purple | blue | no |
+| Ethanol | ethanol, then water | lipid | clear | milky white (emulsion) | clear | no |
+
+The grid records two colours per row, before and after, and the page shows the reagent's own colour in
+the tube while the test is running. The colour before is the same as the negative colour in all four
+tests, which is the whole reason a colour that does not change means absent rather than "the test did
+not work".
 
 **Review questions:** the scheme accepts "orange-red" and "green/yellow" for Benedict's at low
 concentrations, and this page offers orange and green as options but marks only brick-red as the
@@ -35,6 +40,11 @@ iodine on a food that contains no starch, or does it accept "brown" and "orange-
 | B | egg white | no | no | yes | no |
 | C | glucose solution | no | yes | no | no |
 | D | cooking oil | no | no | no | yes |
+| E | distilled water (control) | no | no | no | no |
+
+The control is the owner's decision, taken 26 December: without it a student cannot tell whether the
+colour he saw came from the sample or from the reagent. The lab says so on the page: the colour the
+reagent gives on water is the colour it gives on its own.
 
 The letters are used instead of the food names so the student reads evidence rather than recognising
 a food. The truth is shown nowhere until the lab is finished.
@@ -42,16 +52,7 @@ a food. The truth is shown nowhere until the lab is finished.
 Sample C was milk when this lab was first written, because milk is a food a student recognises that
 holds three nutrients at once. It is now a glucose solution: the sample Cambridge puts in front of a
 student for a reducing sugar is a glucose solution, and the paper's four unknowns are one nutrient
-each. If he wants a sample that carries more than one nutrient (milk is the natural one, through
-lactose, casein and fat), that is a different design and worth deciding before students see it.
-
-**Review question:** with one nutrient per sample, the lab is four clean unknowns. Does he want a
-fifth, a water control, so the student sees what "no colour change at all" looks like? The plan for
-this experiment asks for a water control and the lab does not have one yet.
-
-**Review question (second):** the plan also describes the observation table as "colour before and
-after" the reagent and the heat. This lab records one colour per test, the one after. Should the grid
-carry two colour columns for Benedict's, or is one colour per row what he wants at this level?
+each. A test holds that, so nobody turns one sample back into a mixture without the suite failing.
 
 ## 3. The conclusion column
 
