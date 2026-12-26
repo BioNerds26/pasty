@@ -32,8 +32,10 @@ link.
 >   leaves.
 
 **Figure 2.2** is a labelled drawing of the apparatus: fan, leafy shoot, petroleum jelly, bung, water,
-tubing, ruler, air bubble. It is on page 12 of the question paper and has to be extracted from the PDF
-as an image; I did not extract it, so `stem_image_urls` is the content agent's step.
+tubing, ruler, air bubble. It has been cut out of page 12 of the paper and is delivered as
+`potometer-fig-2-2.png` alongside this file (1300 x 568, from a 200 dpi render of the page, cropped to the
+figure and its caption). The full page is `qp63-page12-full.png` if a different crop is wanted. It still
+has to be uploaded to storage before `stem_image_urls` can point at it.
 
 ## Table 2.1, the results
 
@@ -62,9 +64,13 @@ digits, and a roman sub-label is written without punctuation.
 
 ## What I could not fill, and why
 
+Everything below is inserted as **NULL with a note**, not guessed.
+
 - `id`: a new uuid per row. The database owner generates these.
-- `topic_id`: transpiration is not one of the four topics the bank currently carries. Whoever inserts
-  this decides where it belongs; I did not guess a number.
+- `topic_id`: transpiration is not one of the four topics the bank currently carries (the four are
+  Biological molecules, Movement into and out of cells, Characteristics and classification, Organisation
+  of the organism). Whether transpiration belongs under "Movement into and out of cells" or needs a new
+  topic is a product decision, and it is the owner's, not mine. NULL until he says.
 - `format`: (i) to (iv) are written answers. (v) is a graph to draw and (vi) is a value read off it;
   the bank's existing formats may not cover either, so this is a decision, not a fill.
 - `difficulty`, `hint`, `examiner_notes`, `is_free`: author's calls.
