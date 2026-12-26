@@ -7,14 +7,17 @@
 //
 // Run: node scripts/seo-prerender.mjs        (after vite build)
 // Needs: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the environment. Both are already set in
-// the Cloudflare Pages build variables, because `vite build` bakes them into the bundle. If they are
-// missing or the API cannot be reached, this script warns and exits 0: the site still deploys, it
-// just does not gain question pages that run.
+// the Cloudflare Pages build variables, because `vite build` bakes them into the bundle.
+//
+// If they are missing, the read fails, or the page count collapses, this script exits 1 and the
+// deploy fails. It used to exit 0 and publish a sitemap with no question pages: the deploy looked
+// healthy, the site served an empty shell, and nothing said so. A failed build keeps the last good
+// deploy live, which is the safer of the two.
 //
 // Nothing here touches the app: no React file, no route, no style. The pages are standalone HTML and
 // the SPA's own addresses are untouched.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
@@ -80,9 +83,9 @@ Sitemap: ${SITE}/sitemap.xml
 }
 
 if (!SUPABASE_URL || !SUPABASE_KEY) {
-  log("SKIPPED: VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not set, so no question pages were written.");
-  writeCrawlerFiles([], "core pages only");
-  process.exit(0);
+  console.error("[seo] FAILED: VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not set, so no question page can be written.");
+  console.error("[seo] Set both in the Cloudflare Pages build variables. Not deploying a site with no question pages.");
+  process.exit(1);
 }
 
 const headers = { apikey: SUPABASE_KEY };
@@ -314,15 +317,15 @@ try {
     const batch = await api(
       `questions?select=id,source_code,format,stem,options,correct_option,mark_scheme,mark_scheme_points,` +
         `mark_scheme_image_urls,stem_image_urls,max_marks,hint,qa_status,group_id,group_order,sub_order,sub_label,` +
-        `topic_id,board,paper,year,session&is_published=eq.true&order=id&limit=${PAGE_SIZE}&offset=${from}`
+        `topic_id,board,paper,year,session,examiner_notes&is_published=eq.true&order=id&limit=${PAGE_SIZE}&offset=${from}`
     );
     rows.push(...batch);
     if (batch.length < PAGE_SIZE) break;
   }
 } catch (error) {
-  log(`SKIPPED: could not read questions from Supabase (${error.message}). The site deploys without new question pages.`);
-  writeCrawlerFiles([], "core pages only");
-  process.exit(0);
+  console.error(`[seo] FAILED: could not read questions from Supabase after ${RETRIES} attempts (${error.message}).`);
+  console.error("[seo] Not publishing a sitemap without the question pages. The last good deploy stays live.");
+  process.exit(1);
 }
 
 log(`published questions read: ${rows.length}`);
@@ -410,5 +413,28 @@ ${q.examiner_notes ? `<div class="card"><h2>Explanation</h2><p>${rich(q.examiner
 
 for (const [reason, n] of [...counts].sort((a, b) => b[1] - a[1])) log(`held back - ${reason}: ${n}`);
 log(`question pages written: ${written} (of ${rows.length} published)`);
+
+// A run that writes far fewer pages than the last one is the same failure as the empty sitemap in
+// miniature: the deploy looks fine and the site quietly loses its indexed pages. Compare against the
+// committed baseline and refuse to deploy a collapse.
+const baselineFile = new URL("./seo-prerender.baseline.json", import.meta.url);
+let baseline = 0;
+try {
+  baseline = Number(JSON.parse(readFileSync(baselineFile, "utf8")).pages) || 0;
+} catch {
+  log("WARNING: scripts/seo-prerender.baseline.json is missing or unreadable; only an empty run can fail the build.");
+}
+const floor = Math.floor(baseline * 0.9);
+if (written === 0 || (baseline > 0 && written < floor)) {
+  console.error(
+    `[seo] FAILED: ${written} question pages written, but the baseline is ${baseline} (floor ${floor}). ` +
+      "Something dropped pages: a status change, a failed read, or a column that moved."
+  );
+  console.error("[seo] Fix the cause. To accept a deliberate drop, lower \"pages\" in scripts/seo-prerender.baseline.json in the same commit.");
+  process.exit(1);
+}
+if (written > baseline) {
+  log(`note: ${written} pages, baseline ${baseline} - raise \"pages\" in scripts/seo-prerender.baseline.json to move the floor up.`);
+}
 
 writeCrawlerFiles(urls);

@@ -1,0 +1,6 @@
+{
+  "pages": 1768,
+  "published": 2545,
+  "updated": "2026-12-26",
+  "note": "Page count the prerender wrote on its last good run. The build fails if a run writes fewer than 90% of \"pages\". Raise it when the number grows; lower it in the same commit as a deliberate drop."
+}
