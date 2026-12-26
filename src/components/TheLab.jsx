@@ -16,6 +16,7 @@ import { ArrowRight, FlaskConical } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { ENZYME_LAB } from "../features/defs/enzymeLab";
+import { FOOD_LAB } from "../features/defs/foodTestsLab";
 import { OSMOSIS_LAB } from "../features/defs/osmosisLab";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
 import { useFeature } from "../lib/features";
@@ -42,12 +43,14 @@ function Dodo({ className }) {
 export default function TheLab({ className }) {
   const enzyme = useFeature(ENZYME_LAB.key);
   const osmosis = useFeature(OSMOSIS_LAB.key);
+  const food = useFeature(FOOD_LAB.key);
   const photosynthesis = useFeature(PHOTOSYNTHESIS_LAB.key);
   const mascot = useFeature(MASCOT_FEATURE);
 
   const labs = [
     { door: doorByKey(ENZYME_LAB.key), open: enzyme.visible },
     { door: doorByKey(OSMOSIS_LAB.key), open: osmosis.visible },
+    { door: doorByKey(FOOD_LAB.key), open: food.visible },
     { door: doorByKey(PHOTOSYNTHESIS_LAB.key), open: photosynthesis.visible },
   ].filter((lab) => lab.door && lab.open);
 

@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ENZYME_LAB } from "../src/features/defs/enzymeLab.js";
+import { FOOD_LAB } from "../src/features/defs/foodTestsLab.js";
 import { OSMOSIS_LAB } from "../src/features/defs/osmosisLab.js";
 import { PHOTOSYNTHESIS_LAB } from "../src/features/defs/photosynthesisLab.js";
 import { EXPERIMENT } from "../src/lib/experiments.js";
@@ -23,7 +24,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DEFS = path.join(ROOT, "src", "features", "defs");
 
 test("the card offers every lab, each on its own page", () => {
-  assert.equal(LAB_DOORS.length, 3);
+  assert.equal(LAB_DOORS.length, 4);
   assert.equal(doorByKey(ENZYME_LAB.key).path, EXPERIMENT.path);
   assert.equal(doorByKey(OSMOSIS_LAB.key).path, OSMOSIS_EXPERIMENT.path);
   assert.equal(doorByKey(PHOTOSYNTHESIS_LAB.key).path, PHOTO_EXPERIMENT.path);
@@ -44,7 +45,7 @@ test("each entry names a switch this build declares", () => {
   }
   assert.deepEqual(
     [...seen].sort(),
-    [ENZYME_LAB.key, OSMOSIS_LAB.key, PHOTOSYNTHESIS_LAB.key].sort()
+    [ENZYME_LAB.key, OSMOSIS_LAB.key, FOOD_LAB.key, PHOTOSYNTHESIS_LAB.key].sort()
   );
 });
 

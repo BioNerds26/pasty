@@ -108,6 +108,44 @@ export const DODO_SCRIPTS = {
       },
     ],
   },
+  food_tests_lab: {
+    title: "ليه كل كاشف بيدي لون مختلف",
+    seconds: 80,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-4s",
+        line: "أربع عيّنات، أربع كواشف، وشوية أنابيب. ده كل الإكسبيريمنت.",
+        terms: ["samples", "reagents", "test tubes"],
+      },
+      {
+        at: "4-18s",
+        line: "هنختبر كل عيّنة على أربع حاجات: النشا، السكر المختزل، البروتين، والدهون. كل حاجة ليها كاشفها.",
+        terms: ["starch", "reducing sugar", "protein", "lipid"],
+      },
+      {
+        at: "18-32s",
+        line: "انت قلت توقعك. مش هقولك صح ولا غلط.",
+      },
+      {
+        at: "32-52s",
+        line: "كل كاشف بيدّي لون مختلف لما يلاقي الحاجة اللي بيدور عليها. اللون هو الإجابة.",
+        terms: ["colour"],
+      },
+      {
+        at: "52-68s",
+        line: "وفي كاشف واحد محتاج حمام مية سخن. لو نسيته، اللون مش هيطلع.",
+        terms: ["water bath"],
+      },
+      {
+        at: "68-80s",
+        line: "يلا، اختبر، واقرا اللون بنفسك، وشوف توقعك هيعيش ولا لأ.",
+        terms: ["colour"],
+      },
+    ],
+  },
   photosynthesis_lab: {
     title: "ليه العد وقف ينزل",
     seconds: 80,
@@ -233,6 +271,40 @@ export const DODO_EXPLANATIONS = {
         at: "70-90s",
         line: "في الورقة، درجة على إنك تحسب النسبة المئوية للتغير، ودرجة على إنك تقرا نقطة التعادل من الجراف، ودرجة على إنك تقول إن المية اتحركت بالخاصية الأسموزية من higher للـ lower water potential.",
         terms: ["percentage change", "isotonic point", "osmosis", "water potential"],
+      },
+    ],
+  },
+  food_tests_lab: {
+    title: "كل لون معناه إيه",
+    seconds: 90,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-8s",
+        line: "كل لون شفته معناه حاجة. خلينا نمشي عليهم واحد واحد.",
+        terms: ["colour"],
+      },
+      {
+        at: "8-28s",
+        line: "الإيدين سوليوشن بيدي أزرق-أسود مع النشا، وبيفضل بني-أصفر لو مفيش نشا.",
+        terms: ["iodine solution", "starch", "blue-black"],
+      },
+      {
+        at: "28-48s",
+        line: "البينيديكت مع الحرارة بيدي أخضر أو أصفر أو برتقالي أو أحمر طوبي، حسب كمية السكر المختزل. لو مفيش، بيفضل أزرق.",
+        terms: ["Benedict's solution", "reducing sugar", "brick-red"],
+      },
+      {
+        at: "48-68s",
+        line: "البيوريت بيدي بنفسجي مع البروتين. والإيثانول بيدي مستحلب لبني مع الدهون.",
+        terms: ["Biuret solution", "protein", "ethanol", "emulsion", "lipid"],
+      },
+      {
+        at: "68-90s",
+        line: "في الورقة، الدرجة على اسم الكاشف، ودرجة على اللون، ودرجة على الاستنتاج. تلاتة مع بعض، مش لون لوحده.",
+        terms: ["reagent", "colour", "conclusion"],
       },
     ],
   },

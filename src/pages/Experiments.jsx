@@ -15,6 +15,7 @@ import { Link } from "react-router-dom";
 
 import LabStill from "../components/experiment/LabStill";
 import { ENZYME_LAB } from "../features/defs/enzymeLab";
+import { FOOD_LAB } from "../features/defs/foodTestsLab";
 import { OSMOSIS_LAB } from "../features/defs/osmosisLab";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
 import { useFeature } from "../lib/features";
@@ -89,7 +90,12 @@ function LabCard({ lab }) {
 export default function Experiments() {
   // One useFeature call per declared lab, never in a loop: the switch each lab names is the only
   // thing that decides whether its card is drawn.
-  const features = [useFeature(ENZYME_LAB.key), useFeature(OSMOSIS_LAB.key), useFeature(PHOTOSYNTHESIS_LAB.key)];
+  const features = [
+    useFeature(ENZYME_LAB.key),
+    useFeature(OSMOSIS_LAB.key),
+    useFeature(FOOD_LAB.key),
+    useFeature(PHOTOSYNTHESIS_LAB.key),
+  ];
   const open = new Set(features.filter((f) => f.visible).map((f) => f.key));
   const labs = LAB_REGISTRY.filter((lab) => open.has(lab.key));
 

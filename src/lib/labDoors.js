@@ -9,9 +9,11 @@
 // admin-only for a visitor who is not an admin, is not listed, and a card with nothing left in it
 // is not drawn at all.
 import { ENZYME_LAB } from "../features/defs/enzymeLab.js";
+import { FOOD_LAB } from "../features/defs/foodTestsLab.js";
 import { OSMOSIS_LAB } from "../features/defs/osmosisLab.js";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab.js";
 import { EXPERIMENT } from "./experiments.js";
+import { FOOD_EXPERIMENT } from "./foodTests.js";
 import { OSMOSIS_EXPERIMENT } from "./osmosis.js";
 import { PHOTO_EXPERIMENT } from "./photosynthesis.js";
 
@@ -27,6 +29,12 @@ export const LAB_DOORS = [
     path: OSMOSIS_EXPERIMENT.path,
     lab: OSMOSIS_EXPERIMENT.title,
     blurb: "Weigh a potato cylinder before and after, and find the concentration where nothing moves.",
+  },
+  {
+    key: FOOD_LAB.key,
+    path: FOOD_EXPERIMENT.path,
+    lab: FOOD_EXPERIMENT.title,
+    blurb: "Test four unknowns with four reagents, read the colour, and say what each one contains.",
   },
   {
     key: PHOTOSYNTHESIS_LAB.key,
