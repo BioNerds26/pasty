@@ -133,7 +133,7 @@ test("the lab is wired into the same registry, door and ending as the other two"
   assert.ok(inRegistry.anchor, "a lab without an anchor question is not a lab");
   const door = doorByKey(OSMOSIS_LAB.key);
   assert.ok(door, "the Paper 6 door does not list osmosis");
-  assert.equal(LAB_DOORS.length, 5, "four other labs and this one");
+  assert.equal(LAB_DOORS.length, 6, "four other labs and this one");
   assert.equal(OSMOSIS_EXPERIMENT.anchor.code, "0610/62 Feb/March 2021 Q1(d)(i)");
 });
 

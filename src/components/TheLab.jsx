@@ -19,6 +19,7 @@ import { ENZYME_LAB } from "../features/defs/enzymeLab";
 import { FOOD_LAB } from "../features/defs/foodTestsLab";
 import { OSMOSIS_LAB } from "../features/defs/osmosisLab";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
+import { RESPIRATION_LAB } from "../features/defs/respirationLab";
 import { TRANSPIRATION_LAB } from "../features/defs/transpirationLab";
 import { useFeature } from "../lib/features";
 import { doorByKey } from "../lib/labDoors";
@@ -47,6 +48,7 @@ export default function TheLab({ className }) {
   const food = useFeature(FOOD_LAB.key);
   const photosynthesis = useFeature(PHOTOSYNTHESIS_LAB.key);
   const transpiration = useFeature(TRANSPIRATION_LAB.key);
+  const respiration = useFeature(RESPIRATION_LAB.key);
   const mascot = useFeature(MASCOT_FEATURE);
 
   const labs = [
@@ -54,6 +56,7 @@ export default function TheLab({ className }) {
     { door: doorByKey(OSMOSIS_LAB.key), open: osmosis.visible },
     { door: doorByKey(FOOD_LAB.key), open: food.visible },
     { door: doorByKey(TRANSPIRATION_LAB.key), open: transpiration.visible },
+    { door: doorByKey(RESPIRATION_LAB.key), open: respiration.visible },
     { door: doorByKey(PHOTOSYNTHESIS_LAB.key), open: photosynthesis.visible },
   ].filter((lab) => lab.door && lab.open);
 

@@ -12,11 +12,13 @@ import { ENZYME_LAB } from "../features/defs/enzymeLab.js";
 import { FOOD_LAB } from "../features/defs/foodTestsLab.js";
 import { OSMOSIS_LAB } from "../features/defs/osmosisLab.js";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab.js";
+import { RESPIRATION_LAB } from "../features/defs/respirationLab.js";
 import { TRANSPIRATION_LAB } from "../features/defs/transpirationLab.js";
 import { EXPERIMENT } from "./experiments.js";
 import { FOOD_EXPERIMENT } from "./foodTests.js";
 import { OSMOSIS_EXPERIMENT } from "./osmosis.js";
 import { PHOTO_EXPERIMENT } from "./photosynthesis.js";
+import { RESPIRATION_EXPERIMENT } from "./respiration.js";
 import { TRANSPIRATION_EXPERIMENT } from "./transpiration.js";
 
 export const LAB_DOORS = [
@@ -43,6 +45,12 @@ export const LAB_DOORS = [
     path: TRANSPIRATION_EXPERIMENT.path,
     lab: TRANSPIRATION_EXPERIMENT.title,
     blurb: "Set the fan, time the air bubble, and find the wind speed where the rate turns down.",
+  },
+  {
+    key: RESPIRATION_LAB.key,
+    path: RESPIRATION_EXPERIMENT.path,
+    lab: RESPIRATION_EXPERIMENT.title,
+    blurb: "Seal living seeds and boiled seeds over indicator, and read what the colour says.",
   },
   {
     key: PHOTOSYNTHESIS_LAB.key,

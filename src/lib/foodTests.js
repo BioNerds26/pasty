@@ -25,7 +25,7 @@ export const FOOD_EXPERIMENT = {
   // A published Paper 6 question on the same skill, declared by its paper code. The row id is filled
   // in when it is looked up.
   anchor: {
-    questionId: null,
+    questionId: "008ec215-8660-4ecf-9a09-fbd903ec6d19",
     code: "0610/61 May/June 2022 Q1(b)",
   },
   bankQuestionCode: "0610/61 May/June 2022 Q1(b)",

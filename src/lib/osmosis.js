@@ -25,7 +25,7 @@ export const OSMOSIS_EXPERIMENT = {
   // 0610/62 Feb/March 2021 Q1(d)(i): the same six concentrations, the same 2 cm cylinders, the same
   // initial and final masses. The row is not published yet, so the id is deliberately null.
   anchor: {
-    questionId: null,
+    questionId: "188086a1-2329-4d9d-9fc5-c4cd43a4c643",
     code: "0610/62 Feb/March 2021 Q1(d)(i)",
   },
   bankQuestionCode: "0610/62 Feb/March 2021 Q1(d)(i)",

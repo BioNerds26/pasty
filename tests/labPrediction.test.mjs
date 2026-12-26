@@ -24,7 +24,7 @@ const COMPONENT = read("src/components/experiment/LabPrediction.jsx");
 
 test("every lab opens with one prediction of three options", () => {
   assert.equal(PREDICTION_OPTIONS, 3);
-  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab"]) {
+  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab", "respiration_lab"]) {
     const p = predictionFor(key);
     assert.ok(p, `${key} has no prediction`);
     assert.equal(p.options.length, PREDICTION_OPTIONS, `${key} does not offer three options`);
@@ -42,7 +42,7 @@ test("the opening beat is a tap, not a countdown", () => {
 });
 
 test("the prediction speaks in Dodo's voice: Egyptian Arabic with the English term", () => {
-  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab"]) {
+  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab", "respiration_lab"]) {
     const p = predictionFor(key);
     assert.match(p.question, /[\u0600-\u06FF]/, `${key}'s question is not in Arabic`);
     assert.match(p.options.join(" "), /[\u0600-\u06FF]/, `${key}'s options are not in Arabic`);

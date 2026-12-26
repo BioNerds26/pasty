@@ -142,10 +142,32 @@ export function TranspirationStill({ className }) {
   );
 }
 
+export function RespirationStill({ className }) {
+  return (
+    <svg viewBox="0 0 320 96" className={className} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      {[
+        { x: 92, fill: "#facc15" },
+        { x: 178, fill: "#7c3aed" },
+      ].map((tube) => (
+        <g key={tube.x}>
+          <path d={`M${tube.x} 20 v46 a12 12 0 0 0 24 0 v-46`} fill="#ffffff" stroke={LINE} strokeWidth="2.5" />
+          <path d={`M${tube.x + 2} ${48} v18 a10 10 0 0 0 20 0 v-18 z`} fill={tube.fill} />
+          <rect x={tube.x - 2} y="14" width="28" height="6" rx="3" fill={LINE} />
+          {[0, 1, 2].map((i) => (
+            <ellipse key={i} cx={tube.x + 8 + (i % 2) * 10} cy={62 + Math.floor(i / 2) * 6} rx="4" ry="3" fill="#b45309" />
+          ))}
+        </g>
+      ))}
+      <path d="M60 84 h200" stroke={LINE} strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function LabStill({ labKey, className }) {
   if (labKey === "photosynthesis_lab") return <PhotosynthesisStill className={className} />;
   if (labKey === "osmosis_lab") return <OsmosisStill className={className} />;
   if (labKey === "food_tests_lab") return <FoodTestsStill className={className} />;
   if (labKey === "transpiration_lab") return <TranspirationStill className={className} />;
+  if (labKey === "respiration_lab") return <RespirationStill className={className} />;
   return <EnzymeStill className={className} />;
 }

@@ -129,7 +129,7 @@ test("the lab is wired into the registry, the door and the ending", () => {
   assert.equal(inRegistry.path, "/experiments/transpiration");
   assert.ok(inRegistry.anchor, "a lab without an anchor question is not a lab");
   assert.ok(doorByKey(TRANSPIRATION_LAB.key), "the Paper 6 door does not list transpiration");
-  assert.equal(LAB_DOORS.length, 5);
+  assert.equal(LAB_DOORS.length, 6);
   assert.equal(TRANSPIRATION_EXPERIMENT.anchor.code, "0610/63 Oct/Nov 2023 Q2(b)");
 });
 

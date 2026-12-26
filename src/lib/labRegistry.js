@@ -11,11 +11,13 @@ import { ENZYME_LAB } from "../features/defs/enzymeLab.js";
 import { FOOD_LAB } from "../features/defs/foodTestsLab.js";
 import { OSMOSIS_LAB } from "../features/defs/osmosisLab.js";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab.js";
+import { RESPIRATION_LAB } from "../features/defs/respirationLab.js";
 import { TRANSPIRATION_LAB } from "../features/defs/transpirationLab.js";
 import { EXPERIMENT } from "./experiments.js";
 import { FOOD_EXPERIMENT } from "./foodTests.js";
 import { OSMOSIS_EXPERIMENT } from "./osmosis.js";
 import { PHOTO_EXPERIMENT } from "./photosynthesis.js";
+import { RESPIRATION_EXPERIMENT } from "./respiration.js";
 import { TRANSPIRATION_EXPERIMENT } from "./transpiration.js";
 
 export const LAB_REGISTRY = [
@@ -58,6 +60,16 @@ export const LAB_REGISTRY = [
     minutes: 12,
     skill: "Reading a scale in millimetres, a rate from a distance and a time, and a reading that breaks the pattern",
     anchor: TRANSPIRATION_EXPERIMENT.bankQuestionCode,
+  },
+  {
+    key: RESPIRATION_LAB.key,
+    path: RESPIRATION_EXPERIMENT.path,
+    title: RESPIRATION_EXPERIMENT.title,
+    promise: "Seal living seeds and boiled seeds over indicator, and read what the colour says.",
+    still: "respiration",
+    minutes: 10,
+    skill: "A colour over time, and a control that has to be there for the colour to mean anything",
+    anchor: RESPIRATION_EXPERIMENT.bankQuestionCode,
   },
   {
     key: PHOTOSYNTHESIS_LAB.key,

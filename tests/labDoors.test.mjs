@@ -21,16 +21,19 @@ import { OSMOSIS_EXPERIMENT } from "../src/lib/osmosis.js";
 import { PHOTO_EXPERIMENT } from "../src/lib/photosynthesis.js";
 import { TRANSPIRATION_EXPERIMENT } from "../src/lib/transpiration.js";
 import { TRANSPIRATION_LAB } from "../src/features/defs/transpirationLab.js";
+import { RESPIRATION_EXPERIMENT } from "../src/lib/respiration.js";
+import { RESPIRATION_LAB } from "../src/features/defs/respirationLab.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DEFS = path.join(ROOT, "src", "features", "defs");
 
 test("the card offers every lab, each on its own page", () => {
-  assert.equal(LAB_DOORS.length, 5);
+  assert.equal(LAB_DOORS.length, 6);
   assert.equal(doorByKey(ENZYME_LAB.key).path, EXPERIMENT.path);
   assert.equal(doorByKey(OSMOSIS_LAB.key).path, OSMOSIS_EXPERIMENT.path);
   assert.equal(doorByKey(PHOTOSYNTHESIS_LAB.key).path, PHOTO_EXPERIMENT.path);
   assert.equal(doorByKey(TRANSPIRATION_LAB.key).path, TRANSPIRATION_EXPERIMENT.path);
+  assert.equal(doorByKey(RESPIRATION_LAB.key).path, RESPIRATION_EXPERIMENT.path);
 });
 
 test("each entry names a switch this build declares", () => {
@@ -48,7 +51,14 @@ test("each entry names a switch this build declares", () => {
   }
   assert.deepEqual(
     [...seen].sort(),
-    [ENZYME_LAB.key, OSMOSIS_LAB.key, FOOD_LAB.key, TRANSPIRATION_LAB.key, PHOTOSYNTHESIS_LAB.key].sort()
+    [
+      ENZYME_LAB.key,
+      OSMOSIS_LAB.key,
+      FOOD_LAB.key,
+      TRANSPIRATION_LAB.key,
+      RESPIRATION_LAB.key,
+      PHOTOSYNTHESIS_LAB.key,
+    ].sort()
   );
 });
 

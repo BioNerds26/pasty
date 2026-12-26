@@ -223,6 +223,40 @@ export const DODO_SCRIPTS = {
       },
     ],
   },
+  respiration_lab: {
+    title: "ليه توب بيتغير لونه وتوب لأ",
+    seconds: 80,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-10s",
+        line: "قدامك توبين مقفولين، فيهم نفس البذور ونفس الإنديكاتور. واحد بس فيهم هيتغير لونه.",
+        terms: ["indicator", "seeds"],
+      },
+      {
+        at: "10-28s",
+        line: "البذور عايشة، وكل حاجة عايشة بتتنفس. التنفس بيطلع كاربون دايوكسايد، والغاز ده هو اللي بيعمل حاجة في الإنديكاتور.",
+        terms: ["respiration", "carbon dioxide"],
+      },
+      {
+        at: "28-46s",
+        line: "والتاني فيه نفس البذور بس مسلوقة، يعني ميتة. مش بتتنفس، فمفيش كاربون دايوكسايد.",
+        terms: ["boiled seeds", "control"],
+      },
+      {
+        at: "46-64s",
+        line: "فلو التوب الأول اتغيّر والتاني لأ، يبقى اللي غيّره هو البذور الحية، مش الإنديكاتور ولا الهوا.",
+        terms: ["control", "variable"],
+      },
+      {
+        at: "64-80s",
+        line: "تعالى نقرا اللون كل عشر دقايق ونشوف هو بيوصل لفين.",
+        terms: ["colour"],
+      },
+    ],
+  },
 };
 
 export function scriptFor(labKey) {
@@ -383,6 +417,40 @@ export const DODO_EXPLANATIONS = {
         at: "72-90s",
         line: "وفي الورقة، لو لقيت نقطة مش ماشية مع الترند، متشيلهاش غير لما تلاقي سبب. النقطة الأخيرة سببها موجود، فهي بتتحسب.",
         terms: ["anomalous result"],
+      },
+    ],
+  },
+  respiration_lab: {
+    title: "اللون اللي بيقول الحقيقة",
+    seconds: 90,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-12s",
+        line: "التوب الأول مشي من البنفسجي للأحمر للبرتقالي للأصفر. التاني فضل بنفسجي زي ما هو.",
+        terms: ["purple", "yellow", "indicator"],
+      },
+      {
+        at: "12-32s",
+        line: "الإنديكاتور بيتحرك ناحية الأصفر لما الكاربون دايوكسايد يزيد، فالتغيير ده معناه إن فيه تنفس بيحصل جوه التوب.",
+        terms: ["carbon dioxide", "respiration"],
+      },
+      {
+        at: "32-52s",
+        line: "والتوب التاني هو الكنترول: نفس البذور بس مسلوقة. لو كان الإنديكاتور هو اللي بيتغير لوحده، كان الاتنين اتغيروا.",
+        terms: ["control", "boiled seeds"],
+      },
+      {
+        at: "52-72s",
+        line: "وفي الورقة، الكنترول ده بيساوي درجات. لو شلت التوب التاني، اللون اللي في الأول مابقاش يثبت حاجة.",
+        terms: ["control"],
+      },
+      {
+        at: "72-90s",
+        line: "وخد بالك: التنفس بيحصل طول الوقت، في الضلمة وفي النور. النبات بيعمل الاتنين، تنفس وبيوسينثيسيس، بس التنفس مبيوقفش.",
+        terms: ["respiration", "photosynthesis"],
       },
     ],
   },
