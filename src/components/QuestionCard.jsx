@@ -32,12 +32,14 @@ import { gradeTickTable } from "../lib/tickTable";
 import { cx } from "../lib/utils";
 import AiGraderBox from "./AiGraderBox";
 import PrerequisiteCard from "./PrerequisiteCard";
+import { labForCode } from "../lib/labQuestionMap";
 import AssistantHelp from "./AssistantHelp";
 import Collapse from "./Collapse";
 import CompleteTableQuestion from "./CompleteTableQuestion";
 import KeywordText from "./KeywordText";
 import MatchingQuestion from "./MatchingQuestion";
 import McqTableQuestion from "./McqTableQuestion";
+import LabHint from "./experiment/LabHint";
 import { InlineMediaViewer, normalizeMediaList, RichStemText } from "./QuestionMedia";
 import ReportModal from "./ReportModal";
 import MarkSchemeReveal from "./MarkSchemeReveal";
@@ -563,6 +565,8 @@ export default function QuestionCard({
               className="mt-5 text-base leading-relaxed sm:text-lg"
             />
           )}
+
+          {labForCode(question.source_code) && <LabHint lab={labForCode(question.source_code)} />}
 
           {ownMedia.length > 0 && (
             <InlineMediaViewer
