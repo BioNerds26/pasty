@@ -17,12 +17,12 @@ should be confirmed before it is wired.
 | Lab | Questions | Wired today |
 | --- | --- | --- |
 | enzyme | 16 | yes, id in code |
-| food tests | 147 | yes, id in code |
+| food tests | 144 | yes, id in code |
 | osmosis | 39 | yes, id in code |
 | photosynthesis | 0 | id in code, but that row is not published |
 | transpiration | 0 | no |
 | respiration | 0 | no |
-| no lab yet | 240 | — |
+| no lab yet | 243 | — |
 
 The bank holds 442 published Paper 6 questions and covers four topics: Biological molecules 207,
 Movement into and out of cells 179, Characteristics and classification 35, Organisation 6.
@@ -65,10 +65,12 @@ After that correction three more batches were read line by line:
 | Food tests, spread sample | 10 | 0 | — |
 | Osmosis, spread sample | 10 | 0 | — |
 
-The food tests sample is worth a note: 32 of the 147 questions there centre on **vitamin C**, which this
-lab does not teach. They stay, because the reagent in them is iodine, the one the lab teaches, and a
-student cannot come away with the wrong reagent in his head. If the owner would rather the lab's own
-questions were only the four it shows, those 32 are the set to remove, and it is one edit.
+The food tests sample carried 37 questions that mention **vitamin C**, and they were then checked against
+their mark schemes instead of their stems. Only 4 mention DCPIP anywhere; the rest test vitamin C with
+iodine drops, which is the reagent this lab teaches. Three of the four have DCPIP in the answer itself and
+are out: a student cannot find DCPIP on this bench. The fourth asks for protein and vitamin C together, so
+half its marks are for a reagent the lab does not have, and it is out as well. That is why food tests went
+from 147 to 144.
 
 Two distinctions the map keeps, and a reader should know them:
 

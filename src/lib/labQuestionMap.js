@@ -22,6 +22,12 @@
 // centre on vitamin C, which the lab does not teach; they stay because the reagent is iodine, the one the
 // lab teaches, and no student leaves them with the wrong reagent in his head. Ten osmosis links: none
 // moved.
+//
+// The vitamin C questions were then checked against their mark schemes rather than their stems. Only 4 of
+// the 37 mention DCPIP anywhere; the rest test vitamin C with iodine drops, which is the reagent the lab
+// teaches. Three of those four have DCPIP in the answer itself, so they are out: a student cannot find
+// DCPIP on this bench. The fourth (protein and vitamin C in seaweed) asks for Biuret as well, and it is out
+// too, because half the marks are for a reagent the lab does not have.
 
 export const LAB_OF_CODE = {
   // Enzyme and temperature: 26 questions
@@ -92,7 +98,6 @@ export const LAB_OF_CODE = {
   "0610_s20_61_q1_ci": "food_tests_lab",
   "0610_s20_61_q1_cii": "food_tests_lab",
   "0610_s20_62_q1_aii": "food_tests_lab",
-  "0610_s20_63_q2_a": "food_tests_lab",
   "0610_s21_61_q1_ci": "food_tests_lab",
   "0610_s21_62_q2_d": "food_tests_lab",
   "0610_s21_63_q1_c": "food_tests_lab",
@@ -124,7 +129,6 @@ export const LAB_OF_CODE = {
   "0610_s26_62_q1_bii": "food_tests_lab",
   "0610_s26_62_q1_biii": "food_tests_lab",
   "0610_s26_62_q1_biv": "food_tests_lab",
-  "0610_s26_62_q1_bv": "food_tests_lab",
   "0610_s26_63_q1_b": "food_tests_lab",
   "0610_s26_63_q2_bii": "food_tests_lab",
   "0610_w16_62_q1_ci": "food_tests_lab",
@@ -178,7 +182,6 @@ export const LAB_OF_CODE = {
   "0610_w23_61_q2_ei": "food_tests_lab",
   "0610_w23_61_q2_eii": "food_tests_lab",
   "0610_w23_62_q2_b": "food_tests_lab",
-  "0610_w23_62_q3_d": "food_tests_lab",
   "0610_w23_63_q1_bi": "food_tests_lab",
   "0610_w23_63_q1_bii": "food_tests_lab",
   "0610_w24_61_q1_c": "food_tests_lab",
