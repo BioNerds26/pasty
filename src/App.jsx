@@ -19,6 +19,7 @@ import Home from "./pages/Home";
 import { ExperimentEnzymeRoute } from "./pages/ExperimentEnzyme";
 import Experiments from "./pages/Experiments";
 import { ExperimentFoodTestsRoute } from "./pages/ExperimentFoodTests";
+import { ExperimentTranspirationRoute } from "./pages/ExperimentTranspiration";
 import { ExperimentOsmosisRoute } from "./pages/ExperimentOsmosis";
 import { ExperimentPhotosynthesisRoute } from "./pages/ExperimentPhotosynthesis";
 import Login from "./pages/Login";
@@ -138,6 +139,7 @@ export default function App() {
             <Route path="/experiments/photosynthesis" element={<ExperimentPhotosynthesisRoute />} />
             <Route path="/experiments/osmosis" element={<ExperimentOsmosisRoute />} />
             <Route path="/experiments/food-tests" element={<ExperimentFoodTestsRoute />} />
+            <Route path="/experiments/transpiration" element={<ExperimentTranspirationRoute />} />
             <Route path="/practice" element={<PracticeSetup />} />
             <Route path="/practice/session" element={<PracticeSession />} />
             <Route path="/revision" element={<Revision />} />

@@ -26,7 +26,7 @@ import {
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 const SLOT = read("src/components/experiment/DodoSlot.jsx");
-const LABS = ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab"];
+const LABS = ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab"];
 
 test("every lab has a hook and an explanation, and the explanation is the longer film", () => {
   for (const key of LABS) {

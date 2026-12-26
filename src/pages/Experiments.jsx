@@ -18,6 +18,7 @@ import { ENZYME_LAB } from "../features/defs/enzymeLab";
 import { FOOD_LAB } from "../features/defs/foodTestsLab";
 import { OSMOSIS_LAB } from "../features/defs/osmosisLab";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
+import { TRANSPIRATION_LAB } from "../features/defs/transpirationLab";
 import { useFeature } from "../lib/features";
 import { LAB_REGISTRY } from "../lib/labRegistry";
 
@@ -94,6 +95,7 @@ export default function Experiments() {
     useFeature(ENZYME_LAB.key),
     useFeature(OSMOSIS_LAB.key),
     useFeature(FOOD_LAB.key),
+    useFeature(TRANSPIRATION_LAB.key),
     useFeature(PHOTOSYNTHESIS_LAB.key),
   ];
   const open = new Set(features.filter((f) => f.visible).map((f) => f.key));

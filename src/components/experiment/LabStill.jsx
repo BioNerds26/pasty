@@ -109,9 +109,43 @@ export function FoodTestsStill({ className }) {
   );
 }
 
+export function TranspirationStill({ className }) {
+  return (
+    <svg viewBox="0 0 320 96" className={className} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      {/* the fan, on the left */}
+      <circle cx="44" cy="46" r="22" fill="#ffffff" stroke={LINE} strokeWidth="2.5" />
+      {[0, 60, 120, 180, 240, 300].map((angle) => (
+        <line
+          key={angle}
+          x1="44"
+          y1="46"
+          x2={44 + 17 * Math.cos((angle * Math.PI) / 180)}
+          y2={46 + 17 * Math.sin((angle * Math.PI) / 180)}
+          stroke={LINE}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      ))}
+      {/* the tubing, with the bubble on it */}
+      <rect x="86" y="40" width="170" height="14" rx="7" fill="#e0f2fe" stroke={LINE} strokeWidth="2.5" />
+      <circle cx="150" cy="47" r="7" fill="#ffffff" stroke={LINE} strokeWidth="2" />
+      {/* the ruler under the tubing */}
+      <path d="M92 66 h158" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <path key={i} d={`M${100 + i * 28} 66 v${i % 2 ? 5 : 8}`} stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" />
+      ))}
+      {/* the leafy shoot at the right */}
+      <path d="M262 46 v-34" stroke="#4d7c0f" strokeWidth="4" strokeLinecap="round" />
+      <path d="M262 26 q-18 -4 -24 -16 q18 0 24 10 z" fill="#65a30d" />
+      <path d="M262 16 q16 -6 22 -18 q-16 0 -22 9 z" fill="#4d7c0f" />
+    </svg>
+  );
+}
+
 export default function LabStill({ labKey, className }) {
   if (labKey === "photosynthesis_lab") return <PhotosynthesisStill className={className} />;
   if (labKey === "osmosis_lab") return <OsmosisStill className={className} />;
   if (labKey === "food_tests_lab") return <FoodTestsStill className={className} />;
+  if (labKey === "transpiration_lab") return <TranspirationStill className={className} />;
   return <EnzymeStill className={className} />;
 }

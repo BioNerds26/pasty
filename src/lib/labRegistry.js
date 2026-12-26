@@ -11,10 +11,12 @@ import { ENZYME_LAB } from "../features/defs/enzymeLab.js";
 import { FOOD_LAB } from "../features/defs/foodTestsLab.js";
 import { OSMOSIS_LAB } from "../features/defs/osmosisLab.js";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab.js";
+import { TRANSPIRATION_LAB } from "../features/defs/transpirationLab.js";
 import { EXPERIMENT } from "./experiments.js";
 import { FOOD_EXPERIMENT } from "./foodTests.js";
 import { OSMOSIS_EXPERIMENT } from "./osmosis.js";
 import { PHOTO_EXPERIMENT } from "./photosynthesis.js";
+import { TRANSPIRATION_EXPERIMENT } from "./transpiration.js";
 
 export const LAB_REGISTRY = [
   {
@@ -46,6 +48,16 @@ export const LAB_REGISTRY = [
     minutes: 10,
     skill: "Choosing the reagent, reading a colour, and turning it into a conclusion",
     anchor: FOOD_EXPERIMENT.bankQuestionCode,
+  },
+  {
+    key: TRANSPIRATION_LAB.key,
+    path: TRANSPIRATION_EXPERIMENT.path,
+    title: TRANSPIRATION_EXPERIMENT.title,
+    promise: "Set the fan, time the air bubble, and find the wind speed where the rate turns down.",
+    still: "transpiration",
+    minutes: 12,
+    skill: "Reading a scale in millimetres, a rate from a distance and a time, and a reading that breaks the pattern",
+    anchor: TRANSPIRATION_EXPERIMENT.bankQuestionCode,
   },
   {
     key: PHOTOSYNTHESIS_LAB.key,

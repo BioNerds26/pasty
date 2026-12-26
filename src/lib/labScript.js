@@ -146,6 +146,45 @@ export const DODO_SCRIPTS = {
       },
     ],
   },
+  transpiration_lab: {
+    title: "ليه البابل بيسرع وبعدين يبطأ",
+    seconds: 80,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-8s",
+        line: "التوب ده فيه هوا بيدخل ويطلع، وكل ما الهوا يزيد، المية اللي بتطلع من الورق تزيد.",
+        terms: ["transpiration", "wind"],
+      },
+      {
+        at: "8-24s",
+        line: "الشوت ماسك مية في التوب، وكل مية بتطلع من الورق بتسحب وراها مية من التوب، والبابل بيتحرك.",
+        terms: ["potometer", "water uptake", "air bubble"],
+      },
+      {
+        at: "24-40s",
+        line: "المسافة اللي البابل بيتحركها في خمس دقايق هي القياس بتاعنا، ومنها بنطلع الريت.",
+        terms: ["distance", "rate"],
+      },
+      {
+        at: "40-58s",
+        line: "خمس دقايق، ونفس الشوت، ونفس الأوضة: الحرارة والرطوبة ثابتين. المتغير الوحيد هو سرعة الهوا.",
+        terms: ["variable", "constant", "wind speed"],
+      },
+      {
+        at: "58-72s",
+        line: "هتشوف الجراف بيطلع، وعند سرعة عالية بينزل. النزلة دي مش غلطة، وده اللي هنشوفه بعدين.",
+        terms: ["graph"],
+      },
+      {
+        at: "72-80s",
+        line: "يلا بينا نشغّل المروحة.",
+        terms: ["fan"],
+      },
+    ],
+  },
   photosynthesis_lab: {
     title: "ليه العد وقف ينزل",
     seconds: 80,
@@ -310,6 +349,40 @@ export const DODO_EXPLANATIONS = {
         at: "74-90s",
         line: "في الورقة، الدرجة على اسم الكاشف، ودرجة على اللونين، ودرجة على الاستنتاج. مش لون لوحده.",
         terms: ["reagent", "colour", "conclusion"],
+      },
+    ],
+  },
+  transpiration_lab: {
+    title: "ليه البابل بيسرع وبعدين يبطأ",
+    seconds: 90,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-10s",
+        line: "الجراف طلع من الأول، وبعدين نزل عند آخر نقطة. السؤال بقى: ليه؟",
+        terms: ["graph"],
+      },
+      {
+        at: "10-30s",
+        line: "كل ما الهوا يزيد، المية اللي بتطلع من الورق تزيد، فالشوت بيسحب مية أسرع من التوب، والبابل بيتحرك مسافة أكبر.",
+        terms: ["wind speed", "transpiration", "water uptake"],
+      },
+      {
+        at: "30-52s",
+        line: "بس عند سرعة عالية جداً، الشوت بيخسر مية أسرع من اللي يقدر يجيبها، فالستوماتا بتقفل، والفقدان بيقل تاني.",
+        terms: ["stomata", "water loss"],
+      },
+      {
+        at: "52-72s",
+        line: "ده معنى إن الريت ليه ماكسيمم: الهوا مش بيزوّد الترانسبيريشن على طول، فيه نقطة بعدها بيقل.",
+        terms: ["rate", "maximum"],
+      },
+      {
+        at: "72-90s",
+        line: "وفي الورقة، لو لقيت نقطة مش ماشية مع الترند، متشيلهاش غير لما تلاقي سبب. النقطة الأخيرة سببها موجود، فهي بتتحسب.",
+        terms: ["anomalous result"],
       },
     ],
   },

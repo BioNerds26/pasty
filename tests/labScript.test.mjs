@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { DODO_EXPLANATIONS, DODO_SCRIPTS, scriptFor, visibleBeats } from "../src/lib/labScript.js";
 
 test("both labs have a script with timed beats", () => {
-  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab"]) {
+  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab"]) {
     const s = scriptFor(key);
     assert.ok(s, `${key} has no script`);
     assert.ok(s.beats.length >= 5);
@@ -50,7 +50,7 @@ test("the hook never answers its own question", () => {
     /\u0623\u0631\u0628\u0639\u064a\u0646/, // forty
     /\u0628\u064a\u0641\u0642\u062f \u0634\u0643\u0644\u0647/, // loses its shape
   ];
-  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab"]) {
+  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab"]) {
     const hook = scriptFor(key).beats.map((b) => b.line).join(" ").toLowerCase();
     for (const word of ANSWERS) {
       assert.ok(!word.test(hook), `${key}'s hook gives away the answer: ${word}`);
