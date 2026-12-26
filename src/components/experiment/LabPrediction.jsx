@@ -26,8 +26,8 @@ export default function LabPrediction({ prediction, onChoose }) {
 
   return (
     <section className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
-      <p dir="rtl" lang="ar" className="text-right text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        قبل ما تبدأ · مش متصحح
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        Before you start · not marked
       </p>
 
       <p dir="rtl" lang="ar" className="mt-2 text-right text-base font-medium leading-snug">
@@ -52,11 +52,9 @@ export default function LabPrediction({ prediction, onChoose }) {
       <button
         type="button"
         onClick={() => finish(null)}
-        dir="rtl"
-        lang="ar"
         className="mt-2 inline-flex h-9 items-center text-[12px] font-medium text-muted-foreground underline-offset-2 hover:underline"
       >
-        عدّي السؤال
+        Skip this question
       </button>
     </section>
   );

@@ -6,6 +6,13 @@ before the flag is switched on for students.
 
 The page is behind the `osmosis_lab` switch in Admin -> Switches, which starts at **Admins only**.
 
+## The language rule, applied here
+
+Arabic is only what Dodo says out loud: her two scripts, the prediction question and its options, and
+the line that answers his guess at the end. Every button, label, heading, the constants bar, the
+table, the graph and its captions are English, because they are either the product's chrome or the
+exam's language. The full rule, with the reasons, is in `docs/lab-language-rule.md`.
+
 ## 1. The design step (written here)
 
 | Step | Question | Accepted | Marked for review |
