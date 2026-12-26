@@ -65,7 +65,18 @@ export default function WindGraph({ rows = [], estimate = null, estimateAtSpeed 
           <line x1={PAD.left} y1={yOf(estimate)} x2={xOf(estimateAtSpeed)} y2={yOf(estimate)} stroke="currentColor" className="text-amber-600" strokeWidth="1.2" strokeDasharray="3 3" />
           <line x1={xOf(estimateAtSpeed)} y1={yOf(estimate)} x2={xOf(estimateAtSpeed)} y2={H - PAD.bottom} stroke="currentColor" className="text-amber-600" strokeWidth="1.2" strokeDasharray="3 3" />
           <circle cx={xOf(estimateAtSpeed)} cy={yOf(estimate)} r="4" className="fill-amber-500 stroke-white" strokeWidth="1.5" />
-          <text x={xOf(estimateAtSpeed) + 6} y={yOf(estimate) - 6} className="fill-amber-700 text-[9px] tabular-nums">
+          {/* The number sits clear of the point and the line: this is the value the paper's
+              question turns on, so it has to be readable at a glance. */}
+          <rect
+            x={xOf(estimateAtSpeed) + 7}
+            y={yOf(estimate) - 20}
+            width="42"
+            height="14"
+            rx="3"
+            className="fill-white"
+            opacity="0.92"
+          />
+          <text x={xOf(estimateAtSpeed) + 11} y={yOf(estimate) - 10} className="fill-amber-800 text-[9px] font-medium tabular-nums">
             {estimate.toFixed(1)} mm
           </text>
         </g>

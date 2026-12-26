@@ -60,8 +60,8 @@ export default function TranspirationTable({ rows = [], pending = null, onToggle
         <div className="border-t border-border/70 bg-muted/30 px-2 py-2">
           <p className="text-[10px] leading-snug text-muted-foreground">
             One of these readings is the odd one: the last wind speed gives a shorter distance than the
-            one before it. Keep it or leave it out, your call. The graph and the estimate follow what you
-            decide.
+            one before it. You decide whether it stays. Press to leave it out and the button changes to
+            Keep, so you can put it back; the graph and the estimate follow whatever you decide.
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {rows
