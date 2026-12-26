@@ -65,12 +65,20 @@ After that correction three more batches were read line by line:
 | Food tests, spread sample | 10 | 0 | — |
 | Osmosis, spread sample | 10 | 0 | — |
 
-The food tests sample carried 37 questions that mention **vitamin C**, and they were then checked against
-their mark schemes instead of their stems. Only 4 mention DCPIP anywhere; the rest test vitamin C with
-iodine drops, which is the reagent this lab teaches. Three of the four have DCPIP in the answer itself and
-are out: a student cannot find DCPIP on this bench. The fourth asks for protein and vitamin C together, so
-half its marks are for a reagent the lab does not have, and it is out as well. That is why food tests went
-from 147 to 144.
+The food tests bucket carried 37 questions that mention **vitamin C**, and they were checked against their
+mark schemes rather than their stems. Only 4 of the 37 mention DCPIP anywhere; the other 33 test vitamin C
+with **iodine drops**, which is the reagent this lab teaches.
+
+Of those four:
+
+- Three have DCPIP in the answer the student must produce, so they are out: a student cannot find DCPIP on
+  this bench, and sending him there for a reagent the lab does not have is the mistake this review exists
+  to catch. One of the three asks for protein and vitamin C together, so half its marks are for Biuret,
+  which the lab has; it is still out, because the other half cannot be answered from the lab.
+- One mentions DCPIP only in its explanation; its answer is the name of a drink, not a reagent, so it
+  stays.
+
+That is why food tests went from 147 to 144.
 
 Two distinctions the map keeps, and a reader should know them:
 
