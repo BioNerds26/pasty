@@ -14,6 +14,9 @@ import { ArrowRight, Clock3, Target } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import LabStill from "../components/experiment/LabStill";
+import { ENZYME_LAB } from "../features/defs/enzymeLab";
+import { OSMOSIS_LAB } from "../features/defs/osmosisLab";
+import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
 import { useFeature } from "../lib/features";
 import { LAB_REGISTRY } from "../lib/labRegistry";
 
@@ -84,13 +87,11 @@ function LabCard({ lab }) {
 }
 
 export default function Experiments() {
-  const enzyme = useFeature(LAB_REGISTRY[0].key);
-  const photosynthesis = useFeature(LAB_REGISTRY[1].key);
-  const visible = {
-    [LAB_REGISTRY[0].key]: enzyme.visible,
-    [LAB_REGISTRY[1].key]: photosynthesis.visible,
-  };
-  const labs = LAB_REGISTRY.filter((lab) => visible[lab.key]);
+  // One useFeature call per declared lab, never in a loop: the switch each lab names is the only
+  // thing that decides whether its card is drawn.
+  const features = [useFeature(ENZYME_LAB.key), useFeature(OSMOSIS_LAB.key), useFeature(PHOTOSYNTHESIS_LAB.key)];
+  const open = new Set(features.filter((f) => f.visible).map((f) => f.key));
+  const labs = LAB_REGISTRY.filter((lab) => open.has(lab.key));
 
   return (
     <div className="mx-auto w-full max-w-3xl">

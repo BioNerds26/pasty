@@ -70,6 +70,44 @@ export const DODO_SCRIPTS = {
       },
     ],
   },
+  osmosis_lab: {
+    title: "ليه البطاطس بتتقل وبتخف",
+    seconds: 80,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-4s",
+        line: "بطاطس، ست أكواب سكروز، وميزان. ده كل الإكسبيريمنت.",
+        terms: ["potato", "sucrose", "balance"],
+      },
+      {
+        at: "4-18s",
+        line: "هنقطّع البطاطس سيليندرز طولها ٢ سنتي، ونوزن كل واحد، ونسيبه ساعة في تركيز سكروز مختلف.",
+        terms: ["cylinders", "2 cm", "sucrose concentration"],
+      },
+      {
+        at: "18-32s",
+        line: "انت قلت توقعك. مش هقولك صح ولا غلط.",
+      },
+      {
+        at: "32-52s",
+        line: "بص على الوزن. في كوب المية، البطاطس بتاخد مية ووزنها بيزيد. وفي السكروز المركّز، بتبيع مية ووزنها بيقل.",
+        terms: ["water", "mass", "sucrose"],
+      },
+      {
+        at: "52-68s",
+        line: "وفي تركيز واحد في النص، الوزن مش بيتغير. ده اللي إحنا بندور عليه.",
+        terms: ["concentration"],
+      },
+      {
+        at: "68-80s",
+        line: "يلا، شغّلها، واقرا الميزان بنفسك، وشوف توقعك هيعيش ولا لأ.",
+        terms: ["balance"],
+      },
+    ],
+  },
   photosynthesis_lab: {
     title: "ليه العد وقف ينزل",
     seconds: 80,
@@ -161,6 +199,40 @@ export const DODO_EXPLANATIONS = {
         at: "82-95s",
         line: "في الورقة، دي درجة على الترند ودرجة على إنك تقول إن الإنزايم اتديناتشرد فوق الأوبتيمم.",
         terms: ["trend", "denatured", "optimum"],
+      },
+    ],
+  },
+  osmosis_lab: {
+    title: "ليه الوزن اتغير",
+    seconds: 90,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-8s",
+        line: "الوزن زاد في الأكواب الضعيفة وقل في المركّزة. خلينا نشوف ليه.",
+        terms: ["mass"],
+      },
+      {
+        at: "8-30s",
+        line: "في الكوب اللي فيه مية أو سكروز خفيف، المية برة البطاطس أكتر من جواها، فالمية بتدخل بالخاصية الأسموزية، فالوزن بيزيد.",
+        terms: ["osmosis", "water potential"],
+      },
+      {
+        at: "30-50s",
+        line: "وفي السكروز المركّز، العكس: المية جوه البطاطس أكتر، فبتخرج، والخلية بتفقد التورجور وبتصغر، فالوزن بيقل.",
+        terms: ["water potential", "turgor"],
+      },
+      {
+        at: "50-70s",
+        line: "التركيز اللي الوزن فيه مابقاش بيتغير هو نقطة التعادل: جوه البطاطس بقى نفس water potential بتاع المحلول. في التجربة دي حوالي ٠.٢٥ مولر.",
+        terms: ["water potential", "isotonic point", "mol/dm3"],
+      },
+      {
+        at: "70-90s",
+        line: "في الورقة، درجة على إنك تحسب النسبة المئوية للتغير، ودرجة على إنك تقرا نقطة التعادل من الجراف، ودرجة على إنك تقول إن المية اتحركت بالخاصية الأسموزية من higher للـ lower water potential.",
+        terms: ["percentage change", "isotonic point", "osmosis", "water potential"],
       },
     ],
   },

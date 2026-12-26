@@ -61,7 +61,33 @@ export function PhotosynthesisStill({ className }) {
   );
 }
 
+export function OsmosisStill({ className }) {
+  return (
+    <svg viewBox="0 0 320 96" className={className} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      {/* the rack of six beakers, the concentration rising to the right */}
+      {[0, 1, 2, 3, 4, 5].map((i) => {
+        const x = 26 + i * 46;
+        const fill = i === 0 ? "#bae6fd" : i < 3 ? "#7dd3fc" : "#fcd34d";
+        return (
+          <g key={i}>
+            <path d={`M${x} 40 v34 a6 6 0 0 0 6 6 h24 a6 6 0 0 0 6 -6 v-34`} fill="#ffffff" stroke={LINE} strokeWidth="2.5" />
+            <path d={`M${x + 2} ${56 - i * 2} h32 v${18 + i * 2} a4 4 0 0 1 -4 4 h-24 a4 4 0 0 1 -4 -4 z`} fill={fill} />
+            {/* the cylinder standing in the solution */}
+            <rect x={x + 14} y={50} width="8" height={26 - i} rx="4" fill="#fde68a" stroke="#b45309" strokeWidth="1.5" />
+          </g>
+        );
+      })}
+      {/* the balance, reading the change */}
+      <rect x="118" y="8" width="84" height="26" rx="6" fill="#ffffff" stroke={LINE} strokeWidth="2.5" />
+      <rect x="126" y="13" width="68" height="12" rx="3" fill="#0f172a" />
+      <path d="M132 19 h30" stroke="#34d399" strokeWidth="3" strokeLinecap="round" />
+      <path d="M112 34 h96" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function LabStill({ labKey, className }) {
   if (labKey === "photosynthesis_lab") return <PhotosynthesisStill className={className} />;
+  if (labKey === "osmosis_lab") return <OsmosisStill className={className} />;
   return <EnzymeStill className={className} />;
 }

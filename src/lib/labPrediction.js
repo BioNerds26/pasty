@@ -27,6 +27,12 @@ const PREDICTIONS = {
     // Said at the end, in the student's own terms, once the graph is on screen.
     revealed: "الوقت قل لحد ٤٠ درجة وبعدين زاد، لأن الإنزايم بيفقد شكله.",
   },
+  osmosis_lab: {
+    question: "لو حطّينا شريحة بطاطس في محلول سكروز مركّز، وزنها هيحصل فيه إيه؟",
+    options: ["هيزيد", "هيقل", "هيفضل زي ما هو"],
+    answerIndex: 1,
+    revealed: "الوزن قل، لأن المية خرجت من البطاطس بالخاصية الأسموزية.",
+  },
   photosynthesis_lab: {
     question: "كل ما اللامب يبعد، عدد البابلز في الدقيقة هيحصل فيه إيه؟",
     options: ["هيفضل يقل", "هيقل وبعدين يثبت", "هيفضل يزيد"],

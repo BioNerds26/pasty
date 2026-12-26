@@ -1,7 +1,7 @@
 // tests/labDoors.test.mjs
 // node --test tests/labDoors.test.mjs
 //
-// The two labs the Paper 6 card offers. What matters here is that each entry points at a page that
+// The labs the Paper 6 card offers. What matters here is that each entry points at a page that
 // exists, names a switch this build declares, and says something a student can read. The switch
 // that decides whether a lab is listed at all is tested in tests/featureFlags.test.mjs.
 
@@ -12,17 +12,20 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ENZYME_LAB } from "../src/features/defs/enzymeLab.js";
+import { OSMOSIS_LAB } from "../src/features/defs/osmosisLab.js";
 import { PHOTOSYNTHESIS_LAB } from "../src/features/defs/photosynthesisLab.js";
 import { EXPERIMENT } from "../src/lib/experiments.js";
 import { doorByKey, LAB_DOORS } from "../src/lib/labDoors.js";
+import { OSMOSIS_EXPERIMENT } from "../src/lib/osmosis.js";
 import { PHOTO_EXPERIMENT } from "../src/lib/photosynthesis.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DEFS = path.join(ROOT, "src", "features", "defs");
 
-test("the card offers both labs, each on its own page", () => {
-  assert.equal(LAB_DOORS.length, 2);
+test("the card offers every lab, each on its own page", () => {
+  assert.equal(LAB_DOORS.length, 3);
   assert.equal(doorByKey(ENZYME_LAB.key).path, EXPERIMENT.path);
+  assert.equal(doorByKey(OSMOSIS_LAB.key).path, OSMOSIS_EXPERIMENT.path);
   assert.equal(doorByKey(PHOTOSYNTHESIS_LAB.key).path, PHOTO_EXPERIMENT.path);
 });
 
@@ -39,7 +42,10 @@ test("each entry names a switch this build declares", () => {
     assert.equal(seen.has(door.key), false, `${door.key} is listed twice`);
     seen.add(door.key);
   }
-  assert.deepEqual([...seen].sort(), [ENZYME_LAB.key, PHOTOSYNTHESIS_LAB.key].sort());
+  assert.deepEqual(
+    [...seen].sort(),
+    [ENZYME_LAB.key, OSMOSIS_LAB.key, PHOTOSYNTHESIS_LAB.key].sort()
+  );
 });
 
 test("every entry says what the student does, and points at a lab page", () => {

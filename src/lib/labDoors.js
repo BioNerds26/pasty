@@ -9,8 +9,10 @@
 // admin-only for a visitor who is not an admin, is not listed, and a card with nothing left in it
 // is not drawn at all.
 import { ENZYME_LAB } from "../features/defs/enzymeLab.js";
+import { OSMOSIS_LAB } from "../features/defs/osmosisLab.js";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab.js";
 import { EXPERIMENT } from "./experiments.js";
+import { OSMOSIS_EXPERIMENT } from "./osmosis.js";
 import { PHOTO_EXPERIMENT } from "./photosynthesis.js";
 
 export const LAB_DOORS = [
@@ -19,6 +21,12 @@ export const LAB_DOORS = [
     path: EXPERIMENT.path,
     lab: EXPERIMENT.title,
     blurb: "Set the water bath, time the iodine, and see why 60 °C stops it.",
+  },
+  {
+    key: OSMOSIS_LAB.key,
+    path: OSMOSIS_EXPERIMENT.path,
+    lab: OSMOSIS_EXPERIMENT.title,
+    blurb: "Weigh a potato cylinder before and after, and find the concentration where nothing moves.",
   },
   {
     key: PHOTOSYNTHESIS_LAB.key,

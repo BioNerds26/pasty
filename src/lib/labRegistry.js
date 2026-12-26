@@ -8,8 +8,10 @@
 // A lab is not permission: each entry names the feature key that switches it, and the hub asks that
 // switch before it draws the card.
 import { ENZYME_LAB } from "../features/defs/enzymeLab.js";
+import { OSMOSIS_LAB } from "../features/defs/osmosisLab.js";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab.js";
 import { EXPERIMENT } from "./experiments.js";
+import { OSMOSIS_EXPERIMENT } from "./osmosis.js";
 import { PHOTO_EXPERIMENT } from "./photosynthesis.js";
 
 export const LAB_REGISTRY = [
@@ -22,6 +24,16 @@ export const LAB_REGISTRY = [
     minutes: 10,
     skill: "Variables, and a rate from your own readings",
     anchor: EXPERIMENT.bankQuestionCode,
+  },
+  {
+    key: OSMOSIS_LAB.key,
+    path: OSMOSIS_EXPERIMENT.path,
+    title: OSMOSIS_EXPERIMENT.title,
+    promise: "Weigh a potato cylinder before and after, and find the concentration where nothing moves.",
+    still: "osmosis",
+    minutes: 12,
+    skill: "Two readings per trial, a percentage change, and a value read off a graph",
+    anchor: OSMOSIS_EXPERIMENT.bankQuestionCode,
   },
   {
     key: PHOTOSYNTHESIS_LAB.key,
