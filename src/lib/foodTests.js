@@ -38,7 +38,10 @@ export const SAMPLES = [
 export const SAMPLE_TRUTH = {
   A: { food: "potato", starch: true, sugar: false, protein: false, lipid: false },
   B: { food: "egg white", starch: false, sugar: false, protein: true, lipid: false },
-  C: { food: "milk", starch: false, sugar: true, protein: true, lipid: true },
+  // Glucose solution, not milk: milk does contain lactose, but the sample Cambridge puts in front of
+  // a student for a reducing sugar is a glucose solution, and one nutrient per sample is what the
+  // paper's four unknowns look like.
+  C: { food: "glucose solution", starch: false, sugar: true, protein: false, lipid: false },
   D: { food: "cooking oil", starch: false, sugar: false, protein: false, lipid: true },
 };
 

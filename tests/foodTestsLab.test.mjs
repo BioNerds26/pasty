@@ -100,18 +100,29 @@ test("the summary is built from the tests the student ran, not from the truth", 
   assert.equal(b.tested, 0, "an untested sample is not a sample with nothing in it");
   assert.equal(b.protein, false);
 
-  const milk = [
+  const glucose = [
     { id: "1", sampleId: "C", testId: "benedict", colour: "brick-red" },
-    { id: "2", sampleId: "C", testId: "biuret", colour: "purple" },
-    { id: "3", sampleId: "C", testId: "ethanol", colour: "milky white" },
+    { id: "2", sampleId: "C", testId: "biuret", colour: "blue" },
+    { id: "3", sampleId: "C", testId: "ethanol", colour: "clear" },
     { id: "4", sampleId: "C", testId: "iodine", colour: "yellow-brown" },
   ];
-  const c = findingsFor(milk, "C");
+  const c = findingsFor(glucose, "C");
   assert.equal(c.sugar, true);
-  assert.equal(c.protein, true);
-  assert.equal(c.lipid, true);
+  assert.equal(c.protein, false);
+  assert.equal(c.lipid, false);
   assert.equal(c.starch, false);
   assert.equal(c.tested, 4);
+});
+
+test("the four samples cover the four nutrients one each, so no sample is a mixture", () => {
+  const counts = { starch: 0, sugar: 0, protein: 0, lipid: 0 };
+  for (const sample of SAMPLES) {
+    const truth = SAMPLE_TRUTH[sample.id];
+    const positives = Object.keys(counts).filter((key) => truth[key]);
+    assert.equal(positives.length, 1, `sample ${sample.id} should hold one nutrient, holds ${positives.join("+")}`);
+    counts[positives[0]] += 1;
+  }
+  assert.deepEqual(counts, { starch: 1, sugar: 1, protein: 1, lipid: 1 });
 });
 
 test("four tests make the grid a results table", () => {

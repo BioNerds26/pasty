@@ -33,15 +33,25 @@ iodine on a food that contains no starch, or does it accept "brown" and "orange-
 | --- | --- | --- | --- | --- | --- |
 | A | potato | yes | no | no | no |
 | B | egg white | no | no | yes | no |
-| C | milk | no | yes | yes | yes |
+| C | glucose solution | no | yes | no | no |
 | D | cooking oil | no | no | no | yes |
 
 The letters are used instead of the food names so the student reads evidence rather than recognising
 a food. The truth is shown nowhere until the lab is finished.
 
-**Review question:** milk gives a positive Benedict's because of lactose. Is lactose the example he
-would choose for a reducing sugar, or would he rather the sugar sample were glucose solution, which
-is what the paper usually uses?
+Sample C was milk when this lab was first written, because milk is a food a student recognises that
+holds three nutrients at once. It is now a glucose solution: the sample Cambridge puts in front of a
+student for a reducing sugar is a glucose solution, and the paper's four unknowns are one nutrient
+each. If he wants a sample that carries more than one nutrient (milk is the natural one, through
+lactose, casein and fat), that is a different design and worth deciding before students see it.
+
+**Review question:** with one nutrient per sample, the lab is four clean unknowns. Does he want a
+fifth, a water control, so the student sees what "no colour change at all" looks like? The plan for
+this experiment asks for a water control and the lab does not have one yet.
+
+**Review question (second):** the plan also describes the observation table as "colour before and
+after" the reagent and the heat. This lab records one colour per test, the one after. Should the grid
+carry two colour columns for Benedict's, or is one colour per row what he wants at this level?
 
 ## 3. The conclusion column
 
