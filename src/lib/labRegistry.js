@@ -86,3 +86,14 @@ export const LAB_REGISTRY = [
 export function labByKey(key) {
   return LAB_REGISTRY.find((lab) => lab.key === key) ?? null;
 }
+
+// The labs this visitor may open, given the switch views in the same order as the keys.
+//
+// This exists because the hub used to do `features.filter(f => f.visible).map(f => f.key)` and
+// `useFeature` does not return a key at all, so every key came back undefined and the hub showed no
+// labs to anybody, admin or student, whatever the switches said. A pure function can be tested with
+// the shapes the hook actually returns; a component cannot.
+export function openLabs(keys = [], features = []) {
+  const open = new Set(keys.filter((key, index) => Boolean(features[index]?.visible)));
+  return LAB_REGISTRY.filter((lab) => open.has(lab.key));
+}

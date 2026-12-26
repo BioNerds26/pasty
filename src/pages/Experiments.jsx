@@ -21,7 +21,7 @@ import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
 import { RESPIRATION_LAB } from "../features/defs/respirationLab";
 import { TRANSPIRATION_LAB } from "../features/defs/transpirationLab";
 import { useFeature } from "../lib/features";
-import { LAB_REGISTRY } from "../lib/labRegistry";
+import { openLabs } from "../lib/labRegistry";
 
 // The Arabic label is the one the lab surface already uses ("لاب", the same word the Paper 6 card
 // uses), set alone as the heading the way the dashboard sets its own, with the English line under
@@ -89,19 +89,31 @@ function LabCard({ lab }) {
   );
 }
 
+// The six labs, in the order the hub lists them. The keys live here rather than being read back off
+// the feature hook, because the hook does not return one.
+const LAB_KEYS = [
+  ENZYME_LAB.key,
+  OSMOSIS_LAB.key,
+  FOOD_LAB.key,
+  TRANSPIRATION_LAB.key,
+  RESPIRATION_LAB.key,
+  PHOTOSYNTHESIS_LAB.key,
+];
+
 export default function Experiments() {
   // One useFeature call per declared lab, never in a loop: the switch each lab names is the only
   // thing that decides whether its card is drawn.
   const features = [
-    useFeature(ENZYME_LAB.key),
-    useFeature(OSMOSIS_LAB.key),
-    useFeature(FOOD_LAB.key),
-    useFeature(TRANSPIRATION_LAB.key),
-    useFeature(RESPIRATION_LAB.key),
-    useFeature(PHOTOSYNTHESIS_LAB.key),
+    useFeature(LAB_KEYS[0]),
+    useFeature(LAB_KEYS[1]),
+    useFeature(LAB_KEYS[2]),
+    useFeature(LAB_KEYS[3]),
+    useFeature(LAB_KEYS[4]),
+    useFeature(LAB_KEYS[5]),
   ];
-  const open = new Set(features.filter((f) => f.visible).map((f) => f.key));
-  const labs = LAB_REGISTRY.filter((lab) => open.has(lab.key));
+  // The key comes from LAB_KEYS, not from the hook: useFeature returns state, declared, loading and
+  // visible, and no key. Reading `.key` off it gave undefined for every lab and an empty hub.
+  const labs = openLabs(LAB_KEYS, features);
 
   return (
     <div className="mx-auto w-full max-w-3xl">
