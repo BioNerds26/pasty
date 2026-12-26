@@ -83,9 +83,8 @@ has produced a results table.
 
 ## 5. The real Paper 6 question at the end (from the bank)
 
-Row: 0610/61 May/June 2022 Q1(b), "State how you could show that cooked rice contains starch". It is
-published, and its id is looked up when the database owner sends it back; until then the id field is
-null and the lab ends at its results with the plain line the ending already prints.
+Row: 0610/61 May/June 2022 Q1(b), "State how you could show that cooked rice contains starch". Question
+id `008ec215-8660-4ecf-9a09-fbd903ec6d19`, published, `topic_id` set. The lab mounts the question.
 
 ## 6. Known limits of the simulation
 

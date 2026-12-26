@@ -78,7 +78,7 @@ wants taught, or does he want the student to read the crossing by eye and accept
 
 ## 5. The real Paper 6 question at the end (from the bank)
 
-Row: 0610/62 Feb/March 2021 Q1(d)(i). The row id is not filled in yet, because it is not published:
+Row: 0610/62 Feb/March 2021 Q1(d)(i), question id `188086a1-2329-4d9d-9fc5-c4cd43a4c643`. The row id is not filled in yet, because it is not published:
 the lab ends at its results with the plain line the ending already prints, rather than promising a
 question it cannot mount. The code declares the paper code, and the id goes in one field when the row
 is published.
