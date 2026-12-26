@@ -44,7 +44,7 @@ import { IodineTube, LabHeader, Stopwatch, Thermometer } from "../components/exp
 import { useAuth } from "../lib/auth";
 import { ENZYME_LAB } from "../features/defs/enzymeLab";
 import { predictionFor, predictionLine } from "../lib/labPrediction";
-import { scriptFor } from "../lib/labScript";
+import { explanationFor, scriptFor } from "../lib/labScript";
 import { hasRunLab, markLabRun } from "../lib/labProgress";
 import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
@@ -226,6 +226,12 @@ export default function ExperimentEnzyme() {
   const [predictionChoice, setPredictionChoice] = useState(null);
   const [line, setLine] = useState("");
   const [ordering, setOrdering] = useState(false);
+  // The explanation film is the second slot. It exists after the first run and the student can put
+  // it away with the same skip button the hook carries.
+  const [explanationDismissed, setExplanationDismissed] = useState(false);
+  // The hook stays reusable after the run: a student who wants it again should not have to restart
+  // the experiment to get it.
+  const [hookOpen, setHookOpen] = useState(false);
 
   // screen 2
   const [beat, setBeat] = useState(0);
@@ -334,6 +340,7 @@ export default function ExperimentEnzyme() {
   function restart() {
     setStep("promise");
     setLine("");
+    setExplanationDismissed(false);
     setBeat(0);
     setWatching(false);
     setPicked(new Set());
@@ -824,6 +831,36 @@ export default function ExperimentEnzyme() {
                     </p>
                   )}
                 </div>
+              </>
+            )}
+
+            {trials.length > 0 && !explanationDismissed && (
+              <DodoSlot
+                variant="explanation"
+                ran={unlocked}
+                script={explanationFor(ENZYME_LAB.key)}
+                onContinue={() => setExplanationDismissed(true)}
+              />
+            )}
+
+            {trials.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  className={quietButton + " w-full"}
+                  aria-expanded={hookOpen}
+                  onClick={() => setHookOpen((open) => !open)}
+                >
+                  {hookOpen ? "Close the opening film" : "Watch the opening film again"}
+                </button>
+                {hookOpen && (
+                  <DodoSlot
+                    script={scriptFor(ENZYME_LAB.key)}
+                    unlocked
+                    continueLabel="Close the film"
+                    onContinue={() => setHookOpen(false)}
+                  />
+                )}
               </>
             )}
 

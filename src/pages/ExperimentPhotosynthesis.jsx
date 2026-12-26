@@ -31,7 +31,7 @@ import InTestingBadge from "../components/InTestingBadge";
 import { useAuth } from "../lib/auth";
 import { PHOTOSYNTHESIS_LAB } from "../features/defs/photosynthesisLab";
 import { predictionFor, predictionLine } from "../lib/labPrediction";
-import { scriptFor } from "../lib/labScript";
+import { explanationFor, scriptFor } from "../lib/labScript";
 import { hasRunLab, markLabRun } from "../lib/labProgress";
 import { useFeature } from "../lib/features";
 import { supabase } from "../lib/supabase";
@@ -72,6 +72,11 @@ export default function ExperimentPhotosynthesis() {
   const [tapped, setTapped] = useState(null);
   const [bankResult, setBankResult] = useState(null);
   const [draft, setDraft] = useState({});
+  // The explanation film is the second slot: it exists after the first run, and the same skip
+  // button puts it away.
+  const [explanationDismissed, setExplanationDismissed] = useState(false);
+  // The hook stays reusable after the run, as it does in the enzyme lab.
+  const [hookOpen, setHookOpen] = useState(false);
   const trialId = useRef(0);
 
   const rows = useMemo(() => photoTableRows(trials), [trials]);
@@ -333,6 +338,36 @@ export default function ExperimentPhotosynthesis() {
               </div>
             )}
           </div>
+
+          {trials.length > 0 && !explanationDismissed && (
+            <DodoSlot
+              variant="explanation"
+              ran={unlocked}
+              script={explanationFor("photosynthesis_lab")}
+              onContinue={() => setExplanationDismissed(true)}
+            />
+          )}
+
+          {trials.length > 0 && (
+            <>
+              <button
+                type="button"
+                className={quietButton + " w-full"}
+                aria-expanded={hookOpen}
+                onClick={() => setHookOpen((open) => !open)}
+              >
+                {hookOpen ? "Close the opening film" : "Watch the opening film again"}
+              </button>
+              {hookOpen && (
+                <DodoSlot
+                  script={scriptFor("photosynthesis_lab")}
+                  unlocked
+                  continueLabel="Close the film"
+                  onContinue={() => setHookOpen(false)}
+                />
+              )}
+            </>
+          )}
 
           <button
             type="button"

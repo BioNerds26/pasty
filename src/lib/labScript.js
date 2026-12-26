@@ -1,44 +1,111 @@
 // src/lib/labScript.js
 //
-// Dodo's 80-second hook, as data, for every lab.
+// Dodo's words, as data, for every lab: the 80-second hook that opens the experiment, and the
+// explanation that unlocks after the first run.
 //
-// The slot ships before the video exists: the script is written while the experiment is fresh, which
-// is when it will be any good, and the page renders it as text with the timings. When the AI video
+// The slot ships before the film exists: the script is written while the experiment is fresh, which
+// is when it will be any good, and the page renders it as text with the timings. When the film
 // arrives it goes in the same slot by filling videoUrl here, and nothing else changes.
 //
-// Two rules the script keeps, both from him: it poses the question and does not answer it, because
-// it plays after the student's prediction and must not resolve it; and it never explains the method,
-// because the measured effect of a walkthrough is that students then follow the walkthrough instead
-// of the experiment.
+// Two rules the hook keeps, both from the plan: it poses the question and does not answer it, and it
+// never explains the method, because the measured effect of a walkthrough is that students then
+// follow the walkthrough instead of the experiment. The explanation is the film allowed to answer,
+// and it only exists after the first attempt.
+//
+// THE VOICE, set by the owner. Egyptian Arabic for the sentence, English for the scientific term,
+// because that is how these students talk to each other: «بنستخدم الإنزايم», «هنكشف عن الإيدين
+// سوليوشن». The app's chrome stays English; only Dodo speaks Arabic.
+//
+// WHAT SHE SAYS AND WHAT THE STUDENT READS ARE NOT THE SAME STRING. He has to recognise the written
+// form in the paper, and the mark schemes write these terms in Latin letters: "active site",
+// "denatured", "optimum temperature", "limiting factor", "light intensity", "iodine solution",
+// "starch", "water bath". So a beat may carry `terms`: the Latin words the paper prints, listed
+// under the Arabic line. She says «الأكتيف سايت»; the student reads "active site" beside it. The
+// Latin terms are kept out of the Arabic sentence itself, because mixing the two scripts in one line
+// makes the browser reorder it and the line stops reading as Arabic.
+//
+// SUPERSEDED, recorded so it is not quoted back: the plan's section 9 says "No 3D, no VR, no
+// narration." The owner has since ruled that Dodo has a voice, in the register above, so that line
+// no longer governs the films. The rest of section 9 stands.
+//
+// The first beat lands inside the two-second entry: the prediction tap hands over at 0 s, so the
+// opening line is on screen as the slot appears rather than after a pause.
+
 export const DODO_SCRIPTS = {
   enzyme_lab: {
-    title: "Why the enzyme stops working at 60 °C",
+    title: "ليه الإنزايم بيقف عند ٦٠ درجة",
     seconds: 80,
     videoUrl: null,
     youtubeUrl: null,
     youtubeLabel: "Watch the real bench on YouTube",
     beats: [
-      { at: "0-5s", line: "Water bath, one test tube, one stopwatch. That is the whole experiment." },
-      { at: "5-18s", line: "You are going to heat starch and amylase at six temperatures, and time how long the starch takes to disappear. Ten degrees. Twenty. All the way to sixty." },
-      { at: "18-32s", line: "Before you pressed start, you told me what you thought would happen. I am not going to tell you whether you were right. That is what the bench is for." },
-      { at: "32-52s", line: "Here is the thing to watch. At first, hotter is faster: every ten degrees buys you less waiting. And then, somewhere on that scale, it stops being true." },
-      { at: "52-68s", line: "One of your readings will not fit the others. That is not the video being sloppy. That is the experiment being honest with you." },
-      { at: "68-80s", line: "So run it, read the stopwatch yourself, and see whether your guess survives." },
+      {
+        at: "0-4s",
+        line: "ووتر باث، تيست تيوب واحد، وستوب واتش. ده كل الإكسبيريمنت.",
+        terms: ["water bath", "test tube", "stopwatch"],
+      },
+      {
+        at: "4-18s",
+        line: "هنحط ستارتش مع الإنزايم على ست تيمبراتشرز، ونقيس الوقت اللي الستارتش بياخده عشان يختفي. عشرة، عشرين، لحد ستين.",
+        terms: ["starch", "enzyme", "temperature"],
+      },
+      {
+        at: "18-32s",
+        line: "قبل ما تبدأ، انت قلت توقعك. مش هقولك صح ولا غلط. ده اللي البنش معمول عشانه.",
+      },
+      {
+        at: "32-52s",
+        line: "خلّي عينك على حاجة واحدة. في الأول، كل ما التيمبراتشر تزيد، الوقت يقل. وبعدين، في نقطة، الحكاية بتتغير.",
+        terms: ["temperature"],
+      },
+      {
+        at: "52-68s",
+        line: "هتلاقي قراية واحدة مش زي الباقي. ده مش غلط في التجربة، ده الإكسبيريمنت وهو صادق معاك.",
+        terms: ["experiment"],
+      },
+      {
+        at: "68-80s",
+        line: "يلا، شغّلها، واقرا الستوب واتش بنفسك، وشوف توقعك هيعيش ولا لأ.",
+        terms: ["stopwatch"],
+      },
     ],
   },
   photosynthesis_lab: {
-    title: "Why the rate stops rising",
+    title: "ليه العد وقف ينزل",
     seconds: 80,
     videoUrl: null,
     youtubeUrl: null,
     youtubeLabel: "Watch the real bench on YouTube",
     beats: [
-      { at: "0-5s", line: "A lamp, a beaker of pondweed, and something to count with." },
-      { at: "5-18s", line: "You are going to move the lamp back, ten centimetres at a time, and count the bubbles coming off the plant in a minute." },
-      { at: "18-30s", line: "You already told me what you expect. I am not saying whether you are right." },
-      { at: "30-50s", line: "Watch what happens when the lamp gets far away. The count falls, and then it stops falling." },
-      { at: "50-68s", line: "Something other than light has taken over. Your graph is going to show you exactly where." },
-      { at: "68-80s", line: "Move the lamp. Count. See if your guess survives." },
+      {
+        at: "0-4s",
+        line: "لامب، بيريكر فيه بوند ويد، وحاجة تعدّ بيها.",
+        terms: ["lamp", "beaker", "pondweed"],
+      },
+      {
+        at: "4-18s",
+        line: "هنبعّد اللامب، عشرين سنتي في كل مرة، ونعد البابلز اللي بتطلع من النبات في تلات دقايق.",
+        terms: ["lamp", "bubbles"],
+      },
+      {
+        at: "18-30s",
+        line: "انت قلت توقعك قبل ما نبدأ. مش هقولك صح ولا غلط.",
+      },
+      {
+        at: "30-50s",
+        line: "بص على العد لما اللامب يبعد. الأرقام بتنزل، وبعدين بتقف.",
+        terms: ["lamp"],
+      },
+      {
+        at: "50-68s",
+        line: "في النقطة دي، حاجة تانية غير اللايت بقت هي اللي ماسكة الريت. الجراف بتاعك هو اللي هيوريك فين.",
+        terms: ["light", "rate", "graph"],
+      },
+      {
+        at: "68-80s",
+        line: "حرّك اللامب. عدّ. وشوف توقعك هيعيش ولا لأ.",
+        terms: ["lamp"],
+      },
     ],
   },
 };
@@ -47,9 +114,117 @@ export function scriptFor(labKey) {
   return DODO_SCRIPTS[labKey] ?? null;
 }
 
-// Which lines of the script a student may see. Before the first run this is the hook's opening line
-// and nothing else: the hook poses the question, and a hook that can be read in full before the bench
-// is not a hook. After the first run the whole script is available.
+// The second film: the explanation, which is a different job from the hook.
+//
+// The hook poses the question and refuses to answer it, because it plays before the bench. The
+// explanation answers it, and it is only worth anything once the student has his own readings in
+// front of him, so the slot does not exist before the first run. Same slot, same skip rule: the
+// explanation is never a gate on the question either.
+//
+// DRAFT. Every line below was written by the agent that built the page, not by a teacher, and the
+// enzyme explanation goes into the same review list as the rest of that lab's answers
+// (docs/experiment-enzyme-temperature-review.md holds the rule). The owner reads it himself.
+export const DODO_EXPLANATIONS = {
+  enzyme_lab: {
+    title: "ليه الوقت وقف ينزل",
+    seconds: 95,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-8s",
+        line: "انت شغّلت الووتر باث على ست تيمبراتشرز. تعالَ نشوف الجدول بتاعك بيقول إيه.",
+        terms: ["water bath", "temperature"],
+      },
+      {
+        at: "8-26s",
+        line: "من عشرة لأربعين، كل عشرة درجات كانوا بيوفّروا وقت أقل. الإنزايم والستارتش بقوا يقابلوا بعض أكتر، فالإيدين سوليوشن بقى يوضّح أسرع.",
+        terms: ["enzyme", "starch", "iodine solution"],
+      },
+      {
+        at: "26-44s",
+        line: "أربعين كان أقل وقت. ده الأوبتيمم: التيمبراتشر اللي الإنزايم بيشتغل فيها بأسرع ما يمكن.",
+        terms: ["optimum temperature", "enzyme"],
+      },
+      {
+        at: "44-66s",
+        line: "بعد كده الأكتيف سايت غيّر شكله، فالستارتش مابقاش يدخل فيه. مفيش حاجة بتتكسر، والإيدين سوليوشن بيفضل أزرق مهما استنيت. ده اسمه ديناتشريشن، ولو برّدت تاني مش بيرجع.",
+        terms: ["active site", "starch", "iodine solution", "denaturation"],
+      },
+      {
+        at: "66-82s",
+        line: "وعشان كده الووتر باث فيها ثرموستات: التيمبراتشر هي الحاجة اللي بتغيّرها، فلازم تكون هي الحاجة اللي ماسكها ثابتة.",
+        terms: ["water bath", "thermostat", "temperature"],
+      },
+      {
+        at: "82-95s",
+        line: "في الورقة، دي درجة على الترند ودرجة على إنك تقول إن الإنزايم اتديناتشرد فوق الأوبتيمم.",
+        terms: ["trend", "denatured", "optimum"],
+      },
+    ],
+  },
+  photosynthesis_lab: {
+    title: "ليه العد وقف ينزل",
+    seconds: 90,
+    videoUrl: null,
+    youtubeUrl: null,
+    youtubeLabel: "Watch the real bench on YouTube",
+    beats: [
+      {
+        at: "0-8s",
+        line: "العد بتاعك نزل لما اللامب بعد، وبعدين وقف ينزل. الجزء التاني ده هو المهم.",
+        terms: ["lamp"],
+      },
+      {
+        at: "8-30s",
+        line: "كل ما اللامب يبعد، اللايت اللي بيوصل للبوند ويد يقل، فالفوتوسينثيسيس يقل، فالبابلز في التلات دقايق تقل. ده الجزء اللي نازل في الجراف.",
+        terms: ["lamp", "light", "pondweed", "photosynthesis", "bubbles", "graph"],
+      },
+      {
+        at: "30-52s",
+        line: "عند النقطة اللي العد وقف فيها، اللايت مابقاش هو الحاجة الناقصة. حاجة تانية كانت ماسكة الريت: الكاربون دايوكسايد، أو التيمبراتشر بتاعة المية.",
+        terms: ["light", "rate", "carbon dioxide", "temperature"],
+      },
+      {
+        at: "52-72s",
+        line: "ده معنى الليميتينج فاكتور. الحاجة الناقصة هي اللي بتحدد الريت، ولو زوّدت أي حاجة تانية مش هيتغير حاجة لحد ما تحلّها.",
+        terms: ["limiting factor", "rate"],
+      },
+      {
+        at: "72-90s",
+        line: "الجراف بتاعك هو الدليل: البلاتوه هو بالظبط النقطة اللي اللايت بطل فيها يكون هو الليميت.",
+        terms: ["graph", "plateau", "light", "limiting factor"],
+      },
+    ],
+  },
+};
+
+export function explanationFor(labKey) {
+  return DODO_EXPLANATIONS[labKey] ?? null;
+}
+
+// The explanation slot exists only after the first attempt.
+export function explanationVisible(labKey, { ran = false } = {}) {
+  return Boolean(explanationFor(labKey)) && Boolean(ran);
+}
+
+// Which lines the transcript shows.
+//
+// With a film in the slot, the film itself carries the whole script, so the transcript does too:
+// hiding the words of a film the student may simply watch would make the page worse for a deaf
+// student than for everyone else. With no film yet, the script is the hook and the hook rule
+// applies unchanged: the opening line only, until the first run.
+export function transcriptBeats(script, { hasFilm = false, unlocked = false } = {}) {
+  if (!script) return [];
+  if (hasFilm || unlocked) return script.beats;
+  return script.beats.slice(0, 1);
+}
+
+// Which lines of the script a student may see in the stills-only body of the slot. Before the first
+// run this is the hook's opening line and nothing else: the hook poses the question, and a hook that
+// can be read in full before the bench is not a hook. After the first run the whole script is
+// available.
 export function visibleBeats(script, { unlocked = false, open = false } = {}) {
   if (!script) return [];
   // Locked is locked: "open" is the student's own toggle and it only exists once the run has happened,

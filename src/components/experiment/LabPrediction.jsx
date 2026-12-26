@@ -1,19 +1,19 @@
 // src/components/experiment/LabPrediction.jsx
 //
-// The opening beat: one prediction, one tap, fifteen seconds, nothing marked.
+// The opening beat: one prediction, three options, one tap, nothing marked.
 //
-// It is not a gate. If the student does not tap, the clock runs out and the lab carries on as if he
-// had skipped it, because a first step that can trap a student is worse than no first step. It is
-// also not a quiz: nothing on this screen says right or wrong, and the words are the same whatever
-// he taps. The answer comes back at the end, when the graph is in front of him and the question is
-// worth something.
-import { useEffect, useRef, useState } from "react";
+// No countdown. The owner rejected the fifteen-second clock: the beat is a tap, about two seconds,
+// and a clock in front of it turns a quick guess into a wait. So the screen asks, the student taps,
+// the lab moves on. A student who does not want to guess has a way past it, and the lab carries on
+// exactly as if he had skipped it, because a first step that can trap a student is worse than no
+// first step.
+//
+// It is not a quiz: nothing here says right or wrong, and the words are the same whatever he taps.
+// The answer comes back at the end, when the graph is in front of him and the question is worth
+// something.
+import { useRef } from "react";
 
-import { PREDICTION_SECONDS } from "../../lib/labPrediction";
-
-export default function LabPrediction({ prediction, onChoose, seconds = PREDICTION_SECONDS }) {
-  const [chosen, setChosen] = useState(null);
-  const [left, setLeft] = useState(seconds);
+export default function LabPrediction({ prediction, onChoose }) {
   const done = useRef(false);
 
   function finish(choiceIndex) {
@@ -22,66 +22,42 @@ export default function LabPrediction({ prediction, onChoose, seconds = PREDICTI
     onChoose?.(choiceIndex);
   }
 
-  useEffect(() => {
-    const started = Date.now();
-    const tick = setInterval(() => {
-      const remaining = seconds - Math.floor((Date.now() - started) / 1000);
-      setLeft(remaining > 0 ? remaining : 0);
-      if (remaining <= 0) {
-        clearInterval(tick);
-        finish(null);
-      }
-    }, 250);
-    return () => clearInterval(tick);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seconds]);
-
   if (!prediction) return null;
 
   return (
     <section className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Before you start · not marked
-        </p>
-        <span className="font-mono text-[11px] tabular-nums text-muted-foreground" aria-hidden="true">
-          {left}s
-        </span>
-      </div>
+      <p dir="rtl" lang="ar" className="text-right text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        قبل ما تبدأ · مش متصحح
+      </p>
 
-      <p className="mt-2 text-base font-medium leading-snug">{prediction.question}</p>
+      <p dir="rtl" lang="ar" className="mt-2 text-right text-base font-medium leading-snug">
+        {prediction.question}
+      </p>
 
       <div className="mt-3 space-y-2">
-        {prediction.options.map((option, index) => {
-          const picked = chosen === index;
-          return (
-            <button
-              key={option}
-              type="button"
-              onClick={() => {
-                if (done.current) return;
-                setChosen(index);
-                // No verdict, no colour change beyond the tap itself: the lab moves on.
-                finish(index);
-              }}
-              className={
-                picked
-                  ? "tap flex w-full items-center gap-3 rounded-xl border border-primary bg-primary/5 p-3 text-left text-sm"
-                  : "tap flex w-full items-center gap-3 rounded-xl border border-border/60 bg-background p-3 text-left text-sm hover:border-foreground/25"
-              }
-            >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-foreground">
-                {String.fromCharCode(65 + index)}
-              </span>
-              <span className="min-w-0 flex-1">{option}</span>
-            </button>
-          );
-        })}
+        {prediction.options.map((option, index) => (
+          <button
+            key={option}
+            type="button"
+            dir="rtl"
+            lang="ar"
+            onClick={() => finish(index)}
+            className="tap flex h-12 w-full items-center justify-start rounded-xl border border-border/60 bg-background px-4 text-right text-sm font-medium transition hover:border-primary/60 hover:bg-muted active:scale-[0.99]"
+          >
+            {option}
+          </button>
+        ))}
       </div>
 
-      <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-        A guess is the point. You will find out at the end whether it held.
-      </p>
+      <button
+        type="button"
+        onClick={() => finish(null)}
+        dir="rtl"
+        lang="ar"
+        className="mt-2 inline-flex h-9 items-center text-[12px] font-medium text-muted-foreground underline-offset-2 hover:underline"
+      >
+        عدّي السؤال
+      </button>
     </section>
   );
 }

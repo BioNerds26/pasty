@@ -1,40 +1,37 @@
 // src/lib/labPrediction.js
 //
-// The first beat of every lab: one multiple-choice prediction, fifteen seconds, not marked.
+// The first beat of every lab: one multiple-choice prediction, three options, one tap.
 //
-// He agreed to it as the opening state of every lab and the first beat of every Dodo script. The
-// rule that matters most is the one about being wrong: a student's very first act in a lab is a
+// The owner's ruling on it, after using the first build: a fifteen-second countdown was too long for
+// a single unmarked tap. It is one question and three options, and the whole beat is the tap, about
+// two seconds. So there is no clock here and nothing to wait for: the component advances on the tap
+// and offers a way past it, and nothing on the page is gated by the answer.
+//
+// The rule that matters most is the one about being wrong: a student's very first act in a lab is a
 // guess, and a guess that is marked wrong opens the lab on a failure. So nothing here says whether
 // he was right until the run is over. isPredictionRight() exists for the results screen and for
 // nothing else, and the component never calls it while the lab is running.
 //
+// The question is in Dodo's voice, which is the product's voice in the lab: Egyptian Arabic with the
+// scientific term left in English, because that is the word the student meets in the paper.
+//
 // Pure on purpose (no React), so the wording and the answer can be checked without a browser.
 
-export const PREDICTION_SECONDS = 15;
+export const PREDICTION_OPTIONS = 3;
 
 const PREDICTIONS = {
   enzyme_lab: {
-    question: "As the water bath goes from 10 °C to 60 °C, what happens to the time the starch takes to disappear?",
-    options: [
-      "It keeps getting shorter",
-      "It gets shorter, then longer",
-      "It keeps getting longer",
-      "It stays about the same",
-    ],
+    question: "من ١٠ لـ ٦٠ درجة، وقت اختفاء الستارتش هيحصل فيه إيه؟",
+    options: ["هيفضل يقل", "هيقل وبعدين يزيد", "هيفضل يزيد"],
     answerIndex: 1,
     // Said at the end, in the student's own terms, once the graph is on screen.
-    revealed: "The time got shorter up to 40 °C and longer after it, because the enzyme loses its shape.",
+    revealed: "الوقت قل لحد ٤٠ درجة وبعدين زاد، لأن الإنزايم بيفقد شكله.",
   },
   photosynthesis_lab: {
-    question: "As the lamp moves further from the plant, what happens to the number of bubbles a minute?",
-    options: [
-      "It keeps falling",
-      "It falls, then stops changing",
-      "It keeps rising",
-      "It stays about the same",
-    ],
+    question: "كل ما اللامب يبعد، عدد البابلز في الدقيقة هيحصل فيه إيه؟",
+    options: ["هيفضل يقل", "هيقل وبعدين يثبت", "هيفضل يزيد"],
     answerIndex: 1,
-    revealed: "The count fell and then levelled off, because light stops being the thing that limits it.",
+    revealed: "العد نزل وبعدين وقف، لأن اللايت بطل يكون هو الليميتينج فاكتور.",
   },
 };
 
@@ -55,5 +52,5 @@ export function predictionLine(labKey, choiceIndex) {
   if (!prediction) return "";
   const right = isPredictionRight(labKey, choiceIndex);
   if (right === null) return prediction.revealed;
-  return right ? `You predicted it. ${prediction.revealed}` : `Not what you predicted. ${prediction.revealed}`;
+  return right ? `توقعك كان صح. ${prediction.revealed}` : `توقعك مكانش كده. ${prediction.revealed}`;
 }
