@@ -16,13 +16,13 @@ should be confirmed before it is wired.
 
 | Lab | Questions | Wired today |
 | --- | --- | --- |
-| enzyme | 26 | yes, id in code |
-| food tests | 134 | yes, id in code |
+| enzyme | 27 | yes, id in code |
+| food tests | 136 | yes, id in code |
 | osmosis | 39 | yes, id in code |
 | photosynthesis | 0 | id in code, but that row is not published |
 | transpiration | 0 | no |
 | respiration | 0 | no |
-| no lab yet | 244 | — |
+| no lab yet | 240 | — |
 
 The bank holds 442 published Paper 6 questions and covers four topics: Biological molecules 207,
 Movement into and out of cells 179, Characteristics and classification 35, Organisation 6.
@@ -40,8 +40,24 @@ Two more findings worth acting on:
 
 - The 136 unassigned 'Movement into and out of cells' questions are mostly diffusion, surface area and
   membrane questions. They are the natural material for a seventh lab (diffusion), not for osmosis.
-- 59 unassigned Biological molecules questions are the ones that ask about the tests indirectly or about
-  molecules rather than reagents. They are the easiest to wire to the food tests lab after review.
+- 59 unassigned Biological molecules questions were reviewed one by one after the first pass. Three were
+  clear and are now in the map: an iodine reading on potato discs, a Benedict's result after germination,
+  and a starch suspension used as an indicator in an enzyme investigation. The rest are not linked, and
+  the reason is the same for nine of them: they test for **vitamin C with DCPIP**, a reagent this lab does
+  not have. Sending a student from a DCPIP question to a lab with iodine, Benedict's, Biuret and ethanol
+  would teach him the wrong reagent. The remaining ones ask about molecules or about variables, not about
+  a test.
+
+## A seventh lab, suggested and not built
+
+136 unassigned questions sit under "Movement into and out of cells" and are not osmosis: they are
+diffusion, surface area to volume, and membrane questions. They are the material for a diffusion lab, and
+they are recorded here as a suggestion only. Nothing is built for them.
+
+Their codes:
+
+`0610_m20_62_q1_ai`, `0610_m20_62_q1_aii`, `0610_m20_62_q1_aiii`, `0610_m20_62_q1_aiv`, `0610_m20_62_q1_av`, `0610_m20_62_q1_bi`, `0610_m20_62_q1_bii`, `0610_m20_62_q1_biii`, `0610_m20_62_q1_biv`, `0610_m20_62_q1_bv`, `0610_m20_62_q1_bvi`, `0610_m22_62_q1_aii`, `0610_m22_62_q1_aiii`, `0610_m22_62_q1_aiv`, `0610_m22_62_q1_av`, `0610_m22_62_q1_avi`, `0610_m22_62_q1_avii`, `0610_m22_62_q1_b`, `0610_m23_62_q1_ai`, `0610_m23_62_q1_aii`, `0610_m23_62_q1_aiii`, `0610_m23_62_q1_aiv`, `0610_m23_62_q1_av`, `0610_m23_62_q1_avi`, `0610_m23_62_q1_avii`, `0610_m23_62_q1_bi`, `0610_m23_62_q1_bii`, `0610_m23_62_q1_biii`, `0610_s18_63_q1_ai`, `0610_s18_63_q1_aii`, `0610_s18_63_q1_aiii`, `0610_s18_63_q1_b`, `0610_s18_63_q1_c`, `0610_s18_63_q1_di`, `0610_s18_63_q1_dii`, `0610_s18_63_q1_e`, `0610_s19_61_q1_ai`, `0610_s19_61_q1_aii`, `0610_s19_61_q1_aiii`, `0610_s19_61_q1_aiv`, `0610_s19_61_q1_av`, `0610_s19_61_q1_bi`, `0610_s19_61_q1_bii`, `0610_s19_61_q1_c`, `0610_s20_62_q1_ai`, `0610_s20_62_q1_aiii`, `0610_s20_62_q1_aiv`, `0610_s20_62_q1_av`, `0610_s20_62_q2_ai`, `0610_s20_62_q2_biii`, `0610_s20_62_q2_biv`, `0610_s20_62_q2_ci`, `0610_s20_62_q2_cii`, `0610_s20_62_q2_ciii`, `0610_s20_63_q1_ai`, `0610_s20_63_q1_aii`, `0610_s20_63_q1_aiii`, `0610_s20_63_q1_aiv`, `0610_s20_63_q1_av`, `0610_s20_63_q1_avi`, `0610_s20_63_q1_bi`, `0610_s20_63_q1_bii`, `0610_s21_61_q1_ai`, `0610_s21_61_q1_aii`, `0610_s21_61_q1_aiv`, `0610_s21_61_q1_av`, `0610_s21_61_q1_avi`, `0610_s21_61_q1_cii`, `0610_s21_61_q1_ciii`, `0610_s22_62_q1_ai`, `0610_s22_62_q1_aii`, `0610_s22_62_q1_aiii`, `0610_s22_62_q1_aiv`, `0610_s22_62_q1_av`, `0610_s22_62_q1_avi`, `0610_s22_62_q1_avii`, `0610_s22_62_q1_aviii`, `0610_s22_63_q1_ai`, `0610_s22_63_q1_aii`, `0610_s22_63_q1_aiii`, `0610_s22_63_q1_bi`, `0610_s22_63_q1_bii`, `0610_s22_63_q1_civ`, `0610_s22_63_q1_cvi`, `0610_s23_61_q2_bii`, `0610_s23_61_q2_biii`, `0610_s23_61_q2_biv`, `0610_s23_61_q2_bv`, `0610_s23_61_q2_bvii`, `0610_s24_62_q1_ai`, `0610_s24_62_q1_aii`, `0610_s24_62_q1_aiii`, `0610_s24_62_q1_aiv`, `0610_s24_62_q1_av`, `0610_s24_62_q1_avi`, `0610_s24_62_q1_avii`, `0610_s24_62_q1_aviii`, `0610_s24_62_q1_bi`, `0610_s24_62_q1_bii`, `0610_s24_62_q1_biii`, `0610_s24_62_q1_biv`, `0610_s25_61_q1_aii`, `0610_s25_61_q1_aiii`, `0610_s25_61_q1_aiv`, `0610_s25_61_q1_av`, `0610_s25_62_q1_ai`, `0610_s25_62_q1_aii`, `0610_s25_62_q1_aiii`, `0610_s25_62_q1_aiv`, `0610_s25_62_q1_avi`, `0610_s25_62_q1_avii`, `0610_s25_62_q1_aviii`, `0610_s26_61_q1_ai`, `0610_s26_61_q1_aii`, `0610_s26_61_q1_aiii`, `0610_s26_61_q1_aiv`, `0610_s26_61_q1_av`, `0610_s26_61_q1_avi`, `0610_s26_61_q1_avii`, `0610_w16_63_q2_ai`, `0610_w16_63_q2_aii`, `0610_w16_63_q2_b`, `0610_w18_61_q1_ei`, `0610_w18_61_q1_eii`, `0610_w18_61_q1_eiii`, `0610_w18_61_q1_eiv`, `0610_w20_62_q2_aii`, `0610_w21_61_q1_b`, `0610_w23_61_q1_ci`, `0610_w23_61_q1_cii`, `0610_w24_61_q1_ai`, `0610_w24_61_q1_aii`, `0610_w24_61_q1_bi`, `0610_w24_61_q1_biv`, `0610_w24_61_q1_bv`, `0610_w24_61_q1_bvi`
+
 
 ## enzyme (26)
 

@@ -16,6 +16,7 @@ export const LAB_OF_CODE = {
   // Enzyme and temperature: 26 questions
   "0610_m16_62_q1_i": "enzyme_lab",
   "0610_m26_62_q1_b": "enzyme_lab",
+  "0610_w22_61_q1_aii": "enzyme_lab",
   "0610_s17_61_q1_aii": "enzyme_lab",
   "0610_s17_61_q1_aiii": "enzyme_lab",
   "0610_s17_61_q1_aiv": "enzyme_lab",
@@ -42,6 +43,8 @@ export const LAB_OF_CODE = {
   "0610_w25_61_q3_b": "enzyme_lab",
   // Food tests: 135 questions
   "0610_m17_62_q2_di": "food_tests_lab",
+  "0610_m17_62_q2_dii": "food_tests_lab",
+  "0610_s25_62_q1_b": "food_tests_lab",
   "0610_m17_62_q2_diii": "food_tests_lab",
   "0610_m20_62_q2_d": "food_tests_lab",
   "0610_m21_62_q1_c": "food_tests_lab",
