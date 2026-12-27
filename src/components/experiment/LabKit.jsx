@@ -21,10 +21,15 @@ export function SimulatedChip({ className }) {
   );
 }
 
-// Requirement: the constants are visible the whole time, not only on the design screen, and the lab
-// has to say which lab it is while the student is reading a result halfway down the page. So the
-// title and the constants are one pinned block: the bar cannot cover the title, because the title is
-// in it.
+// The title and the constants are one block at the top of the page, and the block sits in the flow:
+// it is not pinned over the bench. It was sticky, and the bar then covered the first card on every
+// lab. `main` is a scroll container of its own (it carries `overflow-x-hidden` so a phone cannot pan
+// sideways), so the sticky inset was measured from the top of `main` instead of the top of the
+// window: `top: var(--header-h)` added the whole header again and pushed the bar about 65 px down
+// over the content below it. At 390 the "Skip to the bench" button was entirely under the bar and
+// could not be tapped, and at 1280 the first line of the Osmosis question was cut off. A pinned bar
+// over a bench cannot be made safe by guessing its height, so the bar keeps its own space and every
+// block under it keeps its own.
 //
 // One row on both labs. The enzyme bench has four constants and the photosynthesis bench has five,
 // and a wrapping row made the photosynthesis bar two lines tall, which ate the top of every screen
@@ -32,7 +37,7 @@ export function SimulatedChip({ className }) {
 // row scrolls sideways rather than growing a second line over the bench.
 export function LabHeader({ title, constants = CONSTANTS }) {
   return (
-    <div className="sticky top-[var(--header-h)] z-30 -mx-4 border-b border-border/60 bg-background px-4 pb-1.5 pt-2">
+    <div className="-mx-4 mb-3 border-b border-border/60 bg-background px-4 pb-1.5 pt-2">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
