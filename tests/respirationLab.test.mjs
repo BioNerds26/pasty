@@ -97,11 +97,11 @@ test("the lab is wired into the registry, the door and the ending", () => {
   assert.equal(RESPIRATION_EXPERIMENT.anchor.questionId, null, "the row id is not invented");
 });
 
-test("the prediction, the hook and the explanation exist in Dodo's voice", () => {
+test("the prediction, the hook and the explanation exist, in English", () => {
   const prediction = predictionFor(RESPIRATION_LAB.key);
   assert.ok(prediction);
   assert.equal(prediction.options.length, 3);
-  assert.match(prediction.question, /[\u0600-\u06FF]/);
+  assert.doesNotMatch(prediction.question, /[\u0600-\u06FF]/, "the question is English");
   assert.equal(scriptFor(RESPIRATION_LAB.key).seconds, 80);
   assert.ok(explanationFor(RESPIRATION_LAB.key));
 });

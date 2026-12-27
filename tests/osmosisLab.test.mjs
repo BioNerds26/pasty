@@ -137,11 +137,11 @@ test("the lab is wired into the same registry, door and ending as the other two"
   assert.equal(OSMOSIS_EXPERIMENT.anchor.code, "0610/62 Feb/March 2021 Q1(d)(i)");
 });
 
-test("the prediction, the hook and the explanation exist in Dodo's voice", () => {
+test("the prediction, the hook and the explanation exist, in English", () => {
   const prediction = predictionFor(OSMOSIS_LAB.key);
   assert.ok(prediction, "no prediction");
   assert.equal(prediction.options.length, 3);
-  assert.match(prediction.question, /[\u0600-\u06FF]/);
+  assert.doesNotMatch(prediction.question, /[\u0600-\u06FF]/, "the question is English");
   assert.ok(scriptFor(OSMOSIS_LAB.key), "no hook");
   assert.ok(explanationFor(OSMOSIS_LAB.key), "no explanation");
   assert.equal(enoughForQuestion([]), false);

@@ -12,28 +12,24 @@
 // follow the walkthrough instead of the experiment. The explanation is the film allowed to answer,
 // and it only exists after the first attempt.
 //
-// THE VOICE, set by the owner. Egyptian Arabic for the sentence, English for the scientific term,
-// because that is how these students talk to each other: «بنستخدم الإنزايم», «هنكشف عن الإيدين
-// سوليوشن». The app's chrome stays English; only Dodo speaks Arabic.
+// THE VOICE, set by the owner on 27 December 2026: English, in the words the student meets in the
+// paper. These are Cambridge IGCSE experiments and the student works in English, so the hook, the
+// explanation, the prediction and the reveal are all written in British English, with the syllabus
+// term wherever the syllabus has one: "indicator", "reagent", "Benedict's solution", "iodine
+// solution", "starch", "sucrose". Nothing is translated into another language and nothing is
+// transliterated: the word in the script is the word printed on the question paper.
 //
-// WHAT SHE SAYS AND WHAT THE STUDENT READS ARE NOT THE SAME STRING. He has to recognise the written
-// form in the paper, and the mark schemes write these terms in Latin letters: "active site",
-// "denatured", "optimum temperature", "limiting factor", "light intensity", "iodine solution",
-// "starch", "water bath". So a beat may carry `terms`: the Latin words the paper prints, listed
-// under the Arabic line. She says «الأكتيف سايت»; the student reads "active site" beside it. The
-// Latin terms are kept out of the Arabic sentence itself, because mixing the two scripts in one line
-// makes the browser reorder it and the line stops reading as Arabic.
-//
-// SUPERSEDED, recorded so it is not quoted back: the plan's section 9 says "No 3D, no VR, no
-// narration." The owner has since ruled that Dodo has a voice, in the register above, so that line
-// no longer governs the films. The rest of section 9 stands.
+// SUPERSEDED, recorded so it is not quoted back: the earlier rule was Egyptian Arabic for the
+// sentence and English for the scientific term, and each beat carried a `terms` line under the
+// spoken words. Both went on 27 December 2026 with the English rewrite; a beat is now one English
+// sentence and nothing else.
 //
 // The first beat lands inside the two-second entry: the prediction tap hands over at 0 s, so the
 // opening line is on screen as the slot appears rather than after a pause.
 
 export const DODO_SCRIPTS = {
   enzyme_lab: {
-    title: "ليه الإنزايم بيقف عند ٦٠ درجة",
+    title: "Why the enzyme stops working at 60 °C",
     seconds: 80,
     videoUrl: null,
     youtubeUrl: null,
@@ -41,37 +37,32 @@ export const DODO_SCRIPTS = {
     beats: [
       {
         at: "0-4s",
-        line: "ووتر باث، تيست تيوب واحد، وستوب واتش. ده كل الإكسبيريمنت.",
-        terms: ["water bath", "test tube", "stopwatch"],
+        line: "A water bath, one test tube and a stopwatch. That is the whole experiment.",
       },
       {
         at: "4-18s",
-        line: "هنحط ستارتش مع الإنزايم على ست تيمبراتشرز، ونقيس الوقت اللي الستارتش بياخده عشان يختفي. عشرة، عشرين، لحد ستين.",
-        terms: ["starch", "enzyme", "temperature"],
+        line: "We put starch with the enzyme at six temperatures, and time how long the starch takes to disappear. Ten, twenty, up to sixty.",
       },
       {
         at: "18-32s",
-        line: "قبل ما تبدأ، انت قلت توقعك. مش هقولك صح ولا غلط. ده اللي البنش معمول عشانه.",
+        line: "Before you started, you made a prediction. I am not telling you if it was right or wrong. That is what the bench is for.",
       },
       {
         at: "32-52s",
-        line: "خلّي عينك على حاجة واحدة. في الأول، كل ما التيمبراتشر تزيد، الوقت يقل. وبعدين، في نقطة، الحكاية بتتغير.",
-        terms: ["temperature"],
+        line: "Watch one thing. At first, the higher the temperature, the shorter the time. Then, at one point, it changes.",
       },
       {
         at: "52-68s",
-        line: "هتلاقي قراية واحدة مش زي الباقي. ده مش غلط في التجربة، ده الإكسبيريمنت وهو صادق معاك.",
-        terms: ["experiment"],
+        line: "You will find one reading that is not like the others. That is not a mistake in the experiment. That is the experiment being honest with you.",
       },
       {
         at: "68-80s",
-        line: "يلا، شغّلها، واقرا الستوب واتش بنفسك، وشوف توقعك هيعيش ولا لأ.",
-        terms: ["stopwatch"],
+        line: "Go on, run it, read the stopwatch yourself, and see whether your prediction survives.",
       },
     ],
   },
   osmosis_lab: {
-    title: "ليه البطاطس بتتقل وبتخف",
+    title: "Why the potato gains and loses mass",
     seconds: 80,
     videoUrl: null,
     youtubeUrl: null,
@@ -79,37 +70,32 @@ export const DODO_SCRIPTS = {
     beats: [
       {
         at: "0-4s",
-        line: "بطاطس، ست أكواب سكروز، وميزان. ده كل الإكسبيريمنت.",
-        terms: ["potato", "sucrose", "balance"],
+        line: "Potato, six beakers of sucrose, and a balance. That is the whole experiment.",
       },
       {
         at: "4-18s",
-        line: "هنقطّع البطاطس سيليندرز طولها ٢ سنتي، ونوزن كل واحد، ونسيبه ساعة في تركيز سكروز مختلف.",
-        terms: ["cylinders", "2 cm", "sucrose concentration"],
+        line: "We cut the potato into cylinders 2 cm long, weigh each one, and leave it for an hour in a different sucrose concentration.",
       },
       {
         at: "18-32s",
-        line: "انت قلت توقعك. مش هقولك صح ولا غلط.",
+        line: "You made your prediction. I am not telling you if it was right or wrong.",
       },
       {
         at: "32-52s",
-        line: "بص على الوزن. في كوب المية، البطاطس بتاخد مية ووزنها بيزيد. وفي السكروز المركّز، بتبيع مية ووزنها بيقل.",
-        terms: ["water", "mass", "sucrose"],
+        line: "Look at the mass. In the beaker of water, the potato takes in water and its mass goes up. In the concentrated sucrose, it loses water and its mass goes down.",
       },
       {
         at: "52-68s",
-        line: "وفي تركيز واحد في النص، الوزن مش بيتغير. ده اللي إحنا بندور عليه.",
-        terms: ["concentration"],
+        line: "And at one concentration in the middle, the mass does not change. That is the one we are looking for.",
       },
       {
         at: "68-80s",
-        line: "يلا، شغّلها، واقرا الميزان بنفسك، وشوف توقعك هيعيش ولا لأ.",
-        terms: ["balance"],
+        line: "Go on, run it, read the balance yourself, and see whether your prediction survives.",
       },
     ],
   },
   food_tests_lab: {
-    title: "ليه كل كاشف بيدي لون مختلف",
+    title: "Why each reagent gives a different colour",
     seconds: 80,
     videoUrl: null,
     youtubeUrl: null,
@@ -117,37 +103,32 @@ export const DODO_SCRIPTS = {
     beats: [
       {
         at: "0-4s",
-        line: "أربع عيّنات، أربع كواشف، وشوية أنابيب. ده كل الإكسبيريمنت.",
-        terms: ["samples", "reagents", "test tubes"],
+        line: "Four samples, four reagents, and a few test tubes. That is the whole experiment.",
       },
       {
         at: "4-18s",
-        line: "هنختبر كل عيّنة على أربع حاجات: النشا، السكر المختزل، البروتين، والدهون. كل حاجة ليها كاشفها.",
-        terms: ["starch", "reducing sugar", "protein", "lipid"],
+        line: "We test each sample for four things: starch, reducing sugar, protein and lipid. Each one has its own reagent.",
       },
       {
         at: "18-32s",
-        line: "انت قلت توقعك. مش هقولك صح ولا غلط.",
+        line: "You made your prediction. I am not telling you if it was right or wrong.",
       },
       {
         at: "32-52s",
-        line: "كل كاشف بيدّي لون مختلف لما يلاقي الحاجة اللي بيدور عليها. اللون هو الإجابة.",
-        terms: ["colour"],
+        line: "Each reagent gives a different colour when it finds the thing it is looking for. The colour is the answer.",
       },
       {
         at: "52-68s",
-        line: "وفي كاشف واحد محتاج حمام مية سخن. لو نسيته، اللون مش هيطلع.",
-        terms: ["water bath"],
+        line: "And one reagent needs a hot water bath. If you forget it, the colour will not come.",
       },
       {
         at: "68-80s",
-        line: "يلا، اختبر، واقرا اللون بنفسك، وشوف توقعك هيعيش ولا لأ.",
-        terms: ["colour"],
+        line: "Go on, test it, read the colour yourself, and see whether your prediction survives.",
       },
     ],
   },
   transpiration_lab: {
-    title: "ليه البابل بيسرع وبعدين يبطأ",
+    title: "Why the bubble speeds up and then slows down",
     seconds: 80,
     videoUrl: null,
     youtubeUrl: null,
@@ -155,38 +136,32 @@ export const DODO_SCRIPTS = {
     beats: [
       {
         at: "0-8s",
-        line: "التوب ده فيه هوا بيدخل ويطلع، وكل ما الهوا يزيد، المية اللي بتطلع من الورق تزيد.",
-        terms: ["transpiration", "wind"],
+        line: "Air is moving past this shoot, and the faster the air moves, the more water leaves the leaves.",
       },
       {
         at: "8-24s",
-        line: "الشوت ماسك مية في التوب، وكل مية بتطلع من الورق بتسحب وراها مية من التوب، والبابل بيتحرك.",
-        terms: ["potometer", "water uptake", "air bubble"],
+        line: "The shoot holds water in the tube, and every drop that leaves the leaf pulls water along behind it, so the bubble moves.",
       },
       {
         at: "24-40s",
-        line: "المسافة اللي البابل بيتحركها في خمس دقايق هي القياس بتاعنا، ومنها بنطلع الريت.",
-        terms: ["distance", "rate"],
+        line: "The distance the bubble moves in five minutes is our measurement, and from that we work out the rate.",
       },
       {
         at: "40-58s",
-        line: "خمس دقايق، ونفس الشوت، ونفس الأوضة: الحرارة والرطوبة ثابتين. المتغير الوحيد هو سرعة الهوا.",
-        terms: ["variable", "constant", "wind speed"],
+        line: "Five minutes, the same shoot, the same room: temperature and humidity stay the same. The only variable is wind speed.",
       },
       {
         at: "58-72s",
-        line: "هتشوف الجراف بيطلع، وعند سرعة عالية بينزل. النزلة دي مش غلطة، وده اللي هنشوفه بعدين.",
-        terms: ["graph"],
+        line: "You will see the graph go up, and at a high speed it comes down. That fall is not a mistake, and it is what we look at later.",
       },
       {
         at: "72-80s",
-        line: "يلا بينا نشغّل المروحة.",
-        terms: ["fan"],
+        line: "Come on, let's switch the fan on.",
       },
     ],
   },
   photosynthesis_lab: {
-    title: "ليه العد وقف ينزل",
+    title: "Why the count stops falling",
     seconds: 80,
     videoUrl: null,
     youtubeUrl: null,
@@ -194,37 +169,32 @@ export const DODO_SCRIPTS = {
     beats: [
       {
         at: "0-4s",
-        line: "لامب، بيريكر فيه بوند ويد، وحاجة تعدّ بيها.",
-        terms: ["lamp", "beaker", "pondweed"],
+        line: "A lamp, a beaker with pondweed in it, and something to count with.",
       },
       {
         at: "4-18s",
-        line: "هنبعّد اللامب، عشرين سنتي في كل مرة، ونعد البابلز اللي بتطلع من النبات في تلات دقايق.",
-        terms: ["lamp", "bubbles"],
+        line: "We move the lamp away, 20 cm at a time, and count the bubbles coming off the plant in three minutes.",
       },
       {
         at: "18-30s",
-        line: "انت قلت توقعك قبل ما نبدأ. مش هقولك صح ولا غلط.",
+        line: "You made your prediction before we started. I am not telling you if it was right or wrong.",
       },
       {
         at: "30-50s",
-        line: "بص على العد لما اللامب يبعد. الأرقام بتنزل، وبعدين بتقف.",
-        terms: ["lamp"],
+        line: "Watch the count as the lamp moves away. The numbers fall, and then they stop falling.",
       },
       {
         at: "50-68s",
-        line: "في النقطة دي، حاجة تانية غير اللايت بقت هي اللي ماسكة الريت. الجراف بتاعك هو اللي هيوريك فين.",
-        terms: ["light", "rate", "graph"],
+        line: "At that point, something other than light is holding the rate back. Your graph is what will show you where.",
       },
       {
         at: "68-80s",
-        line: "حرّك اللامب. عدّ. وشوف توقعك هيعيش ولا لأ.",
-        terms: ["lamp"],
+        line: "Move the lamp. Count. And see whether your prediction survives.",
       },
     ],
   },
   respiration_lab: {
-    title: "ليه توب بيتغير لونه وتوب لأ",
+    title: "Why one tube changes colour and the other does not",
     seconds: 80,
     videoUrl: null,
     youtubeUrl: null,
@@ -232,28 +202,23 @@ export const DODO_SCRIPTS = {
     beats: [
       {
         at: "0-10s",
-        line: "قدامك توبين مقفولين، فيهم نفس البذور ونفس الإنديكاتور. واحد بس فيهم هيتغير لونه.",
-        terms: ["indicator", "seeds"],
+        line: "Two sealed tubes in front of you, with the same seeds and the same indicator. Only one of them will change colour.",
       },
       {
         at: "10-28s",
-        line: "البذور عايشة، وكل حاجة عايشة بتتنفس. التنفس بيطلع كاربون دايوكسايد، والغاز ده هو اللي بيعمل حاجة في الإنديكاتور.",
-        terms: ["respiration", "carbon dioxide"],
+        line: "The seeds are alive, and everything alive respires. Respiration gives out carbon dioxide, and that gas is what does something to the indicator.",
       },
       {
         at: "28-46s",
-        line: "والتاني فيه نفس البذور بس مسلوقة، يعني ميتة. مش بتتنفس، فمفيش كاربون دايوكسايد.",
-        terms: ["boiled seeds", "control"],
+        line: "The other tube has the same seeds, but boiled, so they are dead. They do not respire, so there is no carbon dioxide.",
       },
       {
         at: "46-64s",
-        line: "فلو التوب الأول اتغيّر والتاني لأ، يبقى اللي غيّره هو البذور الحية، مش الإنديكاتور ولا الهوا.",
-        terms: ["control", "variable"],
+        line: "So if the first tube changes and the second does not, what changed it was the living seeds, not the indicator and not the air.",
       },
       {
         at: "64-80s",
-        line: "تعالى نقرا اللون كل عشر دقايق ونشوف هو بيوصل لفين.",
-        terms: ["colour"],
+        line: "Let's read the colour every ten minutes and see where it gets to.",
       },
     ],
   },
@@ -275,7 +240,7 @@ export function scriptFor(labKey) {
 // (docs/experiment-enzyme-temperature-review.md holds the rule). The owner reads it himself.
 export const DODO_EXPLANATIONS = {
   enzyme_lab: {
-    title: "ليه الوقت وقف ينزل",
+    title: "Why the time stops falling",
     seconds: 95,
     videoUrl: null,
     youtubeUrl: null,
@@ -283,38 +248,32 @@ export const DODO_EXPLANATIONS = {
     beats: [
       {
         at: "0-8s",
-        line: "انت شغّلت الووتر باث على ست تيمبراتشرز. تعالَ نشوف الجدول بتاعك بيقول إيه.",
-        terms: ["water bath", "temperature"],
+        line: "You ran the water bath at six temperatures. Let's see what your table says.",
       },
       {
         at: "8-26s",
-        line: "من عشرة لأربعين، كل عشرة درجات كانوا بيوفّروا وقت أقل. الإنزايم والستارتش بقوا يقابلوا بعض أكتر، فالإيدين سوليوشن بقى يوضّح أسرع.",
-        terms: ["enzyme", "starch", "iodine solution"],
+        line: "From ten to forty, every ten degrees took less time. The enzyme and the starch met each other more often, so the iodine solution went clear faster.",
       },
       {
         at: "26-44s",
-        line: "أربعين كان أقل وقت. ده الأوبتيمم: التيمبراتشر اللي الإنزايم بيشتغل فيها بأسرع ما يمكن.",
-        terms: ["optimum temperature", "enzyme"],
+        line: "Forty was the shortest time. That is the optimum: the temperature at which the enzyme works as fast as it can.",
       },
       {
         at: "44-66s",
-        line: "بعد كده الأكتيف سايت غيّر شكله، فالستارتش مابقاش يدخل فيه. مفيش حاجة بتتكسر، والإيدين سوليوشن بيفضل أزرق مهما استنيت. ده اسمه ديناتشريشن، ولو برّدت تاني مش بيرجع.",
-        terms: ["active site", "starch", "iodine solution", "denaturation"],
+        line: "After that the active site changed shape, so the starch no longer fits into it. Nothing gets broken down, and the iodine solution stays blue however long you wait. That is called denaturation, and if you cool it down again it does not come back.",
       },
       {
         at: "66-82s",
-        line: "وعشان كده الووتر باث فيها ثرموستات: التيمبراتشر هي الحاجة اللي بتغيّرها، فلازم تكون هي الحاجة اللي ماسكها ثابتة.",
-        terms: ["water bath", "thermostat", "temperature"],
+        line: "That is why the water bath has a thermostat: temperature is the thing you change, so it has to be the thing held steady.",
       },
       {
         at: "82-95s",
-        line: "في الورقة، دي درجة على الترند ودرجة على إنك تقول إن الإنزايم اتديناتشرد فوق الأوبتيمم.",
-        terms: ["trend", "denatured", "optimum"],
+        line: "In the paper, that is a mark for the trend and a mark for saying the enzyme is denatured above the optimum.",
       },
     ],
   },
   osmosis_lab: {
-    title: "ليه الوزن اتغير",
+    title: "Why the mass changed",
     seconds: 90,
     videoUrl: null,
     youtubeUrl: null,
@@ -322,33 +281,28 @@ export const DODO_EXPLANATIONS = {
     beats: [
       {
         at: "0-8s",
-        line: "الوزن زاد في الأكواب الضعيفة وقل في المركّزة. خلينا نشوف ليه.",
-        terms: ["mass"],
+        line: "The mass went up in the weak solutions and down in the concentrated ones. Let's see why.",
       },
       {
         at: "8-30s",
-        line: "في الكوب اللي فيه مية أو سكروز خفيف، المية برة البطاطس أكتر من جواها، فالمية بتدخل بالخاصية الأسموزية، فالوزن بيزيد.",
-        terms: ["osmosis", "water potential"],
+        line: "In the beaker of water, or of weak sucrose, there is more water outside the potato than inside it, so water goes in by osmosis, and the mass goes up.",
       },
       {
         at: "30-50s",
-        line: "وفي السكروز المركّز، العكس: المية جوه البطاطس أكتر، فبتخرج، والخلية بتفقد التورجور وبتصغر، فالوزن بيقل.",
-        terms: ["water potential", "turgor"],
+        line: "In the concentrated sucrose it is the other way round: there is more water inside the potato, so it leaves, the cells lose turgor and shrink, and the mass goes down.",
       },
       {
         at: "50-70s",
-        line: "التركيز اللي الوزن فيه مابقاش بيتغير هو نقطة التعادل: جوه البطاطس بقى نفس water potential بتاع المحلول. في التجربة دي حوالي ٠.٢٥ مولر.",
-        terms: ["water potential", "isotonic point", "mol/dm3"],
+        line: "The concentration where the mass stops changing is the isotonic point: the potato now has the same water potential as the solution. In this experiment it is about 0.25 mol/dm³.",
       },
       {
         at: "70-90s",
-        line: "في الورقة، درجة على إنك تحسب النسبة المئوية للتغير، ودرجة على إنك تقرا نقطة التعادل من الجراف، ودرجة على إنك تقول إن المية اتحركت بالخاصية الأسموزية من higher للـ lower water potential.",
-        terms: ["percentage change", "isotonic point", "osmosis", "water potential"],
+        line: "In the paper, there is a mark for working out the percentage change, a mark for reading the isotonic point off the graph, and a mark for saying that water moved by osmosis from a higher to a lower water potential.",
       },
     ],
   },
   food_tests_lab: {
-    title: "كل لون معناه إيه",
+    title: "What each colour means",
     seconds: 90,
     videoUrl: null,
     youtubeUrl: null,
@@ -356,38 +310,32 @@ export const DODO_EXPLANATIONS = {
     beats: [
       {
         at: "0-8s",
-        line: "كل لون شفته معناه حاجة. خلينا نمشي عليهم واحد واحد.",
-        terms: ["colour"],
+        line: "Every colour you saw means something. Let's go through them one by one.",
       },
       {
         at: "8-24s",
-        line: "الإيدين سوليوشن لونه بني-أصفر، وبيدي أزرق-أسود مع النشا. لو مفيش نشا، بيفضل زي ما هو.",
-        terms: ["iodine solution", "starch", "blue-black"],
+        line: "Iodine solution is brown-yellow, and it gives blue-black with starch. If there is no starch, it stays as it is.",
       },
       {
         at: "24-40s",
-        line: "البينيديكت أزرق، ومع الحرارة بيدي أخضر أو أصفر أو برتقالي أو أحمر طوبي، حسب كمية السكر المختزل. لو مفيش، بيفضل أزرق.",
-        terms: ["Benedict's solution", "reducing sugar", "brick-red"],
+        line: "Benedict's solution is blue, and with heat it gives green, yellow, orange or brick-red, depending on how much reducing sugar there is. If there is none, it stays blue.",
       },
       {
         at: "40-56s",
-        line: "البيوريت أزرق وبيدي بنفسجي مع البروتين. والإيثانول صافي وبيدي مستحلب لبني مع الدهون.",
-        terms: ["Biuret solution", "protein", "ethanol", "emulsion", "lipid"],
+        line: "Biuret is blue and gives purple with protein. And ethanol is clear and gives a milky emulsion with lipid.",
       },
       {
         at: "56-74s",
-        line: "وعشان كده اللون اللي قبل التفاعل مهم زي اللي بعده: هو اللي بيقولك الكاشف شغال. وبنحط معاهم عيّنة مية مقطّرة لوحدها، من غير أي أكل، فالكاشف بيدي لونه هو وبس. ده الكنترول، وده اللي بيوريك إن اللون اللي شفته على العيّنة جاي من العيّنة.",
-        terms: ["control", "distilled water", "reagent"],
+        line: "That is why the colour before the test matters as much as the colour after: it tells you the reagent is working. And we put a sample of distilled water on its own with them, with no food in it, so the reagent gives only its own colour. That is the control, and it shows you that the colour you saw on the sample came from the sample.",
       },
       {
         at: "74-90s",
-        line: "في الورقة، الدرجة على اسم الكاشف، ودرجة على اللونين، ودرجة على الاستنتاج. مش لون لوحده.",
-        terms: ["reagent", "colour", "conclusion"],
+        line: "In the paper, there is a mark for naming the reagent, a mark for both colours, and a mark for the conclusion. Not for a colour on its own.",
       },
     ],
   },
   transpiration_lab: {
-    title: "ليه البابل بيسرع وبعدين يبطأ",
+    title: "Why the bubble speeds up and then slows down",
     seconds: 90,
     videoUrl: null,
     youtubeUrl: null,
@@ -395,33 +343,28 @@ export const DODO_EXPLANATIONS = {
     beats: [
       {
         at: "0-10s",
-        line: "الجراف طلع من الأول، وبعدين نزل عند آخر نقطة. السؤال بقى: ليه؟",
-        terms: ["graph"],
+        line: "The graph went up at first, and then came down at the last point. The question now is: why?",
       },
       {
         at: "10-30s",
-        line: "كل ما الهوا يزيد، المية اللي بتطلع من الورق تزيد، فالشوت بيسحب مية أسرع من التوب، والبابل بيتحرك مسافة أكبر.",
-        terms: ["wind speed", "transpiration", "water uptake"],
+        line: "The more wind there is, the more water leaves the leaves, so the shoot pulls water out of the tube faster, and the bubble moves a greater distance.",
       },
       {
         at: "30-52s",
-        line: "بس عند سرعة عالية جداً، الشوت بيخسر مية أسرع من اللي يقدر يجيبها، فالستوماتا بتقفل، والفقدان بيقل تاني.",
-        terms: ["stomata", "water loss"],
+        line: "But at a very high speed, the shoot loses water faster than it can take it up, so the stomata close, and the water loss falls again.",
       },
       {
         at: "52-72s",
-        line: "ده معنى إن الريت ليه ماكسيمم: الهوا مش بيزوّد الترانسبيريشن على طول، فيه نقطة بعدها بيقل.",
-        terms: ["rate", "maximum"],
+        line: "That is what it means for the rate to have a maximum: wind does not keep raising transpiration, and there is a point after which it falls.",
       },
       {
         at: "72-90s",
-        line: "وفي الورقة، لو لقيت نقطة مش ماشية مع الترند، متشيلهاش غير لما تلاقي سبب. النقطة الأخيرة سببها موجود، فهي بتتحسب.",
-        terms: ["anomalous result"],
+        line: "And in the paper, if you find a point that does not follow the trend, do not take it out until you find a reason. The last point has a reason, so it counts.",
       },
     ],
   },
   respiration_lab: {
-    title: "اللون اللي بيقول الحقيقة",
+    title: "The colour that tells the truth",
     seconds: 90,
     videoUrl: null,
     youtubeUrl: null,
@@ -429,33 +372,28 @@ export const DODO_EXPLANATIONS = {
     beats: [
       {
         at: "0-12s",
-        line: "التوب الأول مشي من البنفسجي للأحمر للبرتقالي للأصفر. التاني فضل بنفسجي زي ما هو.",
-        terms: ["purple", "yellow", "indicator"],
+        line: "The first tube went from purple to red to orange to yellow. The second stayed purple, as it was.",
       },
       {
         at: "12-32s",
-        line: "الإنديكاتور بيتحرك ناحية الأصفر لما الكاربون دايوكسايد يزيد، فالتغيير ده معناه إن فيه تنفس بيحصل جوه التوب.",
-        terms: ["carbon dioxide", "respiration"],
+        line: "The indicator moves towards yellow as carbon dioxide increases, so that change means respiration is happening inside the tube.",
       },
       {
         at: "32-52s",
-        line: "والتوب التاني هو الكنترول: نفس البذور بس مسلوقة. لو كان الإنديكاتور هو اللي بيتغير لوحده، كان الاتنين اتغيروا.",
-        terms: ["control", "boiled seeds"],
+        line: "The second tube is the control: the same seeds, but boiled. If the indicator were changing on its own, both tubes would have changed.",
       },
       {
         at: "52-72s",
-        line: "وفي الورقة، الكنترول ده بيساوي درجات. لو شلت التوب التاني، اللون اللي في الأول مابقاش يثبت حاجة.",
-        terms: ["control"],
+        line: "And in the paper, that control is worth marks. If you take the second tube away, the colour in the first no longer proves anything.",
       },
       {
         at: "72-90s",
-        line: "وخد بالك: التنفس بيحصل طول الوقت، في الضلمة وفي النور. النبات بيعمل الاتنين، تنفس وبيوسينثيسيس، بس التنفس مبيوقفش.",
-        terms: ["respiration", "photosynthesis"],
+        line: "And note this: respiration happens all the time, in the dark and in the light. A plant does both, respiration and photosynthesis, but respiration never stops.",
       },
     ],
   },
   photosynthesis_lab: {
-    title: "ليه العد وقف ينزل",
+    title: "Why the count stops falling",
     seconds: 90,
     videoUrl: null,
     youtubeUrl: null,
@@ -463,28 +401,23 @@ export const DODO_EXPLANATIONS = {
     beats: [
       {
         at: "0-8s",
-        line: "العد بتاعك نزل لما اللامب بعد، وبعدين وقف ينزل. الجزء التاني ده هو المهم.",
-        terms: ["lamp"],
+        line: "Your count fell as the lamp moved away, and then it stopped falling. That second part is the important one.",
       },
       {
         at: "8-30s",
-        line: "كل ما اللامب يبعد، اللايت اللي بيوصل للبوند ويد يقل، فالفوتوسينثيسيس يقل، فالبابلز في التلات دقايق تقل. ده الجزء اللي نازل في الجراف.",
-        terms: ["lamp", "light", "pondweed", "photosynthesis", "bubbles", "graph"],
+        line: "The further the lamp is, the less light reaches the pondweed, so photosynthesis slows, so there are fewer bubbles in three minutes. That is the part of the graph that falls.",
       },
       {
         at: "30-52s",
-        line: "عند النقطة اللي العد وقف فيها، اللايت مابقاش هو الحاجة الناقصة. حاجة تانية كانت ماسكة الريت: الكاربون دايوكسايد، أو التيمبراتشر بتاعة المية.",
-        terms: ["light", "rate", "carbon dioxide", "temperature"],
+        line: "At the point where the count stopped, light was no longer the thing in short supply. Something else was holding the rate: carbon dioxide, or the temperature of the water.",
       },
       {
         at: "52-72s",
-        line: "ده معنى الليميتينج فاكتور. الحاجة الناقصة هي اللي بتحدد الريت، ولو زوّدت أي حاجة تانية مش هيتغير حاجة لحد ما تحلّها.",
-        terms: ["limiting factor", "rate"],
+        line: "That is what a limiting factor means. The thing in short supply is what sets the rate, and adding anything else changes nothing until you deal with that one.",
       },
       {
         at: "72-90s",
-        line: "الجراف بتاعك هو الدليل: البلاتوه هو بالظبط النقطة اللي اللايت بطل فيها يكون هو الليميت.",
-        terms: ["graph", "plateau", "light", "limiting factor"],
+        line: "Your graph is the evidence: the plateau is exactly the point where light stopped being the limit.",
       },
     ],
   },

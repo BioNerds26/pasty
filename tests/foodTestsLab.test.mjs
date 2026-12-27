@@ -210,11 +210,11 @@ test("the lab is wired into the registry, the door and the ending", () => {
   assert.equal(FOOD_EXPERIMENT.anchor.code, "0610/61 May/June 2022 Q1(b)");
 });
 
-test("the prediction, the hook and the explanation exist in Dodo's voice", () => {
+test("the prediction, the hook and the explanation exist, in English", () => {
   const prediction = predictionFor(FOOD_LAB.key);
   assert.ok(prediction);
   assert.equal(prediction.options.length, 3);
-  assert.match(prediction.question, /[\u0600-\u06FF]/);
+  assert.doesNotMatch(prediction.question, /[\u0600-\u06FF]/, "the question is English");
   assert.ok(scriptFor(FOOD_LAB.key));
   assert.ok(explanationFor(FOOD_LAB.key));
 });

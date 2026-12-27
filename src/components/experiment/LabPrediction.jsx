@@ -30,7 +30,7 @@ export default function LabPrediction({ prediction, onChoose }) {
         Before you start · not marked
       </p>
 
-      <p dir="rtl" lang="ar" className="mt-2 text-right text-base font-medium leading-snug">
+      <p className="mt-2 text-left text-base font-medium leading-snug">
         {prediction.question}
       </p>
 
@@ -39,10 +39,8 @@ export default function LabPrediction({ prediction, onChoose }) {
           <button
             key={option}
             type="button"
-            dir="rtl"
-            lang="ar"
             onClick={() => finish(index)}
-            className="tap flex h-12 w-full items-center justify-start rounded-xl border border-border/60 bg-background px-4 text-right text-sm font-medium transition hover:border-primary/60 hover:bg-muted active:scale-[0.99]"
+            className="tap flex h-12 w-full items-center justify-start rounded-xl border border-border/60 bg-background px-4 text-left text-sm font-medium transition hover:border-primary/60 hover:bg-muted active:scale-[0.99]"
           >
             {option}
           </button>

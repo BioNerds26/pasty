@@ -182,14 +182,16 @@ function Dodo({ line }) {
   );
 }
 
-// Where he is, in four beats, so the path is visible from any screen.
+// Where he is, in four beats, so the path is visible from any screen. Every beat carries its name,
+// not only the one he is standing on: a strip of bare numbers tells him nothing about where the
+// path is going, and he asked for the names.
 function Progress({ step, onRestart }) {
   const at = stepIndex(step);
   return (
     <div className="flex items-center justify-between gap-2">
       <ol className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden" aria-label="Progress">
         {STEP_LABELS.map((label, i) => (
-          <li key={label} className={cx("flex items-center gap-1.5", i === at ? "min-w-0" : "shrink-0")}>
+          <li key={label} className="flex min-w-0 items-center gap-1">
             <span
               className={cx(
                 "flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
@@ -201,7 +203,14 @@ function Progress({ step, onRestart }) {
             >
               {i < at ? <Check className="size-3" aria-hidden="true" /> : i + 1}
             </span>
-            {i === at && <span className="truncate text-[11px] font-medium">{label}</span>}
+            <span
+              className={cx(
+                "truncate",
+                i === at ? "text-[11px] font-medium" : "text-[10px] text-muted-foreground"
+              )}
+            >
+              {label}
+            </span>
           </li>
         ))}
       </ol>

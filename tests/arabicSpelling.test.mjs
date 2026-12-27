@@ -91,9 +91,10 @@ test("no lab word is written a letter short anywhere in the source", () => {
   assert.deepEqual(problems, [], problems.join("\n"));
 });
 
-test("the prediction options are the words a student reads, spelled in full", () => {
-  const text = readFileSync("src/lib/labPrediction.js", "utf8");
-  for (const word of ["بنفسجي", "أزرق", "أزرق-أسود"]) {
-    assert.ok(text.includes(word), `labPrediction.js should carry "${word}"`);
+test("the lab scripts and predictions carry no Arabic at all", () => {
+  // The labs moved to English on 27 December 2026, so these two files are outside this guard: any
+  // Arabic that appears in them is a leftover, not a word to spell-check.
+  for (const file of ["src/lib/labPrediction.js", "src/lib/labScript.js"]) {
+    assert.ok(!ARABIC.test(readFileSync(file, "utf8")), `${file} still carries Arabic`);
   }
 });

@@ -133,11 +133,11 @@ test("the lab is wired into the registry, the door and the ending", () => {
   assert.equal(TRANSPIRATION_EXPERIMENT.anchor.code, "0610/63 Oct/Nov 2023 Q2(b)");
 });
 
-test("the prediction, the hook and the explanation exist in Dodo's voice", () => {
+test("the prediction, the hook and the explanation exist, in English", () => {
   const prediction = predictionFor(TRANSPIRATION_LAB.key);
   assert.ok(prediction);
   assert.equal(prediction.options.length, 3);
-  assert.match(prediction.question, /[\u0600-\u06FF]/);
+  assert.doesNotMatch(prediction.question, /[\u0600-\u06FF]/, "the question is English");
   assert.ok(scriptFor(TRANSPIRATION_LAB.key));
   assert.ok(explanationFor(TRANSPIRATION_LAB.key));
   assert.equal(scriptFor(TRANSPIRATION_LAB.key).seconds, 80);

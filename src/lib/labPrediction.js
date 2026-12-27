@@ -12,8 +12,9 @@
 // he was right until the run is over. isPredictionRight() exists for the results screen and for
 // nothing else, and the component never calls it while the lab is running.
 //
-// The question is in Dodo's voice, which is the product's voice in the lab: Egyptian Arabic with the
-// scientific term left in English, because that is the word the student meets in the paper.
+// The question is in English, like the rest of the lab, and it uses the syllabus term: "Biuret
+// solution", "indicator", "limiting factor", "sucrose solution". The owner set that rule on 27
+// December 2026: the student meets the word he will see on the question paper.
 //
 // Pure on purpose (no React), so the wording and the answer can be checked without a browser.
 
@@ -21,41 +22,41 @@ export const PREDICTION_OPTIONS = 3;
 
 const PREDICTIONS = {
   enzyme_lab: {
-    question: "من ١٠ لـ ٦٠ درجة، وقت اختفاء الستارتش هيحصل فيه إيه؟",
-    options: ["هيفضل يقل", "هيقل وبعدين يزيد", "هيفضل يزيد"],
+    question: "From 10 to 60 °C, what happens to the time it takes the starch to disappear?",
+    options: ["It keeps falling", "It falls and then rises", "It keeps rising"],
     answerIndex: 1,
     // Said at the end, in the student's own terms, once the graph is on screen.
-    revealed: "الوقت قل لحد ٤٠ درجة وبعدين زاد، لأن الإنزايم بيفقد شكله.",
+    revealed: "The time fell up to 40 °C and then rose, because the enzyme loses its shape.",
   },
   osmosis_lab: {
-    question: "لو حطّينا شريحة بطاطس في محلول سكروز مركّز، وزنها هيحصل فيه إيه؟",
-    options: ["هيزيد", "هيقل", "هيفضل زي ما هو"],
+    question: "If we put a piece of potato in concentrated sucrose solution, what happens to its mass?",
+    options: ["It goes up", "It goes down", "It stays the same"],
     answerIndex: 1,
-    revealed: "الوزن قل، لأن المية خرجت من البطاطس بالخاصية الأسموزية.",
+    revealed: "The mass went down, because water left the potato by osmosis.",
   },
   food_tests_lab: {
-    question: "لو عيّنة فيها بروتين، محلول البيوريت هيطلع لون إيه؟",
-    options: ["بنفسجي", "أزرق", "أزرق-أسود"],
+    question: "If a sample contains protein, what colour does Biuret solution give?",
+    options: ["Purple", "Blue", "Blue-black"],
     answerIndex: 0,
-    revealed: "البيوريت بيدي بنفسجي مع البروتين، وبيفضل أزرق لو مفيش بروتين.",
+    revealed: "Biuret gives purple with protein, and stays blue if there is no protein.",
   },
   transpiration_lab: {
-    question: "لو زوّدنا سرعة الهوا من صفر لخمسين، البابل في التوب هيتحرك إزاي؟",
-    options: ["هيتحرك أسرع على طول", "هيتحرك أسرع وبعدين يبطأ", "مش هيتأثر بسرعة الهوا"],
+    question: "If we raise the wind speed from 0 to 50, how does the bubble in the tube move?",
+    options: ["It moves faster all the way", "It moves faster and then slows down", "Wind speed does not affect it"],
     answerIndex: 1,
-    revealed: "البابل بيتحرك أسرع لحد نقطة معينة، وبعد كده بيبطأ، لأن الشوت بيخسر مية أسرع من اللي يقدر يعوّضها فبيقفل الستوماتا.",
+    revealed: "The bubble moves faster up to a point, and then slows down, because the shoot loses water faster than it can replace it, so the stomata close.",
   },
   respiration_lab: {
-    question: "التوب اللي فيه بذور حية مقفول مع إنديكاتور. بعد تلاتين دقيقة لونه هيبقى إيه؟",
-    options: ["هيفضل زي ما هو", "هيبقى أصفر", "هيبقى أزرق"],
+    question: "The tube with living seeds is sealed with indicator. After thirty minutes, what colour will it be?",
+    options: ["It stays as it is", "It turns yellow", "It turns blue"],
     answerIndex: 1,
-    revealed: "البذور الحية بتتنفس وبتطلع كاربون دايوكسايد، فالإنديكاتور بيتحرك ناحية الأصفر. البذور المسلوقة مابتتنفسش، فالتوب بتاعها بيفضل زي ما هو.",
+    revealed: "Living seeds respire and give out carbon dioxide, so the indicator moves towards yellow. Boiled seeds do not respire, so their tube stays as it is.",
   },
   photosynthesis_lab: {
-    question: "كل ما اللامب يبعد، عدد البابلز في الدقيقة هيحصل فيه إيه؟",
-    options: ["هيفضل يقل", "هيقل وبعدين يثبت", "هيفضل يزيد"],
+    question: "As the lamp moves further away, what happens to the number of bubbles per minute?",
+    options: ["It keeps falling", "It falls and then levels off", "It keeps rising"],
     answerIndex: 1,
-    revealed: "العد نزل وبعدين وقف، لأن اللايت بطل يكون هو الليميتينج فاكتور.",
+    revealed: "The count fell and then stopped, because light was no longer the limiting factor.",
   },
 };
 
@@ -76,5 +77,5 @@ export function predictionLine(labKey, choiceIndex) {
   if (!prediction) return "";
   const right = isPredictionRight(labKey, choiceIndex);
   if (right === null) return prediction.revealed;
-  return right ? `توقعك كان صح. ${prediction.revealed}` : `توقعك مكانش كده. ${prediction.revealed}`;
+  return right ? `Your prediction was right. ${prediction.revealed}` : `That is not what you predicted. ${prediction.revealed}`;
 }

@@ -31,19 +31,11 @@ const skipButton =
 const secondary =
   "tap inline-flex h-11 min-w-0 flex-1 basis-40 items-center justify-center gap-2 rounded-xl border border-border/60 bg-transparent px-3 text-[13px] font-medium transition hover:bg-muted";
 
-// One beat: what she says in Arabic, and under it the Latin terms the paper prints, kept on their
-// own line so the two scripts never share a line and the browser cannot reorder the sentence.
+// One beat: what she says, in English. The Latin terms used to sit under an Arabic line, so the
+// student met the written form without the browser reordering the sentence; with the line itself in
+// English there is nothing to keep apart, and the words are already in the sentence.
 function BeatLine({ beat }) {
-  return (
-    <span className="block">
-      <span dir="rtl" lang="ar" className="block text-right">{beat.line}</span>
-      {beat.terms?.length ? (
-        <span dir="ltr" className="mt-0.5 block text-left text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-          {beat.terms.join(" \u00b7 ")}
-        </span>
-      ) : null}
-    </span>
-  );
+  return <span className="block text-left">{beat.line}</span>;
 }
 
 // The film, the YouTube alternative, or the script. One slot, three states, so the student never
@@ -151,7 +143,7 @@ export default function DodoSlot({
       <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         Dodo {explanation ? "explains the result" : "explains"} · {script.seconds} seconds
       </p>
-      <h2 dir="rtl" lang="ar" className="mt-0.5 text-right text-base font-semibold leading-snug">{script.title}</h2>
+      <h2 className="mt-0.5 text-left text-base font-semibold leading-snug">{script.title}</h2>
 
       <SlotBody
         script={script}

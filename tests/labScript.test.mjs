@@ -2,14 +2,21 @@
 //
 // The hook rule: before the first run a student sees the opening line only, because the whole script
 // in front of the bench makes the bench optional.
+//
+// The language rule, set by the owner on 27 December 2026: every lab's words are English, in the
+// syllabus's own terms. These tests pin that too, so a later edit cannot quietly put another
+// language back into the scripts.
 
 import test from "node:test";
 import assert from "node:assert/strict";
 
 import { DODO_EXPLANATIONS, DODO_SCRIPTS, scriptFor, visibleBeats } from "../src/lib/labScript.js";
 
+const LABS = ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab", "respiration_lab"];
+const ARABIC = /[\u0600-\u06FF]/;
+
 test("both labs have a script with timed beats", () => {
-  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab", "respiration_lab"]) {
+  for (const key of LABS) {
     const s = scriptFor(key);
     assert.ok(s, `${key} has no script`);
     assert.ok(s.beats.length >= 5);
@@ -39,18 +46,10 @@ test("the toggle cannot unlock a script the run has not unlocked", () => {
 });
 
 test("the hook never answers its own question", () => {
-  // The hook is in Dodo's voice: Egyptian Arabic, English for the scientific term. So the words that
-  // would give the answer away are checked in both languages, and across the whole hook rather than
-  // only its opening line.
-  const ANSWERS = [
-    /40 ?\u00b0c/,
-    /denatur/,
-    /\u0623\u0648\u0628\u062a\u064a\u0645\u0645/, // optimum
-    /\u062f\u064a\u0646\u0627\u062a\u0634/, // denature
-    /\u0623\u0631\u0628\u0639\u064a\u0646/, // forty
-    /\u0628\u064a\u0641\u0642\u062f \u0634\u0643\u0644\u0647/, // loses its shape
-  ];
-  for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab", "respiration_lab"]) {
+  // The hook poses the question and refuses to answer it, and that is checked across the whole hook
+  // rather than only its opening line: the words that would give the answer away, in English.
+  const ANSWERS = [/40 ?°c/i, /denatur/i, /optimum/i, /forty/i, /loses its shape/i];
+  for (const key of LABS) {
     const hook = scriptFor(key).beats.map((b) => b.line).join(" ").toLowerCase();
     for (const word of ANSWERS) {
       assert.ok(!word.test(hook), `${key}'s hook gives away the answer: ${word}`);
@@ -58,68 +57,41 @@ test("the hook never answers its own question", () => {
   }
 });
 
-test("a term the paper writes in Latin is printed in Latin, even where she says it in Arabic", () => {
-  // He has to recognise the written form in the exam, and the mark schemes write these terms in
-  // Latin letters. So a beat that says one of them out loud carries the Latin terms beside it, and
-  // those terms are kept out of the Arabic sentence, where mixing the two scripts makes the browser
-  // reorder the line.
-  const TRANSLITERATIONS = [
-    "الأكتيف سايت",
-    "ديناتش",
-    "أوبتيمم",
-    "ستارتش",
-    "إيدين سوليوشن",
-    "تيمبراتشر",
-    "ووتر باث",
-    "ستوب واتش",
-    "تيست تيوب",
-    "لامب",
-    "لايت",
-    "بابلز",
-    "بوند ويد",
-    "فوتوسينثيسيس",
-    "ليميتينج",
-    "كاربون دايوكسايد",
-    "الإنزايم",
-    "نشا",
-    "بروتين",
-    "دهون",
-    "بينيديكت",
-    "بيوريت",
-    "إيثانول",
-    "مستحلب",
-  ];
+test("every word Dodo says is English", () => {
+  // The student works in English and the paper is in English, so nothing in either book is written
+  // in another script, and no beat carries a second language beside the sentence.
   const BOOKS = { hook: DODO_SCRIPTS, explanation: DODO_EXPLANATIONS };
   for (const [kind, book] of Object.entries(BOOKS)) {
     for (const lab of Object.keys(book)) {
-      for (const beat of book[lab].beats) {
-        const spoken = TRANSLITERATIONS.some((term) => beat.line.includes(term));
-        if (!spoken) continue;
-        assert.ok(beat.terms?.length, `${kind} ${lab} ${beat.at}: a beat with a technical term needs its Latin terms`);
-        for (const term of beat.terms) {
-          assert.match(term, /^[A-Za-z][A-Za-z0-9 °'-]*$/, `${kind} ${lab} ${beat.at}: "${term}" is not a Latin term`);
-        }
-        for (const term of TRANSLITERATIONS) {
-          assert.ok(
-            !beat.line.includes(term) || beat.terms.some((t) => !/[\u0600-\u06FF]/.test(t)),
-            `${kind} ${lab} ${beat.at}: the terms are not printed for ${term}`
-          );
-        }
+      const { title, beats } = book[lab];
+      assert.ok(!ARABIC.test(title), `${kind} ${lab}: the title is not in English`);
+      for (const beat of beats) {
+        assert.ok(!ARABIC.test(beat.line), `${kind} ${lab} ${beat.at}: the line is not in English`);
+        assert.ok(!beat.terms, `${kind} ${lab} ${beat.at}: the line is English now, so a terms caption only repeats it`);
+        assert.ok(beat.line.trim().length > 10, `${kind} ${lab} ${beat.at}: the line is empty`);
       }
     }
   }
 });
 
-test("the Latin terms are the ones the mark scheme prints", () => {
-  const all = [...DODO_SCRIPTS.enzyme_lab.beats, ...DODO_EXPLANATIONS.enzyme_lab.beats]
-    .flatMap((b) => b.terms ?? []);
+test("the syllabus terms are the ones the paper prints", () => {
+  const text = (book, lab) =>
+    [book[lab]].flatMap((s) => [s.title, ...s.beats.map((b) => b.line)]).join(" ").toLowerCase();
+  const enzyme = text(DODO_SCRIPTS, "enzyme_lab") + " " + text(DODO_EXPLANATIONS, "enzyme_lab");
   for (const term of ["active site", "denaturation", "optimum", "starch", "iodine solution"]) {
-    assert.ok(all.includes(term), `the enzyme script never prints "${term}"`);
+    assert.ok(enzyme.includes(term.toLowerCase()), `the enzyme script never says "${term}"`);
   }
-  const photo = [...DODO_SCRIPTS.photosynthesis_lab.beats, ...DODO_EXPLANATIONS.photosynthesis_lab.beats]
-    .flatMap((b) => b.terms ?? []);
+  const photo = text(DODO_SCRIPTS, "photosynthesis_lab") + " " + text(DODO_EXPLANATIONS, "photosynthesis_lab");
   for (const term of ["limiting factor", "light", "carbon dioxide", "bubbles"]) {
-    assert.ok(photo.includes(term), `the photosynthesis script never prints "${term}"`);
+    assert.ok(photo.includes(term.toLowerCase()), `the photosynthesis script never says "${term}"`);
+  }
+  const food = text(DODO_SCRIPTS, "food_tests_lab") + " " + text(DODO_EXPLANATIONS, "food_tests_lab");
+  for (const term of ["reagent", "Benedict's solution", "iodine solution", "Biuret", "reducing sugar", "lipid", "distilled water"]) {
+    assert.ok(food.includes(term.toLowerCase()), `the food tests script never says "${term}"`);
+  }
+  const respiration = text(DODO_SCRIPTS, "respiration_lab") + " " + text(DODO_EXPLANATIONS, "respiration_lab");
+  for (const term of ["indicator", "respiration", "carbon dioxide", "control"]) {
+    assert.ok(respiration.includes(term.toLowerCase()), `the respiration script never says "${term}"`);
   }
 });
 

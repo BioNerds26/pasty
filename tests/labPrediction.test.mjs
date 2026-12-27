@@ -28,7 +28,7 @@ test("every lab opens with one prediction of three options", () => {
     const p = predictionFor(key);
     assert.ok(p, `${key} has no prediction`);
     assert.equal(p.options.length, PREDICTION_OPTIONS, `${key} does not offer three options`);
-    assert.ok(p.question.includes("؟"), `${key} does not ask a question`);
+    assert.ok(p.question.trim().endsWith("?"), `${key} does not ask a question`);
     assert.ok(Number.isInteger(p.answerIndex) && p.answerIndex >= 0 && p.answerIndex < PREDICTION_OPTIONS);
   }
 });
@@ -41,14 +41,15 @@ test("the opening beat is a tap, not a countdown", () => {
   assert.match(COMPONENT, /finish\(null\)/, "a student who does not want to guess has a way past it");
 });
 
-test("the prediction speaks in Dodo's voice: Egyptian Arabic with the English term", () => {
+test("the prediction is written in English, in the syllabus's terms", () => {
   for (const key of ["enzyme_lab", "photosynthesis_lab", "osmosis_lab", "food_tests_lab", "transpiration_lab", "respiration_lab"]) {
     const p = predictionFor(key);
-    assert.match(p.question, /[\u0600-\u06FF]/, `${key}'s question is not in Arabic`);
-    assert.match(p.options.join(" "), /[\u0600-\u06FF]/, `${key}'s options are not in Arabic`);
-    assert.ok(!/^[A-Za-z ,.?'-]+$/.test(p.options.join(" ")), `${key}'s options are plain English`);
+    assert.doesNotMatch(p.question, /[\u0600-\u06FF]/, `${key}'s question is not in English`);
+    assert.doesNotMatch(p.options.join(" "), /[\u0600-\u06FF]/, `${key}'s options are not in English`);
+    assert.doesNotMatch(p.revealed, /[\u0600-\u06FF]/, `${key}'s reveal line is not in English`);
   }
-  assert.match(predictionFor("enzyme_lab").question, /الستارتش|الإنزايم/, "the term is the word she would say");
+  assert.match(predictionFor("food_tests_lab").question, /Biuret solution/, "the term is the one the paper prints");
+  assert.match(predictionFor("photosynthesis_lab").question, /lamp/, "the term is the one the paper prints");
 });
 
 test("the verdict is a separate call, and it answers for the results screen", () => {
@@ -62,8 +63,8 @@ test("the line at the end is honest whether he was right or not", () => {
   const right = predictionLine("enzyme_lab", 1);
   const wrong = predictionLine("enzyme_lab", 2);
   const skipped = predictionLine("enzyme_lab", null);
-  assert.match(right, /^توقعك كان صح\./);
-  assert.match(wrong, /^توقعك مكانش كده\./);
+  assert.match(right, /^Your prediction was right\./);
+  assert.match(wrong, /^That is not what you predicted\./);
   assert.equal(skipped, predictionFor("enzyme_lab").revealed);
-  assert.ok(!/غلط|مش صح/.test(skipped), "a skipped prediction is not called wrong");
+  assert.ok(!/wrong|not right/i.test(skipped), "a skipped prediction is not called wrong");
 });
