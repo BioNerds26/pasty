@@ -402,7 +402,7 @@ export default function ExperimentTranspiration() {
           {bankResult && (
             <div className="rounded-2xl border border-border/60 bg-card p-4">
               {predictionLine(LAB_KEY, predictionChoice) && (
-                <p dir="rtl" lang="ar" className="mb-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-right text-[12px] leading-snug">
+                <p className="mb-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-[12px] leading-snug">
                   {predictionLine(LAB_KEY, predictionChoice)}
                 </p>
               )}
