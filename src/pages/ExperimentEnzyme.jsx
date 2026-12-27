@@ -153,7 +153,9 @@ const METHOD_STEPS = [
 ];
 const METHOD_ORDER = ["iodine", "record", "bath", "time", "tube"];
 
-const STEP_LABELS = ["The promise", "Watch", "Do it", "The question"];
+// Short enough to stand beside each other on a 390 phone: the strip carries four names and the
+// "Start again" button in one row, so a long label is a label the student never reads in full.
+const STEP_LABELS = ["Promise", "Watch", "Do it", "Question"];
 
 function stepIndex(step) {
   if (step === "promise") return 0;
@@ -189,7 +191,7 @@ function Progress({ step, onRestart }) {
   const at = stepIndex(step);
   return (
     <div className="flex items-center justify-between gap-2">
-      <ol className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden" aria-label="Progress">
+      <ol className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden" aria-label="Progress">
         {STEP_LABELS.map((label, i) => (
           <li key={label} className="flex min-w-0 items-center gap-1">
             <span
