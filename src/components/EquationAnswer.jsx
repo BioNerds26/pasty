@@ -7,11 +7,23 @@ import { gradeBalance, gradeComplete, gradeEquation, parseEquation } from "../li
 // the cursor, so a student never has to know that "->" means an arrow.
 const SYMBOLS = ["→", "⇌", "+", "(", ")", "(aq)", "(s)", "(l)", "(g)", "⁺", "⁻", "₂", "₃", "₄"];
 
-const PLACEHOLDER = {
-  balance: "5, 4, 6",
-  complete: "2ZnO, 4NO2, O2, 12H2O",
-  write: "H2 + O2 → H2O",
-};
+// The placeholder says the SHAPE of the answer, never an example. A worked example here is a
+// giveaway: "2ZnO, 4NO2, O2, 12H2O" was the answer to a question in the bank, printed in the empty
+// box of a student who had not answered yet. The count comes from the skeleton, so a balance with
+// four coefficients asks for four numbers instead of the three a hand-written hint guessed.
+function blankCount(question) {
+  const skeleton = question?.options?.skeleton ?? {};
+  const count = (terms) =>
+    (Array.isArray(terms) ? terms : []).filter((term) => term?.given !== true).length;
+  return count(skeleton.left) + count(skeleton.right);
+}
+
+function placeholderFor(question, mode) {
+  const blanks = blankCount(question);
+  if (mode === "balance") return blanks ? `${blanks} معاملات بالترتيب، مفصولة بفاصلة` : "المعاملات بالترتيب";
+  if (mode === "complete") return blanks ? `${blanks} فراغات بالترتيب` : "الأنواع الناقصة بالترتيب";
+  return "اكتب المعادلة كاملة";
+}
 
 // The three equation shapes share one box. The box is LTR whatever the page direction is: an Arabic
 // page would otherwise mirror the arrow and put the products before the reactants.
@@ -79,7 +91,7 @@ export default function EquationAnswer({
           value={draft}
           disabled={review || submitted}
           onChange={(event) => setText(event.target.value)}
-          placeholder={PLACEHOLDER[mode] ?? PLACEHOLDER.write}
+          placeholder={placeholderFor(question, mode)}
           className={cx(
             "min-h-11 w-full rounded-lg border bg-card px-3 text-start text-sm outline-none",
             showResult && result?.isCorrect && "border-emerald-500",

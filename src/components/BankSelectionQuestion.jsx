@@ -68,9 +68,11 @@ export default function BankSelectionQuestion({
             <ul className="space-y-1.5 px-3 pb-3">
               {bank.map((item) => (
                 <li key={item.key} className="flex items-start gap-2 text-sm leading-6">
-                  <span className="mt-0.5 inline-flex min-w-6 shrink-0 items-center justify-center rounded-md bg-background px-1.5 text-xs font-semibold text-muted-foreground">
-                    {item.key}
-                  </span>
+                  {keyLabel === "letter" && (
+                    <span className="mt-0.5 inline-flex min-w-6 shrink-0 items-center justify-center rounded-md bg-background px-1.5 text-xs font-semibold text-muted-foreground">
+                      {item.key}
+                    </span>
+                  )}
                   <span
                     dir="ltr"
                     style={{ unicodeBidi: "isolate" }}
