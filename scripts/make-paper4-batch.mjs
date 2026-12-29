@@ -14,6 +14,15 @@ if (!inPath) {
 }
 
 const spec = JSON.parse(readFileSync(inPath, "utf8"));
+// `variant` in the questions table is the variant NUMBER (1 to 3), not the paper code: the paper is
+// 0620/41, and the 4 belongs to `paper`, not to `variant`. A row written with 41 is refused by
+// questions_variant_check and takes the whole transaction down with it.
+function variantNumber(paperVariant) {
+  const digits = String(paperVariant ?? '').replace(/\D/g, '');
+  const last = digits ? Number(digits.slice(-1)) : NaN;
+  return Number.isInteger(last) && last >= 1 && last <= 3 ? last : null;
+}
+
 const rows = [];
 const problems = [];
 
@@ -48,7 +57,7 @@ for (const block of spec.blocks) {
       format: "written",
       year: block.year,
       session: block.session,
-      variant: block.variant,
+      variant: variantNumber(block.variant),
       question_number: block.question_number,
       sub_label: part,
       stem: `${part} ${stem}`,
