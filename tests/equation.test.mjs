@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 
 import {
   gradeBalance,
+  gradeComplete,
   gradeEquation,
   parseEquation,
   parseFormula,
@@ -78,4 +79,43 @@ test("a balance question with no accepted vector is refused before it is saved",
   assert.equal(validateBalanceOptions({ accepted: [] }, { maxMarks: 1, blankCount: 4 }).ok, false);
   assert.equal(validateBalanceOptions({ accepted: [[4, 5, 4]] }, { maxMarks: 1, blankCount: 4 }).ok, false);
   assert.equal(validateBalanceOptions({ accepted: [[4, 5, 4, 6]] }, { maxMarks: 1, blankCount: 4 }).ok, true);
+});
+
+// The complete question is the real one printed on 0620/41 May/June 2021: the hydrated salt is
+// given and the student fills the products.
+const COMPLETE = {
+  max_marks: 2,
+  options: {
+    type: "equation",
+    mode: "complete",
+    skeleton: {
+      left: [{ formula: "Zn(NO3)2\u20226H2O", coef: 2, given: true }],
+      right: [{ formula: "ZnO" }, { formula: "NO2" }, { formula: "O2" }, { formula: "H2O" }],
+    },
+    accepted: ["2Zn(NO3)2\u20226H2O \u2192 2ZnO + 4NO2 + O2 + 12H2O"],
+  },
+};
+
+test("the filled-in products are assembled with the printed part and scored", () => {
+  const right = [
+    { formula: "ZnO", coef: 2 },
+    { formula: "NO2", coef: 4 },
+    { formula: "O2", coef: 1 },
+    { formula: "H2O", coef: 12 },
+  ];
+  const result = gradeComplete(COMPLETE, right);
+  assert.equal(result.isCorrect, true);
+  assert.equal(result.score, 2);
+});
+
+test("a wrong product coefficient scores zero and keeps the assembled text for the review", () => {
+  const right = [
+    { formula: "ZnO", coef: 2 },
+    { formula: "NO2", coef: 2 },
+    { formula: "O2", coef: 1 },
+    { formula: "H2O", coef: 12 },
+  ];
+  const result = gradeComplete(COMPLETE, right);
+  assert.equal(result.score, 0);
+  assert.match(result.text, /ZnO \+ 2NO2/);
 });

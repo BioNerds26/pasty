@@ -217,7 +217,56 @@ export function gradeEquation(question, answer = "") {
 }
 
 // ---------------------------------------------------------------------------
-// "balance": the equation is printed with its blanks, and the student supplies the coefficients.
+// "complete": the paper prints the skeleton and the student fills the missing species. 0620/41
+// M/J 21 asks: "Complete the equation for the decomposition of hydrated zinc nitrate.
+// 2Zn(NO3)2•6H2O → ZnO + NO2 + O2 + H2O".
+//
+// The student's answer is assembled with the printed parts put back, then compared as an equation:
+// the blanks are judged in the context the paper printed them in, not on their own.
+//
+// options:
+// {
+//   "type": "equation",
+//   "mode": "complete",
+//   "skeleton": {
+//     "left":  [{ "formula": "Zn(NO3)2•6H2O", "coef": 2, "given": true }],
+//     "right": [{ "formula": "ZnO" }, { "formula": "NO2" }, { "formula": "O2" }, { "formula": "H2O" }]
+//   },
+//   "accepted": ["2Zn(NO3)2•6H2O → 2ZnO + 4NO2 + O2 + 12H2O"]
+// }
+function assembleSide(species, answers, offset) {
+  let used = 0;
+  const parts = [];
+  for (const item of species) {
+    const given = item.given !== false && item.given !== undefined ? item.given : false;
+    if (given) {
+      parts.push(`${item.coef ? item.coef : ""}${item.formula}`.trim());
+      continue;
+    }
+    const answer = answers[offset + used] ?? {};
+    used += 1;
+    const coef = Number(answer.coef);
+    const formula = String(answer.formula ?? item.formula ?? "").trim();
+    if (!formula) return { text: "", filled: used };
+    parts.push(`${Number.isFinite(coef) && coef > 1 ? coef : ""}${formula}`);
+  }
+  return { text: parts.join(" + "), filled: used };
+}
+
+export function gradeComplete(question, answers = []) {
+  const maxMarks = Number(question?.max_marks) || 1;
+  const accepted = Array.isArray(question?.options?.accepted) ? question.options.accepted : [];
+  const skeleton = question?.options?.skeleton ?? { left: [], right: [] };
+  const list = Array.isArray(answers) ? answers : [];
+
+  const left = assembleSide(skeleton.left ?? [], list, 0);
+  const right = assembleSide(skeleton.right ?? [], list, left.filled);
+  const text = `${left.text} → ${right.text}`;
+  const isCorrect = Boolean(left.text && right.text) && accepted.some((candidate) => sameEquation(text, candidate));
+
+  return { score: isCorrect ? maxMarks : 0, maxMarks, isCorrect, text, accepted };
+}
+// "balance": the equation is printed with its blanks and the student supplies the coefficients.
 // 0620/41 M/J 25 asks exactly this: "Balance the symbol equation: 4NH3 + ....O2 ....NO + ....H2O".
 //
 // options:
