@@ -1,0 +1,63 @@
+// Emit the insert SQL for a generated batch. Idempotent on source_code, so running it twice adds
+// nothing the second time.
+//
+//   node scripts/batch-to-sql.mjs backup/batch1-rows.json backup/batch1-insert.sql
+
+import { readFileSync, writeFileSync } from "node:fs";
+
+const [, , inPath, outPath] = process.argv;
+const { summary, rows } = JSON.parse(readFileSync(inPath, "utf8"));
+
+const q = (value) => `'${String(value).replace(/'/g, "''")}'`;
+
+const lines = [
+  "-- Paper 4 bank-selection batch, generated from the printed papers and their mark schemes.",
+  "--",
+  "-- WHAT THIS TOUCHES",
+  `--   rows added:   ${summary.rows}`,
+  "--   rows changed: none. Every insert is guarded by NOT EXISTS on source_code.",
+  "--   rows deleted: none.",
+  "--",
+  "-- topic: each row carries topic_name; the writer matches it to the real topic row and sets",
+  "-- topic_id. A row whose chapter cannot be found is skipped rather than filed under a guess.",
+  "",
+  "begin;",
+  "",
+];
+
+for (const row of rows) {
+  const options = JSON.stringify(row.options).replace(/'/g, "''");
+  lines.push(`-- ${row.source_code}  ${row.stem.slice(0, 90)}`);
+  lines.push("insert into questions (board, paper, format, topic_id, year, session, variant, question_number, sub_label, source_code, stem, options, correct_option, max_marks, is_published)");
+  lines.push("select " + [
+    q(row.board),
+    q(row.paper),
+    q(row.format),
+    `(select id from topics where board = ${q(row.board)} and title = ${q(row.topic_name)} limit 1)`,
+    String(row.year),
+    q(row.session),
+    q(row.variant),
+    String(row.question_number),
+    q(row.sub_label),
+    q(row.source_code),
+    q(row.stem),
+    `'${options}'::jsonb`,
+    q(row.correct_option),
+    String(row.max_marks),
+    "true",
+  ].join(", "));
+  lines.push(`where exists (select 1 from topics where board = ${q(row.board)} and title = ${q(row.topic_name)})`);
+  lines.push(`and not exists (select 1 from questions where source_code = ${q(row.source_code)});`);
+  lines.push("");
+}
+
+lines.push("commit;", "");
+lines.push("-- read back:");
+lines.push("-- select source_code, sub_label, correct_option, options->'accepted' as accepted, topic_id");
+lines.push("--   from questions where source_code like '0620_%' order by source_code;");
+lines.push("");
+lines.push("-- rollback:");
+lines.push(`-- delete from questions where source_code in (${rows.map((r) => q(r.source_code)).join(", ")});`);
+
+writeFileSync(outPath, lines.join("\n") + "\n");
+console.log(`wrote ${outPath}: ${rows.length} inserts`);
