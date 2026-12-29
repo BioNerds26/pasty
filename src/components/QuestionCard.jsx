@@ -37,6 +37,17 @@ import Collapse from "./Collapse";
 import CompleteTableQuestion from "./CompleteTableQuestion";
 import KeywordText from "./KeywordText";
 import MatchingQuestion from "./MatchingQuestion";
+import BankSelectionQuestion from "./BankSelectionQuestion";
+import EquationAnswer from "./EquationAnswer";
+import { gradeBankSelection } from "../lib/bankSelection";
+import { gradeBalance, gradeComplete, gradeEquation } from "../lib/equation";
+import {
+  BANK_SELECTION,
+  EQUATION_BALANCE,
+  EQUATION_COMPLETE,
+  EQUATION_WRITE,
+  resolveQuestionKind,
+} from "../lib/questionKind";
 import McqTableQuestion from "./McqTableQuestion";
 import { InlineMediaViewer, normalizeMediaList, RichStemText } from "./QuestionMedia";
 import ReportModal from "./ReportModal";
@@ -158,6 +169,11 @@ export default function QuestionCard({
   const numericSubmitted = review || Boolean(draft.numericSubmitted);
   const comparisonAnswers = draft.comparisonAnswers ?? {};
   const comparisonSubmitted = review || Boolean(draft.comparisonSubmitted);
+  // The two new rule-marked kinds. `kind` is null for every row that is not one of them, and for a
+  // row that claims one but does not carry what it needs, so the card falls back to its old shape.
+  const kind = resolveQuestionKind(question);
+  const equationAnswer = draft.equationAnswer ?? "";
+  const equationSubmitted = review || Boolean(draft.equationSubmitted);
 
   const answerText = draft.text ?? "";
   const selfMarks = draft.selfMarks ?? null;
@@ -323,8 +339,68 @@ export default function QuestionCard({
     });
   }
 
-  async function submitMatching(finalPairs) {
-    if (exam || review || matchingSubmitted) return;
+  // A bank item is one mark against the keys the paper accepts, which is the mcq rule with
+  // `accepted` instead of a single `correct_option`.
+  async function chooseBankItem(key) {
+    if (exam) {
+      onDraft({ selected: selected === key ? null : key });
+      return;
+    }
+    if (review || selected) return;
+    const graded = gradeBankSelection(question, key);
+    onDraft({ selected: key });
+    onAnswered(question.id, graded.isCorrect ? "correct" : "wrong", key, {
+      marks: graded.score,
+      max: graded.maxMarks,
+    });
+    if (guest) return;
+    await saveAnswer({
+      selected_option: key,
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
+      marking_status: "auto_marked",
+    });
+  }
+
+  // An equation is marked by the mode the row declares: coefficients for balance, the assembled
+  // equation for complete, and the accepted forms for write.
+  async function submitEquation(text) {
+    if (exam || review || equationSubmitted) return;
+    const mode = question?.options?.mode ?? "write";
+    let graded;
+    if (mode === "balance") {
+      const coefficients = String(text ?? "")
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map((value) => Number(value));
+      graded = gradeBalance(question, coefficients);
+    } else if (mode === "complete") {
+      const answers = String(text ?? "")
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map((chunk) => {
+          const match = /^(\d*)(.+)$/.exec(chunk);
+          return { coef: match && match[1] ? Number(match[1]) : 1, formula: match ? match[2] : chunk };
+        });
+      graded = gradeComplete(question, answers);
+    } else {
+      graded = gradeEquation(question, text);
+    }
+    onDraft({ equationAnswer: text, equationSubmitted: true });
+    onAnswered(question.id, graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong", text, {
+      marks: graded.score,
+      max: graded.maxMarks,
+    });
+    if (guest) return;
+    await saveAnswer({
+      answer_text: text,
+      is_correct: graded.isCorrect,
+      marks_awarded: graded.score,
+      marking_status: "auto_marked",
+    });
+  }
+
+  async function submitMatching(finalPairs) {    if (exam || review || matchingSubmitted) return;
     const graded = gradeMatching(question, finalPairs);
     onDraft({ matchingPairs: finalPairs, matchingSubmitted: true });
     const resultStatus = graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong";
@@ -616,7 +692,25 @@ export default function QuestionCard({
             <AssistantHelp question={question} />
           </div>
 
-          {isMcq ? (
+          {kind === BANK_SELECTION ? (
+            <BankSelectionQuestion
+              question={question}
+              selected={selected}
+              onSelect={chooseBankItem}
+              exam={exam}
+              review={review}
+            />
+          ) : kind === EQUATION_BALANCE || kind === EQUATION_COMPLETE || kind === EQUATION_WRITE ? (
+            <EquationAnswer
+              question={question}
+              value={equationAnswer}
+              onChange={(text) => onDraft({ equationAnswer: text })}
+              onSubmit={submitEquation}
+              submitted={equationSubmitted}
+              exam={exam}
+              review={review}
+            />
+          ) : isMcq ? (
             <>
               {optionsAreInTheFigure && (
                 <p className="mt-8 text-sm text-muted-foreground">
