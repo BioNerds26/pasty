@@ -19,13 +19,36 @@ import {
 // be tested without a browser. Re-exported here because every caller already imports it from here.
 export { cleanStemBreaks, inferMediaLabel, normalizeMediaList };
 
+// A sentence carrying a chemical arrow is a formula, not prose. In an RTL paragraph its neutral
+// marks — the dots of a blank, the plus between terms — take the paragraph's direction and jump to
+// the wrong side, and the arrow itself can end up reversed. Isolating just those sentences keeps
+// the Arabic around them in its own direction while the formula reads left to right.
+const ARROW = /[\u2192\u21cc\u2194\u2190]/;
+
+function withIsolatedFormulas(text) {
+  const parts = String(text).split(/(?<=[.\u061f!?])\s+/);
+  if (!parts.some((part) => ARROW.test(part))) return text;
+  return parts.map((part, index) => (
+    <span key={index}>
+      {index > 0 ? " " : null}
+      {ARROW.test(part) ? (
+        <bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>
+          {part}
+        </bdi>
+      ) : (
+        part
+      )}
+    </span>
+  ));
+}
+
 /** يحوّل <br> لسطر جديد وأي Fig./Table موجودة صورتها فعلاً لزرار يفتحها جوه السؤال */
 export function RichStemText({ text, media = [], onSelectMedia, className }) {
   const cleaned = cleanStemBreaks(text);
   if (!cleaned) return null;
 
   if (!media.length || !onSelectMedia) {
-    return <p className={cx("whitespace-pre-wrap", className)}>{cleaned}</p>;
+    return <p className={cx("whitespace-pre-wrap", className)}>{withIsolatedFormulas(cleaned)}</p>;
   }
 
   return (
