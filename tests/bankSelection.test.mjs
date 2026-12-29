@@ -10,6 +10,7 @@ import {
   chipLabel,
   gradeBankSelection,
   normalizeBankSelection,
+  splitChemText,
   validateBankSelection,
 } from "../src/lib/bankSelection.js";
 
@@ -100,4 +101,18 @@ test("a name bank shows the gas name on the chip, not the letter", () => {
   const bank = normalizeBankSelection(options);
   assert.equal(chipLabel(bank.bank[0], bank.keyLabel), "ammonia");
   assert.equal(validateBankSelection(options, { maxMarks: 1 }).ok, true);
+});
+
+test("a printed formula keeps its counts below the line and its charge above it", () => {
+  const flat = (text) =>
+    splitChemText(text)
+      .map((seg) => (seg.t === "text" ? seg.v : `[${seg.t}:${seg.v}]`))
+      .join("");
+
+  assert.equal(flat("H2O"), "H[sub:2]O");
+  assert.equal(flat("Fe3+ + 3OH– → Fe(OH)3"), "Fe[sup:3+] + 3OH[sup:–] → Fe(OH)[sub:3]");
+  assert.equal(flat("C12H26 → C8H18 + C4H8"), "C[sub:12]H[sub:26] → C[sub:8]H[sub:18] + C[sub:4]H[sub:8]");
+  // A leading coefficient is printed full size, not as a subscript.
+  assert.equal(flat("6CO2 + 6H2O → C6H12O6 + 6O2"), "6CO[sub:2] + 6H[sub:2]O → C[sub:6]H[sub:12]O[sub:6] + 6O[sub:2]");
+  assert.equal(flat("0620/41"), "0620/41");
 });

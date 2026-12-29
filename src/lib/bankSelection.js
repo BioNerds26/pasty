@@ -121,3 +121,42 @@ export function chipLabel(item, keyLabel) {
   if (keyLabel === "letter") return item.key;
   return item.label || item.text;
 }
+
+// A bank item is printed chemistry: "Fe3+ + 3OH– → Fe(OH)3", "C12H26 → C8H18 + C4H8". On the paper
+// the counts sit below the line and the charge above it, and a student reads H2O as one thing, not
+// as H, 2, O. Splitting the string here keeps that decision testable instead of hiding it in JSX.
+//
+//   digits after a letter or a bracket  -> subscript   H2O, C12H26, Fe(OH)3
+//   a charge after a letter or bracket  -> superscript Fe3+, 3OH–, Cl–
+//   a leading coefficient               -> plain       2H2O, 6CO2
+export function splitChemText(input) {
+  const s = String(input ?? "");
+  const out = [];
+  const push = (t, v) => {
+    if (!v) return;
+    const last = out[out.length - 1];
+    if (last && last.t === t) last.v += v;
+    else out.push({ t, v });
+  };
+  const afterAtom = (i) => i > 0 && /[A-Za-z)\]]/.test(s[i - 1]);
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    const charge = /^(\d*)([+\-\u2013])/.exec(s.slice(i));
+    if (charge && afterAtom(i)) {
+      push("sup", charge[1] + charge[2]);
+      i += charge[0].length;
+      continue;
+    }
+    if (/[0-9]/.test(ch) && afterAtom(i)) {
+      let j = i;
+      while (j < s.length && /[0-9]/.test(s[j])) j += 1;
+      push("sub", s.slice(i, j));
+      i = j;
+      continue;
+    }
+    push("text", ch);
+    i += 1;
+  }
+  return out;
+}

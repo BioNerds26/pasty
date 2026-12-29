@@ -6,7 +6,18 @@ import {
   chipLabel,
   gradeBankSelection,
   normalizeBankSelection,
+  splitChemText,
 } from "../lib/bankSelection";
+
+// A printed formula keeps its counts below the line: H<sub>2</sub>O, not H2O. The split lives in the
+// library so it can be tested; this only turns its segments into elements.
+function ChemText({ text }) {
+  return splitChemText(text).map((seg, index) => {
+    if (seg.t === "sub") return <sub key={index}>{seg.v}</sub>;
+    if (seg.t === "sup") return <sup key={index}>{seg.v}</sup>;
+    return <span key={index}>{seg.v}</span>;
+  });
+}
 
 // One printed list, one row of chips per part.
 //
@@ -65,7 +76,7 @@ export default function BankSelectionQuestion({
                     style={{ unicodeBidi: "isolate" }}
                     className="min-w-0 flex-1 text-start text-foreground"
                   >
-                    {item.text}
+                    <ChemText text={item.text} />
                   </span>
                 </li>
               ))}
@@ -107,7 +118,7 @@ export default function BankSelectionQuestion({
               {isWrongPick && <CircleX className="size-4" />}
               {!isAnswer && !isWrongPick && isChosen && <Check className="size-4" />}
               <span dir="ltr" style={{ unicodeBidi: "isolate" }} className="truncate">
-                {chipLabel(item, keyLabel)}
+                {keyLabel === "letter" ? item.key : <ChemText text={chipLabel(item, keyLabel)} />}
               </span>
             </button>
           );
@@ -118,7 +129,7 @@ export default function BankSelectionQuestion({
         <p className="text-xs text-muted-foreground">
           You picked <span className="font-medium text-foreground">{result.resolved.key}</span>:{" "}
           <span dir="ltr" style={{ unicodeBidi: "isolate" }} className="text-foreground">
-            {result.resolved.text}
+            <ChemText text={result.resolved.text} />
           </span>
         </p>
       )}
