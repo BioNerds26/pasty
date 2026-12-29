@@ -93,7 +93,7 @@ export default function BankSelectionQuestion({
       <div
         role="radiogroup"
         aria-label="Pick one item from the list"
-        dir={keyLabel === "letter" ? "ltr" : undefined}
+        dir={keyLabel === "letter" || keyLabel === "number" ? "ltr" : undefined}
         className="flex flex-wrap gap-2"
       >
         {bank.map((item) => {
@@ -120,7 +120,7 @@ export default function BankSelectionQuestion({
               {isWrongPick && <CircleX className="size-4" />}
               {!isAnswer && !isWrongPick && isChosen && <Check className="size-4" />}
               <span dir="ltr" style={{ unicodeBidi: "isolate" }} className="truncate">
-                {keyLabel === "letter" ? item.key : <ChemText text={chipLabel(item, keyLabel)} />}
+                {keyLabel === "letter" || keyLabel === "number" ? item.key : <ChemText text={chipLabel(item, keyLabel)} />}
               </span>
             </button>
           );

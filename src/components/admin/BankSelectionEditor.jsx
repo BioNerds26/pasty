@@ -89,6 +89,7 @@ export default function BankSelectionEditor({ value = {}, onChange }) {
             <option value="letter">حرف (A · B · C)</option>
             <option value="name">اسم المادة (ammonia)</option>
             <option value="symbol">رمز العنصر (Li)</option>
+            <option value="number">رقم من قائمة مرقّمة (1 · 2 · 3)</option>
           </select>
         </div>
 

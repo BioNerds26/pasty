@@ -39,8 +39,10 @@ export function parseFormula(raw) {
   let text = String(raw ?? "").trim();
   if (!text) return null;
 
-  // A coefficient is the run of digits before the first capital letter or bracket.
-  const coefMatch = /^(\d+)\s*(?=[A-Z(])/.exec(text);
+  // A coefficient is the run of digits before the first letter or bracket. Lowercase is in the
+  // set because an electron is written "2e–", and its coefficient counts: it was being read as
+  // part of the symbol, so the electron dropped out of the balance and out of the charge.
+  const coefMatch = /^(\d+)\s*(?=[A-Za-z(\[])/.exec(text);
   const coef = coefMatch ? Number(coefMatch[1]) : 1;
   if (coefMatch) text = text.slice(coefMatch[0].length);
 
@@ -54,6 +56,29 @@ export function parseFormula(raw) {
     const magnitude = tail[1] ? Number(tail[1]) : 1;
     charge = /[+\u2013-]/.test(tail[2]) && tail[2] !== "+" ? -magnitude : magnitude;
     text = text.slice(0, tail.index).trim();
+  }
+
+  // A hydrate is a sum of parts: "CuSO4•5H2O" is CuSO4 plus five H2O, and the number after the
+  // bullet multiplies only the part it sits in front of. Counting the bullet as a stray character
+  // gave one water instead of five, which is the atom count a balance is judged on.
+  const hydrateParts = splitHydrate(text);
+  if (hydrateParts.length > 1) {
+    const total = {};
+    let totalCharge = charge;
+    for (let index = 0; index < hydrateParts.length; index += 1) {
+      const part = hydrateParts[index];
+      const lead = index > 0 ? /^(\d+)\s*(?=[A-Z(])/.exec(part) : null;
+      const multiplier = lead ? Number(lead[1]) : 1;
+      const body = lead ? part.slice(lead[0].length).trim() : part;
+      const parsed = parseFormula(body);
+      if (!parsed) return null;
+      totalCharge += parsed.charge * multiplier;
+      for (const [element, count] of Object.entries(parsed.elements)) {
+        total[element] = (total[element] || 0) + count * multiplier;
+      }
+    }
+    if (Object.keys(total).length === 0) return null;
+    return { elements: total, charge: totalCharge, coef };
   }
 
   const elements = {};
@@ -107,6 +132,20 @@ export function parseFormula(raw) {
   return { elements, charge, coef };
 }
 
+// The parts of a hydrate: "CuSO4•5H2O" and "CuSO4.5H2O" both split into ["CuSO4", "5H2O"].
+function splitHydrate(text) {
+  const bullet = text
+    .split(/[\u2022*\u00b7]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (bullet.length > 1) return bullet;
+  const dotted = text
+    .split(/(?<=[A-Za-z0-9)\]])\s*\.\s*(?=\d)/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return dotted.length > 1 ? dotted : [text];
+}
+
 // Every atom on one side, multiplied by the coefficient.
 function sideAtoms(species) {
   const totals = {};
@@ -149,7 +188,16 @@ export function parseEquation(raw) {
   const readSide = (side) =>
     splitSpecies(side).map((part) => {
       const parsed = parseFormula(part);
-      return { formula: part.replace(/^\d+\s*(?=[A-Z(])/, "").trim(), coef: parsed ? parsed.coef : 1 };
+      // The coefficient can sit inside the printed text ("2e–"), and it has to leave the formula
+      // string, or the electron is counted once whatever the paper says.
+      const lead = /^(\d+)\s*(?=[A-Za-z(\[])/.exec(part);
+      const formula = (lead ? part.slice(lead[0].length) : part).trim();
+      const stateMatch = /\((aq|s|l|g)\)\s*$/i.exec(part);
+      return {
+        formula,
+        coef: parsed ? parsed.coef : 1,
+        state: stateMatch ? stateMatch[1].toLowerCase() : "",
+      };
     });
 
   return { left: readSide(leftText), right: readSide(rightText), arrow };
@@ -158,7 +206,7 @@ export function parseEquation(raw) {
 // Two equations are the same when both sides hold the same atoms and the same charge, whatever the
 // order and whatever the size of the coefficients (an equation multiplied through is the same
 // equation: 4H2 + 2O2 → 4H2O is 2H2 + O2 → 2H2O).
-export function sameEquation(a, b) {
+export function sameEquation(a, b, { requireState = false } = {}) {
   const pa = typeof a === "string" ? parseEquation(a) : a;
   const pb = typeof b === "string" ? parseEquation(b) : b;
   if (!pa || !pb) return false;
@@ -185,7 +233,10 @@ export function sameEquation(a, b) {
         .map((item) => {
           const parsed = parseFormula(item.formula);
           const counts = parsed ? Object.entries(parsed.elements).sort().map(([k, v]) => `${k}${v}`).join("") : "";
-          return `${counts}${parsed && parsed.charge ? parsed.charge : ""}`;
+          // When the paper asks for state symbols, they are part of the answer: a correct formula
+          // with the wrong state is not the equation the mark scheme printed.
+          const state = requireState ? `:${item.state || ""}` : "";
+          return `${counts}${parsed && parsed.charge ? parsed.charge : ""}${state}`;
         })
         .sort()
         .join("|");
@@ -212,7 +263,8 @@ export function gradeEquation(question, answer = "") {
   const maxMarks = Number(question?.max_marks) || 1;
   const accepted = Array.isArray(question?.options?.accepted) ? question.options.accepted : [];
   const text = String(answer ?? "").trim();
-  const isCorrect = Boolean(text) && accepted.some((candidate) => sameEquation(text, candidate));
+  const requireState = question?.options?.requireState === true;
+  const isCorrect = Boolean(text) && accepted.some((candidate) => sameEquation(text, candidate, { requireState }));
   return { score: isCorrect ? maxMarks : 0, maxMarks, isCorrect, answer: text, accepted };
 }
 
@@ -240,11 +292,34 @@ function assembleSide(species, answers, offset) {
   for (const item of species) {
     const given = item.given !== false && item.given !== undefined ? item.given : false;
     if (given) {
-      parts.push(`${item.coef ? item.coef : ""}${item.formula}`.trim());
+      // A printed part may carry its coefficient either in `coef` or inside the formula string;
+      // adding both would print "44FeCuS2".
+      const printed = String(item.formula ?? "").trim();
+      const withCoef = item.coef && !/^\d/.test(printed) ? `${item.coef}${printed}` : printed;
+      parts.push(withCoef);
       continue;
     }
     const answer = answers[offset + used] ?? {};
     used += 1;
+    // A coefficient-only blank: the species is printed and only its number is missing. It is a
+    // different question from a missing species, and the two are never mixed in one part.
+    if (item.coefBlank) {
+      const raw = String(answer.formula ?? "").trim() || String(answer.coef ?? "").trim();
+      const n = Number(raw.replace(/[^0-9]/g, ""));
+      if (!Number.isFinite(n) || n < 1) return { text: "", filled: used };
+      parts.push(`${n > 1 ? n : ""}${item.formula}`.trim());
+      continue;
+    }
+    // A state-only blank: the species is printed and only (s)/(l)/(g)/(aq) is missing.
+    if (item.stateBlank) {
+      const raw = String(answer.formula ?? "")
+        .replace(/[()]/g, "")
+        .trim()
+        .toLowerCase();
+      if (!/^(aq|s|l|g)$/.test(raw)) return { text: "", filled: used };
+      parts.push(`${item.formula}(${raw})`);
+      continue;
+    }
     const coef = Number(answer.coef);
     const formula = String(answer.formula ?? item.formula ?? "").trim();
     if (!formula) return { text: "", filled: used };
@@ -262,7 +337,10 @@ export function gradeComplete(question, answers = []) {
   const left = assembleSide(skeleton.left ?? [], list, 0);
   const right = assembleSide(skeleton.right ?? [], list, left.filled);
   const text = `${left.text} → ${right.text}`;
-  const isCorrect = Boolean(left.text && right.text) && accepted.some((candidate) => sameEquation(text, candidate));
+  const requireState = question?.options?.requireState === true;
+  const isCorrect =
+    Boolean(left.text && right.text) &&
+    accepted.some((candidate) => sameEquation(text, candidate, { requireState }));
 
   return { score: isCorrect ? maxMarks : 0, maxMarks, isCorrect, text, accepted };
 }

@@ -14,7 +14,9 @@
 // options:
 // {
 //   "type": "bank_selection",
-//   "keyLabel": "letter" | "name" | "symbol",   // what the student actually picks, and what a chip shows
+//   "keyLabel": "letter" | "name" | "symbol" | "number",  // what a chip shows, and what the
+//                                                          // student picks. A printed list is
+//                                                          // numbered, so the pick is the number.
 //   "bankHeader": "Some symbol equations and word equations, A to J, are shown.",
 //   "bank": [{ "key": "A", "text": "Fe3+ + 3OH– → Fe(OH)3" }, ...],
 //   "allowReuse": true,        // "Each ... may be used once, more than once or not at all"
@@ -22,7 +24,10 @@
 //   "accepted": ["C"]          // optional; defaults to the row's correct_option
 // }
 
-export const BANK_KEY_LABELS = ["letter", "name", "symbol"];
+// "number" is the commonest one in the printed papers: a numbered list (1 to 10) where the
+// answer is the number of the item. It is not the same as "name": the chip shows the number the
+// paper prints, and the name stays in the list above it.
+export const BANK_KEY_LABELS = ["letter", "name", "symbol", "number"];
 
 function parse(raw) {
   if (typeof raw === "string") {
@@ -111,6 +116,9 @@ export function validateBankSelection(options, { maxMarks = 0 } = {}) {
   if (keyLabel === "letter" && !keys.every((key) => /^[A-Z]$/.test(key))) {
     return { ok: false, error: "A letter bank needs single capital letters as keys." };
   }
+  if (keyLabel === "number" && !keys.every((key) => /^\d{1,2}$/.test(key))) {
+    return { ok: false, error: "A numbered bank needs the printed numbers as keys." };
+  }
   return { ok: true };
 }
 
@@ -118,7 +126,7 @@ export function validateBankSelection(options, { maxMarks = 0 } = {}) {
 // symbol. The full item text stays in the bank list above.
 export function chipLabel(item, keyLabel) {
   if (!item) return "";
-  if (keyLabel === "letter") return item.key;
+  if (keyLabel === "letter" || keyLabel === "number") return item.key;
   return item.label || item.text;
 }
 

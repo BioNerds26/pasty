@@ -4,6 +4,8 @@ import { CheckCircle2, CirclePlay, Eye, EyeOff, Trash2, XCircle } from "lucide-r
 import { chapterLabel } from "../lib/analytics";
 import { pointsOf } from "../lib/markScheme";
 import { normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
+import { normalizeBankSelection } from "../lib/bankSelection";
+import { BANK_SELECTION, resolveQuestionKind } from "../lib/questionKind";
 import { cx } from "../lib/utils";
 import Card from "./Card";
 import KeywordText from "./KeywordText";
@@ -54,6 +56,15 @@ export default function RevisionQuestionItem({
 
   const isMcq = q.format === "mcq";
   const isMcqTable = q.format === "mcq_table";
+  // A rule-marked row is written in the column, so without this the revision card would show the
+  // question and no answer at all.
+  const kind = resolveQuestionKind(q);
+  const bank = normalizeBankSelection(q?.options);
+  const acceptedKeys = bank.accepted.length
+    ? bank.accepted.map(String)
+    : q?.correct_option
+      ? [String(q.correct_option)]
+      : [];
   const isAnyMcq = isMcq || isMcqTable;
   const options = isMcq ? normalizeOptions(q.options) : [];
   const tableData = isMcqTable ? parseTableOptions(q.options) : { headers: [], rows: [] };
@@ -154,6 +165,39 @@ export default function RevisionQuestionItem({
             );
           })}
         </ul>
+      )}
+
+      {/* Printed list (pick from a bank): the item the mark scheme accepts is the answer */}
+      {kind === BANK_SELECTION && bank.bank.length > 0 && (
+        <div className="space-y-2">
+          {bank.bankHeader && <p className="text-xs text-muted-foreground">{bank.bankHeader}</p>}
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {bank.bank.map((item) => {
+              const isCorrect = revealed && acceptedKeys.includes(item.key);
+              return (
+                <li
+                  key={item.key}
+                  className={cx(
+                    "flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition",
+                    isCorrect
+                      ? "border-emerald-500 bg-emerald-500/10 text-foreground"
+                      : "border-border/60 bg-background/60 text-foreground/90"
+                  )}
+                >
+                  <span
+                    className={cx(
+                      "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold",
+                      isCorrect ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {bank.keyLabel === "letter" || bank.keyLabel === "number" ? item.key : item.label}
+                  </span>
+                  <span className="min-w-0 flex-1 leading-snug">{item.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {/* Table MCQ Options (always shown neutrally first; highlighted when revealed) */}
