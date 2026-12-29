@@ -1,4 +1,5 @@
-import { cleanGuestAnswers } from "./guestResult.js";
+import { canRemarkFromStoredAnswer, cleanGuestAnswers } from "./guestResult.js";
+import { resolveQuestionKind } from "./questionKind.js";
 import { BOARD_CONFIG } from "./practice";
 import { supabase } from "./supabase";
 
@@ -179,7 +180,7 @@ async function migrate(userId) {
   for (const part of chunks(ids, CHUNK)) {
     const { data, error } = await supabase
       .from("questions")
-      .select("id, format, correct_option, max_marks")
+      .select("id, format, options, correct_option, max_marks")
       .in("id", part);
     if (error) return { saved: 0, error: true }; // keep the guest answers, try again next time
     for (const q of data) byId.set(q.id, q);
@@ -189,7 +190,11 @@ async function migrate(userId) {
   const rows = [];
   for (const e of entries) {
     const q = byId.get(e.questionId);
-    if (!q || q.format !== "mcq") continue; // removed, locked, another board, or not multiple choice: skip
+    if (!q) continue; // removed, locked, or another board: skip
+    // A question the visitor answered by picking a key can be re-marked here. That is multiple
+    // choice, and a bank-selection row, whose kind lives in options.type rather than in format.
+    const kind = resolveQuestionKind(q);
+    if (!canRemarkFromStoredAnswer({ format: q.format, kind }, e)) continue;
     const correct = String(e.selected) === String(q.correct_option);
     rows.push({
       user_id: userId,

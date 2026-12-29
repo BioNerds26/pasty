@@ -18,6 +18,7 @@ import {
   ruleMarkedKind,
 } from "../src/lib/writtenFormats.js";
 import { BANK_SELECTION, resolveQuestionKind } from "../src/lib/questionKind.js";
+import { canRemarkFromStoredAnswer } from "../src/lib/guestResult.js";
 
 const OPTIONS = {
   type: "bank_selection",
@@ -90,4 +91,34 @@ test("a row that names the kind but cannot be answered falls back instead of bre
   const halfBuilt = { format: "written", correct_option: "Z", options: { ...OPTIONS, accepted: ["Z"] } };
   assert.equal(resolveQuestionKind(halfBuilt), null, "a key that is not in the bank must fall back");
   assert.equal(resolveQuestionKind({ format: "written", options: { ...OPTIONS, bank: [] } }), null);
+});
+
+/* --------------------------- what a guest's answers keep --------------------------- */
+
+test("a guest's bank-selection answer is kept when they sign up", () => {
+  const question = { format: "written", correct_option: "B", options: OPTIONS };
+  const kind = resolveQuestionKind(question);
+  assert.equal(kind, BANK_SELECTION);
+  assert.equal(canRemarkFromStoredAnswer({ format: question.format, kind }, { selected: "B" }), true);
+});
+
+test("a guest's typed equation is not saved as a zero", () => {
+  // There is no key to compare a typed equation with, so the answer is left behind rather than
+  // recorded as wrong.
+  const kind = resolveQuestionKind({
+    format: "written",
+    options: { type: "equation", mode: "complete", skeleton: { left: [{ formula: "H2O", given: true }], right: [{ formula: "H2", given: false }] }, accepted: ["2H2O -> 2H2 + O2"] },
+  });
+  assert.equal(kind, "equation_complete");
+  assert.equal(canRemarkFromStoredAnswer({ format: "written", kind }, { selected: "2H2O -> 2H2 + O2" }), false);
+});
+
+test("an answer with nothing picked is never re-marked", () => {
+  assert.equal(canRemarkFromStoredAnswer({ format: "mcq", kind: null }, { selected: undefined }), false);
+  assert.equal(canRemarkFromStoredAnswer({ format: "mcq", kind: null }, { selected: "" }), false);
+  assert.equal(canRemarkFromStoredAnswer(null, { selected: "B" }), false);
+});
+
+test("plain multiple choice still migrates", () => {
+  assert.equal(canRemarkFromStoredAnswer({ format: "mcq", kind: null }, { selected: "C" }), true);
 });
