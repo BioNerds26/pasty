@@ -3,6 +3,7 @@ import { Check, ChevronDown, LoaderCircle, Sparkles, TriangleAlert } from "lucid
 
 import { useAuth } from "../lib/auth";
 import { pointsOf } from "../lib/markScheme";
+import { resolveQuestionKind } from "../lib/questionKind";
 import { supabase } from "../lib/supabase";
 import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
@@ -433,8 +434,15 @@ function Panel({ question, answer }) {
 }
 
 export default function AiGraderBox({ question, mode, guest = false, answer = "" }) {
+  // A rule-marked kind is 'written' in the column and graded from its own key, so it must never
+  // reach the AI grader: the student gets a right or wrong answer, not a second opinion.
   const eligible =
-    !guest && mode === "tutor" && question?.format === "written" && question?.id && hasTextScheme(question);
+    !guest &&
+    mode === "tutor" &&
+    question?.format === "written" &&
+    question?.id &&
+    hasTextScheme(question) &&
+    !resolveQuestionKind(question);
   if (!eligible) return null;
   return <Panel key={question.id} question={question} answer={answer} />;
 }

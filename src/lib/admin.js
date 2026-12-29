@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
 import { normalizeMatchingOptions } from "./matching";
 import { normalizeTickTableOptions } from "./tickTable";
 import { structuredFormatOptions } from "./formatPayload";
-import { JSON_OPTION_FORMATS } from "./writtenFormats";
+import { JSON_OPTION_FORMATS, ruleMarkedKind } from "./writtenFormats";
 
 export const BUCKET = "question-images";
 export const MAX_IMAGE_MB = 5;
@@ -113,8 +113,12 @@ export function formFromQuestion(q) {
     board: q.board,
     paper: q.paper,
     format: q.format,
+    // A rule-marked row is 'written' in the column and carries its kind in options.type, so the
+    // editor has to read it back out of options rather than only for the structured formats.
     formatOptionsJson:
-      JSON_OPTION_FORMATS.includes(q.format) && q.options && typeof q.options === "object"
+      (JSON_OPTION_FORMATS.includes(q.format) || ruleMarkedKind(q.options)) &&
+      q.options &&
+      typeof q.options === "object"
         ? JSON.stringify(q.options, null, 2)
         : "",
     topicId: q.topic_id == null ? "" : String(q.topic_id),
@@ -181,7 +185,10 @@ export function buildPayload(f) {
   const mcq = f.format === "mcq";
   const tickTable = f.format === "tick_table";
   const matching = f.format === "matching";
-  const jsonOptions = JSON_OPTION_FORMATS.includes(f.format);
+  // A rule-marked kind is authored inside a written row: format stays the column value the
+  // database accepts, and the kind travels in options.type.
+  const ruleKind = f.format === "written" ? ruleMarkedKind(f.formatOptionsJson) : "";
+  const jsonOptions = JSON_OPTION_FORMATS.includes(f.format) || Boolean(ruleKind);
   const text = (v) => (v.trim() ? v.trim() : null);
 
   if (!f.topicId) return { error: "Choose a chapter." };
@@ -265,7 +272,7 @@ export function buildPayload(f) {
       correct: cleanCorrect,
     };
   } else if (jsonOptions) {
-    const built = structuredFormatOptions(f.format, f.formatOptionsJson, {
+    const built = structuredFormatOptions(ruleKind || f.format, f.formatOptionsJson, {
       maxMarks: Number(f.maxMarks) || 0,
     });
     if (built.error) return { error: built.error };
@@ -316,7 +323,9 @@ export function buildPayload(f) {
       stem: f.stem.trim(),
       stem_image_urls: f.stemImages,
       options,
-      correct_option: mcq ? f.correct : null,
+      // A bank-selection key is also the row's correct_option, so every reader that only knows
+      // about correct_option (guest migration, stats) still sees the right answer.
+      correct_option: mcq ? f.correct : ruleKind === "bank_selection" ? (options?.accepted?.[0] ?? null) : null,
       mark_scheme: isWritten ? text(f.markScheme) : null,
       mark_scheme_points: points,
       mark_scheme_image_urls: isWritten ? f.markSchemeImages : [],

@@ -8,6 +8,20 @@ import { readFileSync, writeFileSync } from "node:fs";
 const [, , inPath, outPath] = process.argv;
 const { summary, rows } = JSON.parse(readFileSync(inPath, "utf8"));
 
+// question_format is an enum. A row whose format is not one of its values makes the whole insert
+// fail, so it is caught here instead of in the database.
+const DB_QUESTION_FORMATS = ["mcq", "written", "tick_table", "matching", "mcq_table", "complete_table", "label_diagram"];
+for (const row of rows) {
+  if (!DB_QUESTION_FORMATS.includes(row.format)) {
+    console.error(`row ${row.source_code}: format "${row.format}" is not a question_format value`);
+    process.exit(1);
+  }
+  if (!row.options || typeof row.options !== "object") {
+    console.error(`row ${row.source_code}: no options object, so the card would fall back to a blank shape`);
+    process.exit(1);
+  }
+}
+
 const q = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
 const lines = [

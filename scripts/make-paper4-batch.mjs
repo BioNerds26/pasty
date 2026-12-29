@@ -42,7 +42,10 @@ for (const block of spec.blocks) {
     rows.push({
       board: "cambridge_0620",
       paper: "paper_4",
-      format: "bank_selection",
+      // The database's question_format enum has no value for a rule-marked kind, and a Paper 4
+      // row is 'written' there. The kind travels in options.type, which is where the card reads
+      // it before it ever looks at format.
+      format: "written",
       year: block.year,
       session: block.session,
       variant: block.variant,
