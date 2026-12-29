@@ -17,14 +17,17 @@ import {
 import { countPoints } from "../../lib/markScheme";
 import { suggestFormat } from "../../lib/formatSuggester";
 import {
+  ANSWER_KIND_LABELS,
   FORMAT_LABELS,
   formatOptionsForPaper,
   isMcqPaper,
   JSON_OPTION_FORMATS,
   nextFormatForPaper,
   parseFormatOptions,
+  ruleMarkedKind,
 } from "../../lib/writtenFormats";
 import { BOARDS, configFor, getYouTubeId } from "../../lib/practice";
+import BankSelectionEditor from "./BankSelectionEditor";
 import { supabase } from "../../lib/supabase";
 import { cx } from "../../lib/utils";
 
@@ -157,6 +160,17 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
   const matching = form.format === "matching";
   const structured = JSON_OPTION_FORMATS.includes(form.format);
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+
+  // The rule-marked kind lives in the format settings, never in `format`: the column is an enum
+  // and a kind is not one of its values.
+  const answerKind = form.format === "written" ? ruleMarkedKind(form.formatOptionsJson) : "";
+  const setAnswerKind = (kind) =>
+    setForm((f) => {
+      const parsed = parseFormatOptions(f.formatOptionsJson ?? "");
+      const base = parsed.error ? {} : parsed.value;
+      if (!kind) return { ...f, formatOptionsJson: "" };
+      return { ...f, formatOptionsJson: JSON.stringify({ ...base, type: kind }) };
+    });
 
   const formatOptionsError =
     structured && String(form.formatOptionsJson ?? "").trim()
@@ -375,6 +389,27 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             </Field>
           )}
 
+          {form.format === "written" && (
+            <Field
+              label="Answer type"
+              id="q-answer-kind"
+              hint="A rule-marked type is graded by the app from the key you give it, never by AI."
+            >
+              <select
+                id="q-answer-kind"
+                value={answerKind}
+                onChange={(e) => setAnswerKind(e.target.value)}
+                className={inputClass}
+              >
+                {Object.entries(ANSWER_KIND_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
           {structured && (
             <div className="sm:col-span-2 lg:col-span-3">
               <Field
@@ -394,6 +429,18 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               {formatOptionsError && (
                 <p className="mt-1 text-xs text-red-600">{formatOptionsError}</p>
               )}
+            </div>
+          )}
+
+          {answerKind === "bank_selection" && (
+            <div className="sm:col-span-2 lg:col-span-3">
+              <BankSelectionEditor
+                value={(() => {
+                  const parsed = parseFormatOptions(form.formatOptionsJson ?? "");
+                  return parsed.error ? {} : parsed.value;
+                })()}
+                onChange={({ options }) => set("formatOptionsJson", JSON.stringify(options))}
+              />
             </div>
           )}
 

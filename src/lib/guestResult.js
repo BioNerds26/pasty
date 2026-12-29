@@ -47,6 +47,21 @@ export function cleanGuestAnswer(a, now, maxAge) {
   return out;
 }
 
+// Which stored guest answers the account can re-mark after sign-up.
+//
+// A guest answer keeps what the visitor picked (`selected`), never the sentence they typed, so the
+// account can only re-mark a question whose answer is a key it can compare with correct_option:
+// multiple choice, and a rule-marked kind that is marked the same way (pick from a printed list).
+// An equation answer has no key to compare, so re-marking it would turn a right answer into a zero;
+// those answers are left behind rather than saved wrong.
+export function canRemarkFromStoredAnswer(question, answer) {
+  if (!question || !answer) return false;
+  const selected = answer.selected;
+  if (selected == null || String(selected).trim() === "") return false;
+  if (question.format === "mcq") return true;
+  return question.kind === "bank_selection";
+}
+
 export function cleanGuestAnswers(list, now, maxAge, limit = 400) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();

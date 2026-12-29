@@ -3,6 +3,8 @@
 // Which answer formats a paper may hold, and how an imported row's own format is read.
 // Kept separate from admin.js so the rules can be tested without a Supabase client.
 
+import { validateBankSelection } from "./bankSelection.js";
+
 export const FORMAT_LABELS = {
   mcq: "Multiple choice",
   written: "Written",
@@ -12,6 +14,7 @@ export const FORMAT_LABELS = {
   distinct_answers: "Two or more distinct answers (Auto-graded)",
   numeric: "Number with a unit (Auto-graded)",
   comparison: "Paired comparison (Auto-graded)",
+  bank_selection: "Pick from a printed list (Auto-graded)",
 };
 
 // Formats that replace the free-text box on a written paper.
@@ -20,9 +23,12 @@ export const STRUCTURED_WRITTEN_FORMATS = ["distinct_answers", "numeric", "compa
 // Formats whose settings the admin writes as one JSON object in the form, and that buildPayload
 // reads through structuredFormatOptions(). complete_table is here rather than in
 // STRUCTURED_WRITTEN_FORMATS because its own editor is the table itself, not a mark-scheme box.
-export const JSON_OPTION_FORMATS = [...STRUCTURED_WRITTEN_FORMATS, "complete_table"];
+export const JSON_OPTION_FORMATS = [...STRUCTURED_WRITTEN_FORMATS, "complete_table", "bank_selection"];
 
-// Everything an admin may pick for a written paper.
+// Everything an admin may pick for a written paper. This is the `format` column, and the column is
+// an enum in the database: a value that is not in question_format cannot be saved at all. So the
+// rule-marked kinds are not here. A bank-selection question is a written row whose kind lives in
+// options.type, which is what the card reads before it looks at format.
 export const WRITTEN_PAPER_FORMATS = [
   "written",
   "tick_table",
@@ -30,6 +36,44 @@ export const WRITTEN_PAPER_FORMATS = [
   "complete_table",
   ...STRUCTURED_WRITTEN_FORMATS,
 ];
+
+// Every value the database's question_format enum accepts. Nothing may be saved with a format
+// outside this list: the enum rejects the whole insert, not just the column. A rule-marked kind is
+// not here, which is why it travels in options.type instead.
+export const DB_QUESTION_FORMATS = [
+  "mcq",
+  "written",
+  "tick_table",
+  "matching",
+  "mcq_table",
+  "complete_table",
+  "label_diagram",
+];
+
+// The kinds that are graded by rules, kept inside options.type on a written row.
+export const RULE_MARKED_KINDS = ["bank_selection"];
+
+// The answer-type choices for a written row. Empty is the ordinary free-text answer.
+export const ANSWER_KIND_LABELS = {
+  "": "Free text (marked against the mark scheme)",
+  bank_selection: "Pick from a printed list (Auto-graded)",
+};
+
+// The rule-marked kind an options object or a format-options JSON string carries, or "".
+export function ruleMarkedKind(optionsOrJson) {
+  let value = optionsOrJson;
+  if (typeof value === "string") {
+    const raw = value.trim();
+    if (!raw) return "";
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return "";
+    }
+  }
+  const type = String(value?.type ?? "").trim();
+  return RULE_MARKED_KINDS.includes(type) ? type : "";
+}
 
 // Formats a bulk import row may claim and actually get. The importer can only fill the
 // option shapes it understands, so the older structured formats are not honoured here.
@@ -227,6 +271,20 @@ export function validateFormatOptions(format, options, { maxMarks = 0 } = {}) {
       };
     }
     return { ok: true, value: { ...o, groups } };
+  }
+
+  if (format === "bank_selection") {
+    const checked = validateBankSelection(o, { maxMarks: cap });
+    if (!checked.ok) return { ok: false, error: checked.error };
+    const accepted = textList(o.accepted);
+    if (!accepted.length) return { ok: false, error: "Pick the key this part accepts." };
+    const keys = (Array.isArray(o.bank) ? o.bank : []).map((item) => String(item?.key ?? ""));
+    for (const key of accepted) {
+      if (!keys.includes(key)) {
+        return { ok: false, error: `The accepted key "${key}" is not in the bank.` };
+      }
+    }
+    return { ok: true, value: { ...o, accepted } };
   }
 
   return { ok: false, error: `Unknown format: ${format}.` };
