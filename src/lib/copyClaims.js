@@ -77,3 +77,11 @@ export const GUEST_RESULTS_SIGNUP_EN =
   "Register to unlock the other free topics, the right answer behind each miss, the mark scheme on written questions, and a study plan built around you.";
 export const GUEST_RESULTS_SIGNUP_AR =
   "سجّل عشان تفتح باقي التوبيكس المجانية، والإجابة الصح ورا كل غلطة، ومارك سكيم الأسئلة المكتوبة، وخطة دراسة مناسبة ليك";
+
+// A guest's answers move to their account when they register, except a typed equation: the answer
+// is re-marked from the option they picked, and a typed equation has no option to re-mark, so it is
+// left behind rather than saved as a zero. Saying nothing would look like the site lost their work.
+export const GUEST_EQUATION_SIGNUP_AR =
+  "إجابة المعادلة مش بتتنقل مع الحساب — اكتبها تاني بعد التسجيل وهنصححها لك على طول.";
+export const GUEST_EQUATION_SIGNUP_EN =
+  "Your typed equation does not carry over to the account. Write it again after you register and it is marked straight away.";

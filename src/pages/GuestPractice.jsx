@@ -6,8 +6,14 @@ import MissAnswer from "../components/MissAnswer";
 import QuestionCard from "../components/QuestionCard";
 import QuestionSkeleton from "../components/QuestionSkeleton";
 import { useAuth } from "../lib/auth";
+import { EQUATION_BALANCE, EQUATION_COMPLETE, EQUATION_WRITE, resolveQuestionKind } from "../lib/questionKind";
 import { GUEST_FIRST_SET, GUEST_SET_SIZE, readGuest, writeGuest } from "../lib/guest";
-import { GUEST_RESULTS_SIGNUP_AR, GUEST_RESULTS_SIGNUP_EN } from "../lib/copyClaims";
+import {
+  GUEST_EQUATION_SIGNUP_AR,
+  GUEST_EQUATION_SIGNUP_EN,
+  GUEST_RESULTS_SIGNUP_AR,
+  GUEST_RESULTS_SIGNUP_EN,
+} from "../lib/copyClaims";
 import { isAutoMarked, missesByChapter, statusFromMarks, summariseGuestSet } from "../lib/guestResult";
 import { markSchemePlan } from "../lib/markScheme";
 import { BOARD_CONFIG, VISIBLE_BOARDS, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
@@ -327,6 +333,17 @@ function GuestSession({ board }) {
   );
   const answerOf = useMemo(() => new Map((session?.answers ?? []).map((a) => [a.questionId, a])), [session]);
 
+  // How many of this set's answers are a typed equation. Those are the only ones that cannot be
+  // re-marked on the account, so the result screen says so once, instead of staying silent.
+  const equationAnswers = useMemo(() => {
+    let count = 0;
+    for (const id of answerOf.keys()) {
+      const kind = resolveQuestionKind(byId.get(id));
+      if (kind === EQUATION_COMPLETE || kind === EQUATION_BALANCE || kind === EQUATION_WRITE) count += 1;
+    }
+    return count;
+  }, [answerOf, byId]);
+
   // What the visitor was awarded, not just whether the card looked happy: the result screen is marked in
   // marks, so every answer carries its own. An answer with no mark against it is not recorded at all.
   const record = useCallback((questionId, result, selected, scored) => {
@@ -477,6 +494,18 @@ function GuestSession({ board }) {
           )}
 
           <WhereTheMarksWent questions={questions} answers={session?.answers ?? []} />
+
+          {/* An equation answer has no option to re-mark, so it is the one thing that does not move
+              to the account. Saying so is the difference between "your work is safe" and "your work
+              vanished". */}
+          {equationAnswers > 0 && (
+            <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+              <p dir="rtl" lang="ar" className="text-sm font-medium leading-relaxed">
+                {GUEST_EQUATION_SIGNUP_AR}
+              </p>
+              <p className="mt-1.5 text-xs text-muted-foreground">{GUEST_EQUATION_SIGNUP_EN}</p>
+            </div>
+          )}
 
           <div className="mt-8 rounded-xl bg-muted/50 p-4">
             <p dir="rtl" lang="ar" className="text-base font-medium leading-relaxed">
