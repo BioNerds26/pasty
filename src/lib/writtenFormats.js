@@ -3,6 +3,8 @@
 // Which answer formats a paper may hold, and how an imported row's own format is read.
 // Kept separate from admin.js so the rules can be tested without a Supabase client.
 
+import { validateBankSelection } from "./bankSelection.js";
+
 export const FORMAT_LABELS = {
   mcq: "Multiple choice",
   written: "Written",
@@ -12,6 +14,7 @@ export const FORMAT_LABELS = {
   distinct_answers: "Two or more distinct answers (Auto-graded)",
   numeric: "Number with a unit (Auto-graded)",
   comparison: "Paired comparison (Auto-graded)",
+  bank_selection: "Pick from a printed list (Auto-graded)",
 };
 
 // Formats that replace the free-text box on a written paper.
@@ -20,7 +23,7 @@ export const STRUCTURED_WRITTEN_FORMATS = ["distinct_answers", "numeric", "compa
 // Formats whose settings the admin writes as one JSON object in the form, and that buildPayload
 // reads through structuredFormatOptions(). complete_table is here rather than in
 // STRUCTURED_WRITTEN_FORMATS because its own editor is the table itself, not a mark-scheme box.
-export const JSON_OPTION_FORMATS = [...STRUCTURED_WRITTEN_FORMATS, "complete_table"];
+export const JSON_OPTION_FORMATS = [...STRUCTURED_WRITTEN_FORMATS, "complete_table", "bank_selection"];
 
 // Everything an admin may pick for a written paper.
 export const WRITTEN_PAPER_FORMATS = [
@@ -28,6 +31,7 @@ export const WRITTEN_PAPER_FORMATS = [
   "tick_table",
   "matching",
   "complete_table",
+  "bank_selection",
   ...STRUCTURED_WRITTEN_FORMATS,
 ];
 
@@ -227,6 +231,20 @@ export function validateFormatOptions(format, options, { maxMarks = 0 } = {}) {
       };
     }
     return { ok: true, value: { ...o, groups } };
+  }
+
+  if (format === "bank_selection") {
+    const checked = validateBankSelection(o, { maxMarks: cap });
+    if (!checked.ok) return { ok: false, error: checked.error };
+    const accepted = textList(o.accepted);
+    if (!accepted.length) return { ok: false, error: "Pick the key this part accepts." };
+    const keys = (Array.isArray(o.bank) ? o.bank : []).map((item) => String(item?.key ?? ""));
+    for (const key of accepted) {
+      if (!keys.includes(key)) {
+        return { ok: false, error: `The accepted key "${key}" is not in the bank.` };
+      }
+    }
+    return { ok: true, value: { ...o, accepted } };
   }
 
   return { ok: false, error: `Unknown format: ${format}.` };

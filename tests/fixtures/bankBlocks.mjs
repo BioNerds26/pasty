@@ -1,9 +1,12 @@
-// Three real bank blocks, read off the printed papers. Every key here is one I can defend from the
-// paper itself: the list is printed, and the answer is the item the statement describes.
+// Five real bank blocks, read off the printed question papers and keyed from that session's own
+// Cambridge mark scheme. Nothing here is inferred from chemistry: each key is the line the mark
+// scheme prints for that part.
 //
-// 0620/41 Oct/Nov 2023 question 1(f) ("produced in the test for nitrate ions") is left out on
-// purpose: the answer is ammonia, but I have not seen that session's mark scheme, and a fixture is
-// not the place to guess a key.
+// Two things the real papers force, and the fixture keeps rather than smooths over:
+//   * 0620/41 O/N 21 1(a)(v) prints "zinc or copper" — two accepted answers for one mark, which is
+//     why the row carries `accepted[]` and not a single correct_option.
+//   * 0620/41 M/J 22 1(c) asks for two products of fermentation and is worth 2 marks, so it is not a
+//     bank part at all: the format is one mark per part, and that part is left out.
 
 export const BLOCKS = [
   {
@@ -74,12 +77,71 @@ export const BLOCKS = [
       { key: "7", text: "sulfur dioxide", label: "sulfur dioxide" },
       { key: "8", text: "xenon", label: "xenon" },
     ],
+    // Keys read from 0620/41 O/N 2023 mark scheme, question 1.
     parts: [
       { part: "(a)", text: "causes acid rain", key: "7" },
       { part: "(b)", text: "forms an alkaline solution when dissolved in water", key: "1" },
       { part: "(c)", text: "is inert", key: "8" },
       { part: "(d)", text: "is a product of photosynthesis", key: "6" },
       { part: "(e)", text: "can form a polymer", key: "4" },
+      { part: "(f)", text: "is produced in the test for nitrate ions", key: "1" },
+    ],
+  },
+  {
+    id: "0620_41_on21_q1a",
+    paper: "0620/41",
+    session: "Oct/Nov 2021",
+    header:
+      "Some elements are shown in the order they appear in the reactivity series. The most reactive element is at the top.",
+    keyLabel: "name",
+    bank: [
+      { key: "1", text: "sodium", label: "sodium" },
+      { key: "2", text: "calcium", label: "calcium" },
+      { key: "3", text: "magnesium", label: "magnesium" },
+      { key: "4", text: "aluminium", label: "aluminium" },
+      { key: "5", text: "zinc", label: "zinc" },
+      { key: "6", text: "iron", label: "iron" },
+      { key: "7", text: "hydrogen", label: "hydrogen" },
+      { key: "8", text: "copper", label: "copper" },
+    ],
+    // 1(a)(v) is the mark scheme's "zinc or copper": two accepted answers for one mark.
+    parts: [
+      { part: "(i)", text: "a non-metal", key: "7" },
+      { part: "(ii)", text: "a metal which is stored under oil", key: "1" },
+      { part: "(iii)", text: "the main component of steel", key: "6" },
+      { part: "(iv)", text: "a metal with three electrons in the outer shell of its atoms", key: "4" },
+      { part: "(v)", text: "a metal found in brass", key: "5", accepted: ["5", "8"] },
+      { part: "(vi)", text: "a metal that forms chlorides of the type XCl2 and XCl3", key: "6" },
+    ],
+  },
+  {
+    id: "0620_41_mj22_q1",
+    paper: "0620/41",
+    session: "May/June 2022",
+    header: "A list of substances is shown.",
+    keyLabel: "name",
+    bank: [
+      { key: "1", text: "aluminium oxide", label: "aluminium oxide" },
+      { key: "2", text: "carbon dioxide", label: "carbon dioxide" },
+      { key: "3", text: "chlorine", label: "chlorine" },
+      { key: "4", text: "diamond", label: "diamond" },
+      { key: "5", text: "ethanol", label: "ethanol" },
+      { key: "6", text: "glucose", label: "glucose" },
+      { key: "7", text: "iron(III) oxide", label: "iron(III) oxide" },
+      { key: "8", text: "limestone", label: "limestone" },
+      { key: "9", text: "nitrogen", label: "nitrogen" },
+      { key: "10", text: "oxygen", label: "oxygen" },
+    ],
+    // Part (c) — "are two products of fermentation", worth 2 marks — is not here on purpose: a bank
+    // part is one mark, and a two-mark part is a written answer.
+    parts: [
+      { part: "(a)", text: "is a reactant in photosynthesis", key: "2" },
+      { part: "(b)", text: "is the main constituent of bauxite", key: "1" },
+      { part: "(d)", text: "is used as a fuel", key: "5" },
+      { part: "(e)", text: "is a gas used to convert iron into steel", key: "10" },
+      { part: "(f)", text: "is a greenhouse gas", key: "2" },
+      { part: "(g)", text: "is a gas that is approximately 78% of clean, dry air", key: "9" },
+      { part: "(h)", text: "is a form of carbon", key: "4" },
     ],
   },
 ];
@@ -96,6 +158,7 @@ export function rowFor(block, part) {
       bank: block.bank,
       allowReuse: true,
       shuffle: false,
+      ...(part.accepted ? { accepted: part.accepted } : {}),
     },
   };
 }

@@ -25,6 +25,7 @@ import {
   parseFormatOptions,
 } from "../../lib/writtenFormats";
 import { BOARDS, configFor, getYouTubeId } from "../../lib/practice";
+import BankSelectionEditor from "./BankSelectionEditor";
 import { supabase } from "../../lib/supabase";
 import { cx } from "../../lib/utils";
 
@@ -375,7 +376,7 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
             </Field>
           )}
 
-          {structured && (
+          {structured && form.format !== "bank_selection" && (
             <div className="sm:col-span-2 lg:col-span-3">
               <Field
                 label="Format settings (JSON)"
@@ -394,6 +395,18 @@ export default function QuestionForm({ editing, onSaved, onCancel }) {
               {formatOptionsError && (
                 <p className="mt-1 text-xs text-red-600">{formatOptionsError}</p>
               )}
+            </div>
+          )}
+
+          {form.format === "bank_selection" && (
+            <div className="sm:col-span-2 lg:col-span-3">
+              <BankSelectionEditor
+                value={(() => {
+                  const parsed = parseFormatOptions(form.formatOptionsJson ?? "");
+                  return parsed.error ? {} : parsed.value;
+                })()}
+                onChange={({ options }) => set("formatOptionsJson", JSON.stringify(options))}
+              />
             </div>
           )}
 
