@@ -94,10 +94,58 @@ export const BOARD_CONFIG = {
       },
     ],
   },
+  cambridge_0625: {
+    value: "cambridge_0625",
+    label: "Cambridge IGCSE 0625",
+    short: "Cambridge 0625",
+    // Not offered at signup until the 0625 questions are published. Pages and the admin still see it.
+    hidden: true,
+    blurb: "Paper 2 (Extended multiple choice)",
+    hasVariants: true,
+    sessions: [
+      { value: "feb_mar", label: "Feb/March" },
+      { value: "may_jun", label: "May/June" },
+      { value: "oct_nov", label: "Oct/Nov" },
+    ],
+    papers: [
+      {
+        value: "paper_2",
+        short: "Paper 2",
+        name: "Multiple Choice (Extended)",
+        blurb: "Pick A, B, C or D and get instant feedback.",
+      },
+    ],
+  },
+  cambridge_0620: {
+    value: "cambridge_0620",
+    label: "Cambridge IGCSE 0620",
+    short: "Cambridge 0620",
+    // Not offered at signup until the 0620 chapters and questions exist. Pages and the admin still see it.
+    hidden: true,
+    blurb: "Paper 2 (Extended multiple choice)",
+    hasVariants: true,
+    sessions: [
+      { value: "feb_mar", label: "Feb/March" },
+      { value: "may_jun", label: "May/June" },
+      { value: "oct_nov", label: "Oct/Nov" },
+    ],
+    papers: [
+      {
+        value: "paper_2",
+        short: "Paper 2",
+        name: "Multiple Choice (Extended)",
+        blurb: "Pick A, B, C or D and get instant feedback.",
+      },
+    ],
+  },
 };
 
 // For the signup picker
 export const BOARDS = Object.values(BOARD_CONFIG);
+// The boards a student or a guest may pick anywhere on the site. A board marked hidden: true keeps its
+// pages and its admin screens but is not offered to students, so nobody can choose a board that has no
+// questions yet. Publishing a board is one line: delete its hidden: true.
+export const VISIBLE_BOARDS = BOARDS.filter((b) => !b.hidden);
 
 // Falls back to Cambridge only to avoid a crash; the signed-in student's board is always set.
 export const configFor = (board) => BOARD_CONFIG[board] ?? BOARD_CONFIG.cambridge_0610;

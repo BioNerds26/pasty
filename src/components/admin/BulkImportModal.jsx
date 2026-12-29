@@ -323,7 +323,7 @@ export default function BulkImportModal({ open, onClose, onImported }) {
           <details className="rounded-xl border border-border px-4 py-3 text-sm">
             <summary className="cursor-pointer font-medium">Chapter list (chapter_id and chapter_number)</summary>
             {topicsError && <p className="mt-2 text-xs text-destructive">{topicsError}</p>}
-            {["cambridge_0610", "edexcel_4bi1"].map((board) => (
+            {["cambridge_0610", "cambridge_0625", "cambridge_0620", "edexcel_4bi1"].map((board) => (
               <div key={board} className="mt-3">
                 <div className="text-xs font-semibold">
                   {configFor(board).short} — <code>{board}</code>

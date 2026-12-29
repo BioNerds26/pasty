@@ -6,7 +6,7 @@ import { AuthLayout, Field, FormError, inputClass } from "../components/AuthLayo
 import DodoSays from "../components/DodoSays";
 import { guestAnswerCount, guestBoard } from "../lib/guest";
 import { normalizeRef, readStoredRef, storeRef } from "../lib/referral";
-import { BOARDS, boardLabel } from "../lib/practice";
+import { VISIBLE_BOARDS, boardLabel } from "../lib/practice";
 import { supabase } from "../lib/supabase";
 import { cx } from "../lib/utils";
 import {
@@ -25,7 +25,7 @@ export const DODO_SIGNUP_LINE = "I'm Dodo. What are you studying?";
 
 // The board to preselect: from the link (/signup?board=...) first, otherwise the one practised as a guest
 function initialBoard(fromLink) {
-  const known = (value) => BOARDS.some((b) => b.value === value);
+  const known = (value) => VISIBLE_BOARDS.some((b) => b.value === value);
   if (known(fromLink)) return fromLink;
   const saved = guestBoard();
   return known(saved) ? saved : "";
@@ -113,7 +113,7 @@ export default function Signup() {
     const username = normalizeUsername(form.username);
     const email = normalizeEmail(form.email);
 
-    if (!BOARDS.some((b) => b.value === form.board)) {
+    if (!VISIBLE_BOARDS.some((b) => b.value === form.board)) {
       setError("Choose your exam board: Cambridge IGCSE 0610 or Edexcel IGCSE 4BI1.");
       return;
     }
@@ -256,7 +256,7 @@ export default function Signup() {
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">What are you studying?</legend>
           <div role="radiogroup" aria-label="Exam board" className="grid gap-3">
-            {BOARDS.map((b) => {
+            {VISIBLE_BOARDS.map((b) => {
               const selected = form.board === b.value;
               return (
                 <button

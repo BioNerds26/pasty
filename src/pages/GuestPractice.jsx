@@ -10,7 +10,7 @@ import { GUEST_FIRST_SET, GUEST_SET_SIZE, readGuest, writeGuest } from "../lib/g
 import { GUEST_RESULTS_SIGNUP_AR, GUEST_RESULTS_SIGNUP_EN } from "../lib/copyClaims";
 import { isAutoMarked, missesByChapter, statusFromMarks, summariseGuestSet } from "../lib/guestResult";
 import { markSchemePlan } from "../lib/markScheme";
-import { BOARD_CONFIG, BOARDS, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
+import { BOARD_CONFIG, VISIBLE_BOARDS, normalizeOptions, paperShort, sessionLabel } from "../lib/practice";
 import { withOneRetry } from "../lib/retry";
 import { MAX_FETCH, shuffled } from "../lib/questionSet";
 import { supabase } from "../lib/supabase";
@@ -215,7 +215,7 @@ function BoardPicker() {
       <h1 className="text-xl font-semibold tracking-tight">Practice for free · no account needed</h1>
       <p className="mt-1.5 text-sm text-muted-foreground">Choose the exam board you sit.</p>
       <div className="mt-6 flex flex-col gap-3">
-        {BOARDS.map((b) => (
+        {VISIBLE_BOARDS.map((b) => (
           <Link key={b.value} to={`/try?board=${b.value}`} className={primaryButton}>
             {b.short}
           </Link>

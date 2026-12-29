@@ -11,7 +11,7 @@ import { freeAccessItem, useFreeTopics } from "../lib/freeTopics";
 import { usePilot } from "../lib/maintenance";
 import { PLANS, formatEgp } from "../lib/plan";
 import { VIDEO_PRO_ITEM } from "../lib/copyClaims";
-import { BOARDS } from "../lib/practice";
+import { VISIBLE_BOARDS } from "../lib/practice";
 import { useUpgrade } from "../lib/upgrade";
 import { cx } from "../lib/utils";
 
@@ -57,7 +57,7 @@ export default function Home() {
   const FREE_ITEMS = [freeAccessItem(freeTopics), "Basic dashboard"];
   // Which paper the button opens. Cambridge is the bigger cohort, so it is the one already chosen when the
   // page loads; switching is one tap and does not move the button.
-  const [board, setBoard] = useState(BOARDS[0].value);
+  const [board, setBoard] = useState(VISIBLE_BOARDS[0].value);
   const askedConcept = new URLSearchParams(window.location.search).get("hero");
   const concept = HERO_CONCEPTS.includes(askedConcept) ? askedConcept : DEFAULT_CONCEPT;
   // The orbit puts the button at the centre of the composition instead of beside it, so it moves into the art.
@@ -102,7 +102,7 @@ export default function Home() {
           aria-label="Exam board"
           className="flex w-full gap-1 rounded-2xl border border-border/60 bg-card p-1 sm:mx-auto sm:max-w-sm"
         >
-          {BOARDS.map((b) => (
+          {VISIBLE_BOARDS.map((b) => (
             <button
               key={b.value}
               type="button"

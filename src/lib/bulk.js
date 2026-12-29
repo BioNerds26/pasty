@@ -198,6 +198,8 @@ const compact = (v) => str(v).toLowerCase().replace(/[^a-z0-9]/g, "");
 function normBoard(v) {
   const s = str(v).toLowerCase();
   if (!s) return null;
+  if (s.includes("0625")) return "cambridge_0625";
+  if (s.includes("0620")) return "cambridge_0620";
   if (s.includes("cambridge") || s.includes("0610") || s === "cie" || s === "caie") return "cambridge_0610";
   if (s.includes("edexcel") || s.includes("4bi1") || s.includes("pearson")) return "edexcel_4bi1";
   return null;
@@ -301,7 +303,7 @@ const hasOptions = (o) => Object.values(o).some(Boolean);
 // so buildPayload() does the final checking and the saved data is identical.
 export function rowToForm(raw, topics) {
   const board = normBoard(raw.board);
-  if (!board) return { error: 'Board must be "cambridge_0610" or "edexcel_4bi1".' };
+  if (!board) return { error: 'Board must be "cambridge_0610", "cambridge_0625", "cambridge_0620" or "edexcel_4bi1".' };
 
   const paper = normPaper(raw.paper_type ?? raw.paper, board);
   if (!paper) {

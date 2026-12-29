@@ -15,6 +15,8 @@
 
 const BOARD_PREFIX = {
   cambridge_0610: "0610",
+  cambridge_0625: "0625",
+  cambridge_0620: "0620",
   edexcel_4bi1: "4bi1",
 };
 
