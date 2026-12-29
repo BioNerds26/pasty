@@ -16,7 +16,7 @@ import {
   validateBankSelection,
 } from "../src/lib/bankSelection.js";
 import { resolveQuestionKind, BANK_SELECTION } from "../src/lib/questionKind.js";
-import { gradeComplete, parseEquation, parseFormula, sameEquation } from "../src/lib/equation.js";
+import { gradeComplete, parseBlankChunks, parseEquation, parseFormula, sameEquation } from "../src/lib/equation.js";
 
 /* ------------------------------ a numeric key ------------------------------ */
 
@@ -135,4 +135,46 @@ test("an electron keeps its coefficient, so the charge is counted", () => {
   assert.deepEqual(parsed.right[1], { formula: "e–", coef: 2, state: "" });
   assert.equal(sameEquation("Cl– → Cl2 + e–", "2Cl– → Cl2 + 2e–"), false);
   assert.equal(sameEquation("2Cl– → Cl2 + 2e–", "2Cl– → Cl2 + 2e–"), true);
+});
+
+/* --------------------------- a coefficient may be two digits --------------------------- */
+
+test("a typed coefficient keeps every digit", () => {
+  assert.deepEqual(parseBlankChunks("2 4 12"), [
+    { coef: 2, formula: "" },
+    { coef: 4, formula: "" },
+    { coef: 12, formula: "" },
+  ]);
+  assert.deepEqual(parseBlankChunks("10 2"), [
+    { coef: 10, formula: "" },
+    { coef: 2, formula: "" },
+  ]);
+});
+
+test("2H2O is a formula with a coefficient, not two blanks", () => {
+  assert.deepEqual(parseBlankChunks("2H2O"), [{ coef: 2, formula: "H2O" }]);
+  assert.deepEqual(parseBlankChunks("12H2O"), [{ coef: 12, formula: "H2O" }]);
+});
+
+test("twelve waters grade as twelve, through the same parser the card uses", () => {
+  const question = {
+    max_marks: 2,
+    options: {
+      type: "equation",
+      mode: "complete",
+      skeleton: {
+        left: [{ formula: "Zn(NO3)2\u20226H2O", coef: 2, given: true }],
+        right: [
+          { formula: "ZnO", coefBlank: true },
+          { formula: "NO2", coefBlank: true },
+          { formula: "O2", given: true },
+          { formula: "H2O", coefBlank: true },
+        ],
+      },
+      accepted: ["2Zn(NO3)2\u20226H2O \u2192 2ZnO + 4NO2 + O2 + 12H2O"],
+    },
+  };
+  assert.equal(gradeComplete(question, parseBlankChunks("2 4 12")).isCorrect, true);
+  assert.equal(gradeComplete(question, parseBlankChunks("2 4 2")).isCorrect, false);
+  assert.equal(gradeComplete(question, parseBlankChunks("10 4 12")).isCorrect, false);
 });

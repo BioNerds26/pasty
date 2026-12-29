@@ -146,6 +146,22 @@ function splitHydrate(text) {
   return dotted.length > 1 ? dotted : [text];
 }
 
+// The blanks a student typed, in order. One blank is one chunk: a missing species ("2H2O"), a
+// missing coefficient ("12"), or a missing state ("aq").
+//
+// A chunk of digits is a coefficient, however many digits it has. Reading "12" as 1 and the formula
+// "2" turned twelve waters into two, on the card and in the batch builder at the same time.
+export function parseBlankChunks(text) {
+  return String(text ?? '')
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map((chunk) => {
+      if (/^\d+$/.test(chunk)) return { coef: Number(chunk), formula: '' };
+      const match = /^(\d+)(.+)$/.exec(chunk);
+      return { coef: match ? Number(match[1]) : 1, formula: match ? match[2] : chunk };
+    });
+}
+
 // Every atom on one side, multiplied by the coefficient.
 function sideAtoms(species) {
   const totals = {};

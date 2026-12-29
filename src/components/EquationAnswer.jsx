@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { CircleCheck, CircleX } from "lucide-react";
 import { cx } from "../lib/utils";
-import { gradeBalance, gradeComplete, gradeEquation, parseEquation } from "../lib/equation";
+import { gradeBalance, gradeComplete, gradeEquation, parseBlankChunks, parseEquation } from "../lib/equation";
 
 // The symbols a Paper 4 equation needs and a phone keyboard cannot type. Tapping one inserts it at
 // the cursor, so a student never has to know that "->" means an arrow.
@@ -49,17 +49,7 @@ export default function EquationAnswer({
       return gradeBalance(question, coefficients);
     }
     if (mode === "complete") {
-      const answers = String(text)
-        .split(/[\s,]+/)
-        .filter(Boolean)
-        .map((chunk) => {
-          // A chunk that is only digits is a coefficient, and it may be two digits: "12H2O" splits
-          // into 12 and H2O, and a bare "12" is the coefficient 12, not 1 with the formula "2".
-          if (/^\d+$/.test(chunk)) return { coef: Number(chunk), formula: "" };
-          const match = /^(\d+)(.+)$/.exec(chunk);
-          return { coef: match ? Number(match[1]) : 1, formula: match ? match[2] : chunk };
-        });
-      return gradeComplete(question, answers);
+      return gradeComplete(question, parseBlankChunks(text));
     }
     return gradeEquation(question, text);
   }, [question, text, mode, showResult]);
