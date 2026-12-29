@@ -53,8 +53,11 @@ export default function EquationAnswer({
         .split(/[\s,]+/)
         .filter(Boolean)
         .map((chunk) => {
-          const match = /^(\d*)(.+)$/.exec(chunk);
-          return { coef: match && match[1] ? Number(match[1]) : 1, formula: match ? match[2] : chunk };
+          // A chunk that is only digits is a coefficient, and it may be two digits: "12H2O" splits
+          // into 12 and H2O, and a bare "12" is the coefficient 12, not 1 with the formula "2".
+          if (/^\d+$/.test(chunk)) return { coef: Number(chunk), formula: "" };
+          const match = /^(\d+)(.+)$/.exec(chunk);
+          return { coef: match ? Number(match[1]) : 1, formula: match ? match[2] : chunk };
         });
       return gradeComplete(question, answers);
     }
