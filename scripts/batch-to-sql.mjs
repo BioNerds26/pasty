@@ -32,15 +32,24 @@ const lines = [
   "--   rows changed: none. Every insert is guarded by NOT EXISTS on source_code.",
   "--   rows deleted: none.",
   "--",
-  "-- topic: topic_id comes from the chapter title on the row, and each insert is guarded by",
-  "-- 'exists (select 1 from topics where title = ...)', so a chapter that is not in the table",
-  "-- skips its rows instead of failing the statement or filing them under a guess.",
+  "-- topic: topic_id comes from _topic_map, filled once below. The row carries a chapter NAME",
+  "-- (Metals), and the topics table holds sub-topics (9.1 ...), so the map is where the real id",
+  "-- goes. A chapter left null skips its rows: nothing is filed under a guess, nothing fails.",
+  "-- READ THIS FIRST: with every map entry still null, this file inserts 0 rows on purpose.",
   "-- format: every row is 'written' (the only value a Paper 4 row has in question_format). The",
   "-- kind is options->>'type', which is what the card reads before it looks at format.",
   "",
   "begin;",
   "",
+  "-- The one thing to fill in. Every row below reads its topic_id from here, and a chapter with a",
+  "-- null id is skipped instead of being filed under a guessed topic.",
+  "create temp table _topic_map (chapter text primary key, topic_id bigint) on commit drop;",
 ];
+
+const chapters = [...new Set(rows.map((row) => row.topic_name))].sort();
+lines.push("insert into _topic_map (chapter, topic_id) values");
+lines.push(chapters.map((name) => `  (${q(name)}, null) /* fill in: the sub-topic id for ${name} */`).join(",\n") + ";");
+lines.push("");
 
 for (const row of rows) {
   const options = JSON.stringify(row.options).replace(/'/g, "''");
@@ -50,7 +59,7 @@ for (const row of rows) {
     q(row.board),
     q(row.paper),
     q(row.format),
-    `(select id from topics where board = ${q(row.board)} and title = ${q(row.topic_name)} limit 1)`,
+    `(select topic_id from _topic_map where chapter = ${q(row.topic_name)})`,
     String(row.year),
     q(row.session),
     q(row.variant),
@@ -63,7 +72,7 @@ for (const row of rows) {
     String(row.max_marks),
     "true",
   ].join(", "));
-  lines.push(`where exists (select 1 from topics where board = ${q(row.board)} and title = ${q(row.topic_name)})`);
+  lines.push(`where exists (select 1 from _topic_map where chapter = ${q(row.topic_name)} and topic_id is not null)`);
   lines.push(`and not exists (select 1 from questions where source_code = ${q(row.source_code)});`);
   lines.push("");
 }

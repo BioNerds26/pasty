@@ -1,0 +1,157 @@
+// Build the complete-the-equation batch from a compact spec, and emit the insert SQL.
+//
+//   node scripts/make-equation-batch.mjs <spec.json> <rows.json> <out.sql>
+//
+// Every part is checked before it is written: the printed skeleton plus the mark scheme's own
+// answer must grade correct, and a deliberately wrong answer must grade wrong. A part that cannot
+// prove both is not written at all.
+
+import { readFileSync, writeFileSync } from "node:fs";
+
+import { gradeComplete, parseEquation } from "../src/lib/equation.js";
+
+const [, , specPath, rowsPath, sqlPath] = process.argv;
+const spec = JSON.parse(readFileSync(specPath, "utf8"));
+
+const problems = [];
+const rows = [];
+
+const asAnswers = (chunks) =>
+  chunks.map((chunk) => {
+    const text = String(chunk).trim();
+    const match = /^(\d*)(.+)$/.exec(text);
+    return { coef: match && match[1] ? Number(match[1]) : 1, formula: match ? match[2] : text };
+  });
+
+for (const part of spec.parts) {
+  const { source, session, variant, year, question_number, sub_label, stem, topic, skeleton, accepted, marks, requireState = false, correct, wrong } = part;
+  const label = `${source} ${sub_label}`;
+
+  const options = { type: "equation", mode: "complete", skeleton, accepted };
+  if (requireState) options.requireState = true;
+
+  const question = { options, max_marks: marks };
+
+  const blanks = [...(skeleton.left ?? []), ...(skeleton.right ?? [])].filter((item) => item.given !== true).length;
+  if (!blanks) problems.push(`${label}: the skeleton prints no blanks, so there is nothing to answer`);
+  if (!accepted.length) problems.push(`${label}: no accepted answer`);
+  if (!(marks > 0)) problems.push(`${label}: marks must be a whole number above zero`);
+
+  for (const candidate of accepted) {
+    if (!parseEquation(candidate)) problems.push(`${label}: the key does not parse: ${candidate}`);
+  }
+
+  // The printed skeleton plus the mark scheme's answer has to come out right, and a wrong answer
+  // has to come out wrong. This is the whole point of the format, so it is checked here.
+  const right = gradeComplete(question, asAnswers(correct));
+  if (!right.isCorrect) {
+    problems.push(`${label}: the key does not grade correct through its own skeleton (built "${right.text}")`);
+  }
+  const bad = gradeComplete(question, asAnswers(wrong));
+  if (bad.isCorrect) {
+    problems.push(`${label}: the wrong answer "${wrong.join(" ")}" also grades correct (built "${bad.text}")`);
+  }
+
+  rows.push({
+    board: "cambridge_0620",
+    paper: "paper_4",
+    format: "written",
+    year,
+    session,
+    variant,
+    question_number,
+    sub_label,
+    stem,
+    topic_name: topic,
+    max_marks: marks,
+    is_published: true,
+    source_code: `0620_${variant}_${session === "may_jun" ? "mj" : "on"}${String(year).slice(2)}_q${question_number}${sub_label.replace(/[()]/g, "")}`,
+    options,
+  });
+}
+
+const summary = {
+  parts: rows.length,
+  marks: rows.reduce((sum, row) => sum + row.max_marks, 0),
+  complete: rows.filter((row) => row.options.mode === "complete").length,
+  withState: rows.filter((row) => row.options.requireState).length,
+  coefficientBlanks: rows.reduce(
+    (n, row) =>
+      n +
+      [...(row.options.skeleton.left ?? []), ...(row.options.skeleton.right ?? [])].filter((item) => item.coefBlank).length,
+    0
+  ),
+  problems: problems.length,
+};
+
+console.log(JSON.stringify(summary, null, 2));
+for (const problem of problems) console.log("  !", problem);
+
+if (rowsPath) writeFileSync(rowsPath, JSON.stringify({ summary, rows }, null, 1));
+if (problems.length) process.exit(1);
+if (!sqlPath) process.exit(0);
+
+const q = (value) => `'${String(value).replace(/'/g, "''")}'`;
+const lines = [
+  "-- Paper 4 complete-the-equation batch. Generated from the printed papers and their mark schemes.",
+  "--",
+  "-- WHAT THIS TOUCHES",
+  `--   rows added:   ${summary.parts}`,
+  "--   rows changed: none. Every insert is guarded by NOT EXISTS on source_code.",
+  "--   rows deleted: none.",
+  "--",
+  "-- topic: topic_id comes from _topic_map below. Fill each chapter's sub-topic id there; a",
+  "-- chapter left null skips its rows instead of being filed under a guess.",
+  "-- READ THIS FIRST: with every map entry still null, this file inserts 0 rows on purpose.",
+  "-- format: every row is 'written'; the kind is options->>'type' = 'equation', mode 'complete'.",
+  "",
+  "begin;",
+  "",
+  "create temp table _topic_map (chapter text primary key, topic_id bigint) on commit drop;",
+];
+const chapters = [...new Set(rows.map((row) => row.topic_name))].sort();
+lines.push("insert into _topic_map (chapter, topic_id) values");
+lines.push(chapters.map((name) => `  (${q(name)}, null) /* fill in: the sub-topic id for ${name} */`).join(",\n") + ";");
+lines.push("");
+
+for (const row of rows) {
+  const options = JSON.stringify(row.options).replace(/'/g, "''");
+  lines.push(`-- ${row.source_code}  ${row.stem.slice(0, 90)}`);
+  lines.push(
+    "insert into questions (board, paper, format, topic_id, year, session, variant, question_number, sub_label, source_code, stem, options, correct_option, max_marks, is_published)"
+  );
+  lines.push(
+    "select " +
+      [
+        q(row.board),
+        q(row.paper),
+        q(row.format),
+        `(select topic_id from _topic_map where chapter = ${q(row.topic_name)})`,
+        String(row.year),
+        q(row.session),
+        q(row.variant),
+        String(row.question_number),
+        q(row.sub_label),
+        q(row.source_code),
+        q(row.stem),
+        `'${options}'::jsonb`,
+        "null",
+        String(row.max_marks),
+        "true",
+      ].join(", ")
+  );
+  lines.push(`where exists (select 1 from _topic_map where chapter = ${q(row.topic_name)} and topic_id is not null)`);
+  lines.push(`and not exists (select 1 from questions where source_code = ${q(row.source_code)});`);
+  lines.push("");
+}
+
+lines.push("commit;");
+lines.push("");
+lines.push("-- read back:");
+lines.push("-- select source_code, sub_label, max_marks, options->>'mode' as mode from questions where source_code like '0620_%' and options->>'type' = 'equation' order by source_code;");
+lines.push("");
+lines.push(`-- rollback:`);
+lines.push(`-- delete from questions where source_code in (${rows.map((row) => q(row.source_code)).join(", ")});`);
+
+writeFileSync(sqlPath, lines.join("\n") + "\n");
+console.log(`wrote ${sqlPath}: ${rows.length} inserts`);
