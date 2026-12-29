@@ -349,10 +349,7 @@ export default function QuestionCard({
     if (review || selected) return;
     const graded = gradeBankSelection(question, key);
     onDraft({ selected: key });
-    onAnswered(question.id, graded.isCorrect ? "correct" : "wrong", key, {
-      marks: graded.score,
-      max: graded.maxMarks,
-    });
+    onAnswered(question.id, graded.isCorrect ? "correct" : "wrong", key, { marks: graded.score, max: graded.maxMarks });
     if (guest) return;
     await saveAnswer({
       selected_option: key,
@@ -387,10 +384,7 @@ export default function QuestionCard({
       graded = gradeEquation(question, text);
     }
     onDraft({ equationAnswer: text, equationSubmitted: true });
-    onAnswered(question.id, graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong", text, {
-      marks: graded.score,
-      max: graded.maxMarks,
-    });
+    onAnswered(question.id, graded.isCorrect ? "correct" : graded.score > 0 ? "partial" : "wrong", text, { marks: graded.score, max: graded.maxMarks });
     if (guest) return;
     await saveAnswer({
       answer_text: text,
