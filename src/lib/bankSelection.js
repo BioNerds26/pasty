@@ -1,0 +1,123 @@
+// src/lib/bankSelection.js
+//
+// "bank_selection": one printed list of items (equations A to J, a list of gases, the symbols of
+// Period 2) and a run of one-mark parts that each pick one item from it.
+//
+// The paper prints the list once and asks "Give the letter / the name / the symbol ..." for each
+// part. On screen the list is drawn once above the group and every part carries a row of chips
+// built from the same list, so a ten-item bank is not repeated ten times down a phone.
+//
+// Grading is the mcq rule and nothing else: the chosen key is compared with the keys the mark
+// scheme accepts. A part whose paper accepts more than one item lists them all in `accepted`, so a
+// student who picks the other correct item is not marked wrong.
+//
+// options:
+// {
+//   "type": "bank_selection",
+//   "keyLabel": "letter" | "name" | "symbol",   // what the student actually picks, and what a chip shows
+//   "bankHeader": "Some symbol equations and word equations, A to J, are shown.",
+//   "bank": [{ "key": "A", "text": "Fe3+ + 3OH– → Fe(OH)3" }, ...],
+//   "allowReuse": true,        // "Each ... may be used once, more than once or not at all"
+//   "shuffle": false,          // a letter bank must never be reordered: A means A
+//   "accepted": ["C"]          // optional; defaults to the row's correct_option
+// }
+
+export const BANK_KEY_LABELS = ["letter", "name", "symbol"];
+
+function parse(raw) {
+  if (typeof raw === "string") {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+}
+
+export function normalizeBankSelection(rawOptions) {
+  const parsed = parse(rawOptions);
+
+  const bank = Array.isArray(parsed?.bank)
+    ? parsed.bank
+        .map((item, index) => {
+          const key = String(item?.key ?? "").trim() || String.fromCharCode(65 + index);
+          const text = String(item?.text ?? "").trim();
+          const label = String(item?.label ?? "").trim() || text;
+          return { key, text, label, image: item?.image ?? null };
+        })
+        .filter((item) => item.key && (item.text || item.image))
+    : [];
+
+  const keyLabel = BANK_KEY_LABELS.includes(parsed?.keyLabel) ? parsed.keyLabel : "letter";
+
+  return {
+    bank,
+    keyLabel,
+    bankHeader: String(parsed?.bankHeader ?? "").trim(),
+    allowReuse: parsed?.allowReuse === undefined ? true : Boolean(parsed.allowReuse),
+    shuffle: Boolean(parsed?.shuffle),
+    accepted: Array.isArray(parsed?.accepted)
+      ? parsed.accepted.map((k) => String(k ?? "").trim()).filter(Boolean)
+      : [],
+  };
+}
+
+// The keys this row accepts, in one place, so the grader and the review screen cannot disagree.
+export function acceptedKeys(question) {
+  const { accepted } = normalizeBankSelection(question?.options);
+  if (accepted.length) return accepted;
+  const single = String(question?.correct_option ?? "").trim();
+  return single ? [single] : [];
+}
+
+// -> { score, maxMarks, isCorrect, selected, accepted, resolved }
+// `resolved` is the bank item the student picked, so the review screen can print the equation or
+// the gas name next to the right answer instead of a bare letter.
+export function gradeBankSelection(question, selectedKey) {
+  const { bank } = normalizeBankSelection(question?.options);
+  const maxMarks = Number(question?.max_marks) || 1;
+  const accepted = acceptedKeys(question);
+  const selected = String(selectedKey ?? "").trim();
+  const isCorrect = Boolean(selected) && accepted.includes(selected);
+
+  return {
+    score: isCorrect ? maxMarks : 0,
+    maxMarks,
+    isCorrect,
+    selected,
+    accepted,
+    resolved: bank.find((item) => item.key === selected) ?? null,
+  };
+}
+
+// Checked before a row is saved, so a bank question can never reach a student unanswerable.
+export function validateBankSelection(options, { maxMarks = 0 } = {}) {
+  const { bank, keyLabel } = normalizeBankSelection(options);
+  if (Number(maxMarks) > 1) {
+    return {
+      ok: false,
+      error:
+        "A bank-selection part is one mark on the paper. A part worth more than one mark is a written answer.",
+    };
+  }
+  if (bank.length < 2) {
+    return { ok: false, error: "The bank needs at least two items." };
+  }
+  const keys = bank.map((item) => item.key);
+  if (new Set(keys).size !== keys.length) {
+    return { ok: false, error: "Two bank items share the same key." };
+  }
+  if (keyLabel === "letter" && !keys.every((key) => /^[A-Z]$/.test(key))) {
+    return { ok: false, error: "A letter bank needs single capital letters as keys." };
+  }
+  return { ok: true };
+}
+
+// The chip text: a letter bank shows "A", a name bank shows the short name, a symbol bank the
+// symbol. The full item text stays in the bank list above.
+export function chipLabel(item, keyLabel) {
+  if (!item) return "";
+  if (keyLabel === "letter") return item.key;
+  return item.label || item.text;
+}
