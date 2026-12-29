@@ -47,6 +47,13 @@ test("a written equation is the same equation whatever the order of its species"
 
 test("an equation multiplied through is still the same equation", () => {
   assert.equal(sameEquation("4H2S + 2SO2 \u2192 6S + 4H2O", "2H2S + SO2 \u2192 3S + 2H2O"), true);
+  // The exact pair the parent asked for, stated on its own so it can never be lost in a refactor.
+  assert.equal(sameEquation("4H2 + 2O2 \u2192 4H2O", "2H2 + O2 \u2192 2H2O"), true);
+  assert.equal(sameEquation("2H2 + O2 \u2192 2H2O", "4H2 + 2O2 \u2192 4H2O"), true);
+});
+
+test("H2 + O2 \u2192 H2O2 is not the same equation as 2H2 + O2 \u2192 2H2O", () => {
+  assert.equal(sameEquation("H2 + O2 \u2192 H2O2", "2H2 + O2 \u2192 2H2O"), false);
 });
 
 test("a different product is a different equation even when the atoms balance", () => {
