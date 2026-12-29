@@ -26,20 +26,14 @@ export { cleanStemBreaks, inferMediaLabel, normalizeMediaList };
 const ARROW = /[\u2192\u21cc\u2194\u2190]/;
 
 function withIsolatedFormulas(text) {
-  const parts = String(text).split(/(?<=[.\u061f!?])\s+/);
-  if (!parts.some((part) => ARROW.test(part))) return text;
-  return parts.map((part, index) => (
-    <span key={index}>
-      {index > 0 ? " " : null}
-      {ARROW.test(part) ? (
-        <bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>
-          {part}
-        </bdi>
-      ) : (
-        part
-      )}
-    </span>
-  ));
+  const s = String(text);
+  if (!ARROW.test(s)) return s;
+  // Isolate inside the string, not with elements: a sentence split into <span>s loses the
+  // direction its full stop belongs to, and the full stop jumps to the front of the line.
+  return s
+    .split(/(?<=[.\u061f!?])\s+/)
+    .map((part) => (ARROW.test(part) ? `\u2066${part}\u2069` : part))
+    .join(" ");
 }
 
 /** يحوّل <br> لسطر جديد وأي Fig./Table موجودة صورتها فعلاً لزرار يفتحها جوه السؤال */
